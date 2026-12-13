@@ -1,0 +1,21 @@
+@extends('layouts.app')
+@section('title', 'Welcome')
+
+@section('content')
+<section class="hero">
+  <h1>{{ env.APP_NAME }}</h1>
+  <p>Routing, middleware, Blade-style views, an ORM, migrations, sessions, auth, queues and a scheduler, in x86-64 assembly.</p>
+  @if(!auth.id)<p><a class="button" href="/register">Create an account</a></p>@endif
+</section>
+
+<h2>Latest posts</h2>
+@if(posts)
+<ul class="list">
+  @foreach(posts)
+  <li><strong>{{ title }}</strong> <small>{{ created_at }}</small></li>
+  @endforeach
+</ul>
+@else
+<p class="muted">No posts yet. Create one with <code>POST /api/posts</code>.</p>
+@endif
+@endsection

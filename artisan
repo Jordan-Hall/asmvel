@@ -1,0 +1,221 @@
+#!/usr/bin/env python3
+"""artisan - developer CLI for Asmvel.
+
+Build, serve and scaffold. Any command it does not know is passed to the
+compiled binary (build/app), e.g. `./artisan migrate --seed`.
+"""
+import os
+import re
+import signal
+import subprocess
+import sys
+
+ROOT = os.path.dirname(os.path.abspath(__file__))
+APP = os.path.join(ROOT, "build", "app")
+TLS = os.path.join(ROOT, "build", "asmvel-tls")
+
+
+def say(msg):
+    print(f"\n   \033[42;30m INFO \033[0m {msg}\n")
+
+
+def fail(msg):
+    print(f"\n   \033[41;37m ERROR \033[0m {msg}\n", file=sys.stderr)
+    sys.exit(1)
+
+
+def build(target="all"):
+    if subprocess.run(["make", "-s", "-C", ROOT, target]).returncode != 0:
+        fail("Build failed.")
+
+
+def studly(name):
+    return "".join(p[:1].upper() + p[1:] for p in re.split(r"[^A-Za-z0-9]+", name) if p)
+
+
+def snake(name):
+    return re.sub(r"(?<!^)(?=[A-Z])", "_", name).lower()
+
+
+def write(path, content):
+    full = os.path.join(ROOT, path)
+    if os.path.exists(full):
+        fail(f"{path} already exists.")
+    os.makedirs(os.path.dirname(full), exist_ok=True)
+    with open(full, "w") as f:
+        f.write(content)
+    say(f"Created [{path}].")
+
+
+def need(args, what):
+    if not args:
+        fail(f"Missing {what}.")
+    return args[0]
+
+
+# ------------------------------------------------------------- generators --
+def make_controller(args):
+    name = studly(need(args, "controller name"))
+    if not name.endswith("Controller"):
+        name += "Controller"
+    view = snake(name[: -len("Controller")]) or "index"
+    write(f"app/Http/Controllers/{name}.s", f"""# app/Http/Controllers/{name}.s
+.include "asmvel.inc"
+
+# Route it in routes/web.s:   route GET, "/{view}", {name}_index, "{view}.index"
+controller {name}_index
+    sub rsp, 8                        # keep the stack 16-byte aligned
+    strlit rax, rdx, "{name}"
+    view_with "title", rax, rdx       # pass a variable to the view
+    view "{view}.index"
+    add rsp, 8
+    ret
+""")
+
+
+def make_middleware(args):
+    name = studly(need(args, "middleware name"))
+    write(f"app/Http/Middleware/{name}.s", f"""# app/Http/Middleware/{name}.s
+.include "asmvel.inc"
+
+# rdi = $next. Call it to continue the pipeline, or return without calling to stop.
+middleware {name}
+    push rbx
+    mov rbx, rdi
+    # ... before the request ...
+    call rbx                          # $next($request)
+    # ... after the response is built ...
+    pop rbx
+    ret
+""")
+
+
+def make_job(args):
+    name = studly(need(args, "job name"))
+    write(f"app/Jobs/{name}.s", f"""# app/Jobs/{name}.s
+.include "asmvel.inc"
+
+job "{name}", {name}
+
+# rdi = payload, rsi = length. Return 0 for success; anything else retries.
+# Dispatch with:  lea rsi, ... / mov rdx, ... / dispatch_job "{name}"
+action {name}
+    sub rsp, 8
+    log_info "{name} handled"
+    xor eax, eax
+    add rsp, 8
+    ret
+""")
+
+
+def make_model(args):
+    name = studly(need(args, "model name"))
+    table = args[1] if len(args) > 1 else snake(name) + "s"
+    fillable = args[2] if len(args) > 2 else ""
+    write(f"app/Models/{name}.s", f"""# app/Models/{name}.s
+.include "asmvel.inc"
+
+model {name}, "{table}", "{fillable}", ""
+
+# REST controller: route with  api_resource "/{table}", {name}Controller, "{table}"
+model_controller {name}Controller, {name}
+""")
+    make_migration([f"create_{table}_table"])
+
+
+def make_migration(args):
+    name = snake(need(args, "migration name")).strip("_")
+    import time
+    stamp = time.strftime("%Y_%m_%d_%H%M%S")
+    m = re.match(r"create_(\w+)_table$", name)
+    table = m.group(1) if m else "table_name"
+    up = (f"CREATE TABLE {table} (\n    id INTEGER PRIMARY KEY AUTOINCREMENT,\n"
+          f"    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,\n"
+          f"    updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP\n);\n") if m else "-- up\n"
+    down = f"DROP TABLE {table};\n" if m else "-- down\n"
+    write(f"database/migrations/{stamp}_{name}.sql", f"{up}-- @down\n{down}")
+
+
+def make_view(args):
+    name = need(args, "view name")
+    write(f"resources/views/{name.replace('.', '/')}.html", """@extends('layouts.app')
+@section('title', 'Page')
+@section('content')
+<h1>{{ title }}</h1>
+@endsection
+""")
+
+
+# ---------------------------------------------------------------- serving --
+def serve_tls(args):
+    build()
+    build("tls")
+    env = dict(os.environ)
+    procs = [subprocess.Popen([APP, "serve"], cwd=ROOT, env=env),
+             subprocess.Popen([TLS, *args], cwd=ROOT, env=env)]
+
+    def stop(*_):
+        for p in procs:
+            if p.poll() is None:
+                p.terminate()
+    signal.signal(signal.SIGINT, stop)
+    signal.signal(signal.SIGTERM, stop)
+    while all(p.poll() is None for p in procs):
+        try:
+            procs[0].wait(timeout=0.5)
+        except subprocess.TimeoutExpired:
+            pass
+    stop()
+    for p in procs:
+        p.wait()
+
+
+def usage():
+    print("""
+Asmvel artisan
+
+  build                         Assemble and link build/app
+  serve                         Build, then serve over HTTP (APP_HOST:APP_PORT)
+  serve:tls [proxy flags]       Serve behind the Go TLS proxy (HTTPS + HTTP/2 on :8443)
+  test                          Run the end-to-end test suite
+  make:controller Name          make:middleware Name      make:job Name
+  make:model Name [table] [fillable]                      make:migration name
+  make:view dotted.name
+
+  Anything else runs the binary: migrate, migrate:fresh --seed, route:list,
+  queue:work, schedule:work, schedule:list, hash <pw>, help ...
+""")
+
+
+def main():
+    args = sys.argv[1:]
+    cmd = args[0] if args else "list"
+    rest = args[1:]
+    generators = {
+        "make:controller": make_controller, "make:middleware": make_middleware,
+        "make:job": make_job, "make:model": make_model,
+        "make:migration": make_migration, "make:view": make_view,
+    }
+    if cmd in ("list", "-h", "--help"):
+        usage()
+    elif cmd == "build":
+        build()
+        say("Built build/app.")
+    elif cmd == "serve":
+        build()
+        os.execv(APP, [APP, "serve"])
+    elif cmd == "serve:tls":
+        serve_tls(rest)
+    elif cmd == "test":
+        build()
+        sys.exit(subprocess.run([sys.executable, os.path.join(ROOT, "tests", "e2e.py")]).returncode)
+    elif cmd in generators:
+        generators[cmd](rest)
+    else:
+        build()
+        os.chdir(ROOT)
+        os.execv(APP, [APP, cmd, *rest])
+
+
+if __name__ == "__main__":
+    main()

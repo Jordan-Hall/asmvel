@@ -1,0 +1,27 @@
+@extends('layouts.app')
+@section('title', 'Dashboard')
+@section('content')
+<h1>Hello, {{ user_name }}</h1>
+<form method="POST" action="/notes" class="card">
+  @csrf
+  <label>New note <textarea name="body" rows="3" required></textarea></label>
+  <button class="button">Save note</button>
+</form>
+
+@if(notes)
+<ul class="list">
+  @foreach(notes)
+  <li>
+    <p>{{ body }}</p>
+    <small>{{ created_at }}</small>
+    <form method="POST" action="/notes/{{ id }}" class="inline">
+      @csrf @method('DELETE')
+      <button class="link danger">Delete</button>
+    </form>
+  </li>
+  @endforeach
+</ul>
+@else
+<p class="muted">No notes yet.</p>
+@endif
+@endsection

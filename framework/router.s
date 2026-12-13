@@ -1,0 +1,466 @@
+# ============================================================================
+#  router.s - route matching, the middleware pipeline, static files, route:list
+# ============================================================================
+.include "asmvel.inc"
+
+.equ MAX_PIPE, 64
+
+.weak __start_asmvel_routes
+.weak __stop_asmvel_routes
+.weak __start_asmvel_global_mw
+.weak __stop_asmvel_global_mw
+
+.bss
+.balign 16
+pipe_list: .skip MAX_PIPE * 8
+
+.data
+.balign 8
+pipe_n:     .quad 0
+pipe_i:     .quad 0
+path_found: .quad 0
+.globl av_current_route
+av_current_route: .quad 0
+
+.section .rodata
+.balign 8
+mime_table:
+    .quad ext_css,  mt_css,  ext_js,   mt_js,   ext_html, mt_html
+    .quad ext_png,  mt_png,  ext_jpg,  mt_jpg,  ext_svg,  mt_svg
+    .quad ext_ico,  mt_ico,  ext_txt,  mt_txt,  ext_json, mt_json
+    .quad ext_woff2, mt_woff2, 0, mt_bin
+ext_css:   .asciz ".css"
+ext_js:    .asciz ".js"
+ext_html:  .asciz ".html"
+ext_png:   .asciz ".png"
+ext_jpg:   .asciz ".jpg"
+ext_svg:   .asciz ".svg"
+ext_ico:   .asciz ".ico"
+ext_txt:   .asciz ".txt"
+ext_json:  .asciz ".json"
+ext_woff2: .asciz ".woff2"
+mt_css:    .asciz "text/css; charset=utf-8"
+mt_js:     .asciz "text/javascript; charset=utf-8"
+mt_html:   .asciz "text/html; charset=utf-8"
+mt_png:    .asciz "image/png"
+mt_jpg:    .asciz "image/jpeg"
+mt_svg:    .asciz "image/svg+xml"
+mt_ico:    .asciz "image/x-icon"
+mt_txt:    .asciz "text/plain; charset=utf-8"
+mt_json:   .asciz "application/json"
+mt_woff2:  .asciz "font/woff2"
+mt_bin:    .asciz "application/octet-stream"
+
+.text
+# rax = 1 if pattern (C string rdi) matches path (rsi,rdx); captures params
+match_pattern:
+    push rbx
+    push r12
+    push r13
+    push r14
+    push r15
+    mov rbx, rdi                      # pattern cursor
+    mov r12, rsi                      # path cursor
+    lea r13, [rsi + rdx]              # path end
+1:  movzx eax, byte ptr [rbx]
+    test al, al
+    jz 7f
+    cmp al, '{'
+    jne 5f
+    lea r14, [rbx + 1]                # name start
+    mov rcx, r14
+2:  cmp byte ptr [rcx], 0
+    je 8f
+    cmp byte ptr [rcx], '}'
+    je 3f
+    inc rcx
+    jmp 2b
+3:  lea rbx, [rcx + 1]
+    mov r15, rcx
+    sub r15, r14                      # name len
+    mov rcx, r12                      # value start
+4:  cmp r12, r13
+    jae 41f
+    cmp byte ptr [r12], '/'
+    je 41f
+    inc r12
+    jmp 4b
+41: cmp r12, rcx
+    je 8f
+    mov rdi, r14
+    mov rsi, r15
+    mov rdx, rcx
+    mov rcx, r12
+    sub rcx, rdx
+    call av_param_set
+    jmp 1b
+5:  cmp r12, r13
+    jae 8f
+    cmp al, [r12]
+    jne 8f
+    inc rbx
+    inc r12
+    jmp 1b
+7:  cmp r12, r13
+    jne 8f
+    mov eax, 1
+    jmp 9f
+8:  xor eax, eax
+9:  pop r15
+    pop r14
+    pop r13
+    pop r12
+    pop rbx
+    ret
+
+# rax = matching route entry or 0   <- av_route_match(rdi,rsi = method, rdx,rcx = path)
+.globl av_route_match
+av_route_match:
+    push rbx
+    push r12
+    push r13
+    push r14
+    push r15
+    push rbp
+    sub rsp, 8
+    mov r12, rdi
+    mov r13, rsi
+    mov r14, rdx
+    mov r15, rcx
+    mov qword ptr [rip + path_found], 0
+    # strip one trailing slash (except root)
+    cmp r15, 1
+    jbe 1f
+    cmp byte ptr [r14 + r15 - 1], '/'
+    jne 1f
+    dec r15
+1:  lea rbx, [rip + __start_asmvel_routes]
+    lea rbp, [rip + __stop_asmvel_routes]
+2:  cmp rbx, rbp
+    jae 8f
+    call av_params_clear
+    mov rdi, [rbx + ROUTE_PATH]
+    mov rsi, r14
+    mov rdx, r15
+    call match_pattern
+    test eax, eax
+    jz 5f
+    mov qword ptr [rip + path_found], 1
+    mov rdi, r12
+    mov rsi, r13
+    mov rdx, [rbx + ROUTE_METHOD]
+    call av_streq_cstr
+    test eax, eax
+    jnz 7f
+    cmp qword ptr [rip + av_head_request], 0
+    je 5f
+    mov rdi, [rbx + ROUTE_METHOD]
+    call av_strlen
+    mov rsi, rax
+    mov rdi, [rbx + ROUTE_METHOD]
+    cstr rdx, "GET"
+    call av_streq_cstr
+    test eax, eax
+    jnz 7f
+5:  add rbx, ROUTE_SIZE
+    jmp 2b
+7:  mov rax, rbx
+    jmp 9f
+8:  call av_params_clear
+    xor eax, eax
+9:  add rsp, 8
+    pop rbp
+    pop r15
+    pop r14
+    pop r13
+    pop r12
+    pop rbx
+    ret
+
+# Call the next stage of the pipeline. Middleware receives rdi = av_next.
+.globl av_next
+av_next:
+    mov rax, [rip + pipe_i]
+    cmp rax, [rip + pipe_n]
+    jae 1f
+    lea rcx, [rax + 1]
+    mov [rip + pipe_i], rcx
+    lea rcx, [rip + pipe_list]
+    mov rax, [rcx + rax*8]
+    sub rsp, 8
+    lea rdi, [rip + av_next]
+    call rax
+    add rsp, 8
+1:  ret
+
+pipe_push:
+    mov rax, [rip + pipe_n]
+    cmp rax, MAX_PIPE
+    jae 1f
+    lea rcx, [rip + pipe_list]
+    mov [rcx + rax*8], rdi
+    inc rax
+    mov [rip + pipe_n], rax
+1:  ret
+
+# Route the current request and run global middleware + route middleware + action
+.globl av_dispatch_request
+av_dispatch_request:
+    push rbx
+    push r12
+    push r13
+    # form method spoofing: POST with _method=PUT|PATCH|DELETE
+    call av_method
+    mov rdi, rax
+    mov rsi, rdx
+    cstr rdx, "POST"
+    call av_streq_cstr
+    test eax, eax
+    jz 2f
+    cstr rdi, "_method"
+    call av_input
+    test rax, rax
+    jz 2f
+    mov rbx, rax
+    mov r12, rdx
+    mov rdi, rbx
+    mov rsi, r12
+    cstr rdx, "PUT"
+    call av_streq_cstr
+    test eax, eax
+    jnz 1f
+    mov rdi, rbx
+    mov rsi, r12
+    cstr rdx, "PATCH"
+    call av_streq_cstr
+    test eax, eax
+    jnz 1f
+    mov rdi, rbx
+    mov rsi, r12
+    cstr rdx, "DELETE"
+    call av_streq_cstr
+    test eax, eax
+    jz 2f
+1:  mov rdi, rbx
+    mov rsi, r12
+    call av_set_method
+2:  call av_method
+    mov rbx, rax
+    mov r12, rdx
+    call av_path
+    mov rdi, rbx
+    mov rsi, r12
+    mov rcx, rdx
+    mov rdx, rax
+    call av_route_match
+    mov r13, rax
+    mov [rip + av_current_route], rax
+    # build the pipeline
+    mov qword ptr [rip + pipe_n], 0
+    mov qword ptr [rip + pipe_i], 0
+    lea rbx, [rip + __start_asmvel_global_mw]
+    lea r12, [rip + __stop_asmvel_global_mw]
+3:  cmp rbx, r12
+    jae 4f
+    mov rdi, [rbx]
+    call pipe_push
+    add rbx, 8
+    jmp 3b
+4:  test r13, r13
+    jz 6f
+    mov rbx, [r13 + ROUTE_MW]
+5:  mov rdi, [rbx]
+    test rdi, rdi
+    jz 51f
+    call pipe_push
+    add rbx, 8
+    jmp 5b
+51: mov rdi, [r13 + ROUTE_HANDLER]
+    call pipe_push
+    jmp 7f
+6:  lea rdi, [rip + route_fallback]
+    call pipe_push
+7:  call av_next
+    pop r13
+    pop r12
+    pop rbx
+    ret
+
+# No route matched: 405, a file from public/, or 404
+route_fallback:
+    push rbx
+    push r12
+    push r13
+    cmp qword ptr [rip + path_found], 0
+    je 1f
+    mov edi, 405
+    call av_abort
+    jmp 9f
+1:  call av_method
+    mov rdi, rax
+    mov rsi, rdx
+    cstr rdx, "GET"
+    call av_streq_cstr
+    test eax, eax
+    jnz 2f
+    cmp qword ptr [rip + av_head_request], 0
+    je 8f
+2:  call av_path
+    mov rbx, rax
+    mov r12, rdx
+    cmp r12, 1
+    jbe 8f
+    mov rdi, rbx
+    mov rsi, r12
+    strlit rdx, rcx, ".."
+    call av_find
+    test rax, rax
+    jns 8f
+    call av_sb_reset
+    cstr rdi, "public"
+    call av_sb_cstr
+    mov rdi, rbx
+    mov rsi, r12
+    call av_sb_mem
+    call av_sb_finish
+    mov r13, rax
+    mov rdi, rax
+    call av_read_file
+    test rax, rax
+    jz 8f
+    mov rdi, rax
+    mov rsi, rdx
+    call av_out
+    mov rdi, r13
+    call mime_for
+    mov rdi, rax
+    call av_content_type
+    strlit rsi, rdx, "public, max-age=3600"
+    cstr rdi, "Cache-Control"
+    call av_add_header
+    jmp 9f
+8:  mov edi, 404
+    call av_abort
+9:  pop r13
+    pop r12
+    pop rbx
+    ret
+
+# rax = MIME type for C string path rdi
+mime_for:
+    push rbx
+    push r12
+    push r13
+    mov rbx, rdi
+    call av_strlen
+    mov r12, rax
+    lea r13, [rip + mime_table]
+1:  mov rdi, [r13]
+    test rdi, rdi
+    jz 3f
+    call av_strlen
+    cmp rax, r12
+    ja 2f
+    mov rdx, rax
+    mov rdi, rbx
+    add rdi, r12
+    sub rdi, rax
+    mov rsi, [r13]
+    call av_memeq
+    test eax, eax
+    jnz 3f
+2:  add r13, 16
+    jmp 1b
+3:  mov rax, [r13 + 8]
+    pop r13
+    pop r12
+    pop rbx
+    ret
+
+# append C string rdi to the builder padded with spaces to width rsi
+sb_pad:
+    push rbx
+    push r12
+    push r13
+    mov rbx, rdi
+    mov r12, rsi
+    call av_strlen
+    mov r13, rax
+    mov rdi, rbx
+    call av_sb_cstr
+1:  cmp r13, r12
+    jae 2f
+    mov dil, ' '
+    call av_sb_char
+    inc r13
+    jmp 1b
+2:  mov dil, ' '
+    call av_sb_char
+    pop r13
+    pop r12
+    pop rbx
+    ret
+
+# `app route:list`
+.globl av_route_list
+av_route_list:
+    push rbx
+    push r12
+    push r13
+    call av_sb_reset
+    cstr rdi, "METHOD"
+    mov esi, 7
+    call sb_pad
+    cstr rdi, "URI"
+    mov esi, 28
+    call sb_pad
+    cstr rdi, "NAME"
+    mov esi, 18
+    call sb_pad
+    cstr rdi, "ACTION\n"
+    call av_sb_cstr
+    call av_sb_finish
+    mov rdi, rax
+    call av_print_cstr
+    lea rbx, [rip + __start_asmvel_routes]
+    lea r12, [rip + __stop_asmvel_routes]
+1:  cmp rbx, r12
+    jae 9f
+    call av_sb_reset
+    mov rdi, [rbx + ROUTE_METHOD]
+    mov esi, 7
+    call sb_pad
+    mov rdi, [rbx + ROUTE_PATH]
+    mov esi, 28
+    call sb_pad
+    mov rdi, [rbx + ROUTE_NAME]
+    mov esi, 18
+    call sb_pad
+    mov rdi, [rbx + ROUTE_ACTION]
+    call av_sb_cstr
+    mov r13, [rbx + ROUTE_MW]
+    cmp qword ptr [r13], 0
+    je 3f
+    cstr rdi, "  ["
+    call av_sb_cstr
+    xor r13d, r13d
+    mov rax, [rbx + ROUTE_MW]
+2:  cmp qword ptr [rax + r13*8], 0
+    je 21f
+    inc r13
+    jmp 2b
+21: mov rdi, r13
+    call av_sb_int
+    cstr rdi, " middleware]"
+    call av_sb_cstr
+3:  mov dil, 10
+    call av_sb_char
+    call av_sb_finish
+    mov rdi, rax
+    call av_print_cstr
+    add rbx, ROUTE_SIZE
+    jmp 1b
+9:  pop r13
+    pop r12
+    pop rbx
+    ret

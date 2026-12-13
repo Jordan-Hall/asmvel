@@ -1,0 +1,6 @@
+/build/
+/.toolchain/
+/database/*.sqlite*
+/storage/logs/*.log
+/storage/tls/
+.env

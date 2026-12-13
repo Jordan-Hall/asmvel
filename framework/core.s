@@ -1,0 +1,1317 @@
+# ============================================================================
+#  core.s - arena, strings, numbers, output buffer, JSON writer, time, files
+# ============================================================================
+.include "asmvel.inc"
+
+.equ ARENA_SIZE, 8*1024*1024
+.equ OUT_CAP,    2*1024*1024
+.equ SB_CAP,     16384
+
+.bss
+.balign 16
+av_arena:   .skip ARENA_SIZE
+.globl av_out_buf
+av_out_buf: .skip OUT_CAP
+sb_buf:     .skip SB_CAP
+json_need:  .skip 64
+
+.data
+.balign 8
+av_arena_ptr: .quad av_arena
+.globl av_out_len
+av_out_len:   .quad 0
+sb_len:       .quad 0
+json_depth:   .quad 0
+
+.section .rodata
+hexdigits: .ascii "0123456789abcdef"
+log_path:  .asciz "storage/logs/asmvel.log"
+
+.text
+# ---------------------------------------------------------------- arena ----
+# rax = av_alloc(rdi = size)
+.globl av_alloc
+av_alloc:
+    mov rax, [rip + av_arena_ptr]
+    lea rdx, [rax + rdi + 7]
+    and rdx, -8
+    lea rcx, [rip + av_arena + ARENA_SIZE]
+    cmp rdx, rcx
+    ja 1f
+    mov [rip + av_arena_ptr], rdx
+    ret
+1:  cstr rdi, "arena exhausted"
+    jmp av_panic
+
+.globl av_arena_mark
+av_arena_mark:
+    mov rax, [rip + av_arena_ptr]
+    ret
+
+.globl av_arena_reset
+av_arena_reset:
+    mov [rip + av_arena_ptr], rdi
+    ret
+
+# rax = ptr, rdx = len  <- av_dup(rdi = p, rsi = len)   NUL-terminated copy
+.globl av_dup
+av_dup:
+    push rbx
+    push r12
+    push r13
+    mov rbx, rdi
+    mov r12, rsi
+    lea rdi, [rsi + 1]
+    call av_alloc
+    mov r13, rax
+    mov rdi, rax
+    mov rsi, rbx
+    mov rcx, r12
+    rep movsb
+    mov byte ptr [rdi], 0
+    mov rax, r13
+    mov rdx, r12
+    pop r13
+    pop r12
+    pop rbx
+    ret
+
+# --------------------------------------------------------------- strings ---
+.globl av_strlen
+av_strlen:
+    mov rax, rdi
+1:  cmp byte ptr [rax], 0
+    je 2f
+    inc rax
+    jmp 1b
+2:  sub rax, rdi
+    ret
+
+# rax = 1 if rdx bytes at rdi and rsi are equal
+.globl av_memeq
+av_memeq:
+    xor eax, eax
+    test rdx, rdx
+    jz 3f
+1:  mov cl, [rdi]
+    cmp cl, [rsi]
+    jne 2f
+    inc rdi
+    inc rsi
+    dec rdx
+    jnz 1b
+3:  mov eax, 1
+2:  ret
+
+# Constant-time comparison: rax = 1 if equal  (rdi=a, rsi=b, rdx=len)
+.globl av_memeq_ct
+av_memeq_ct:
+    xor eax, eax
+    xor ecx, ecx
+    test rdx, rdx
+    jz 2f
+1:  mov r8b, [rdi]
+    xor r8b, [rsi]
+    or cl, r8b
+    inc rdi
+    inc rsi
+    dec rdx
+    jnz 1b
+2:  test cl, cl
+    sete al
+    ret
+
+# rax = 1 if (rdi,rsi) == (rdx,rcx)
+.globl av_streq
+av_streq:
+    xor eax, eax
+    cmp rsi, rcx
+    jne 1f
+    mov rax, rdx
+    mov rdx, rsi
+    mov rsi, rax
+    jmp av_memeq
+1:  ret
+
+# case-insensitive (ASCII) version of av_streq
+.globl av_streq_ci
+av_streq_ci:
+    xor eax, eax
+    cmp rsi, rcx
+    jne 9f
+    test rsi, rsi
+    jz 8f
+1:  movzx r8d, byte ptr [rdi]
+    movzx r9d, byte ptr [rdx]
+    lea r10d, [r8 - 'A']
+    cmp r10d, 25
+    ja 2f
+    add r8d, 32
+2:  lea r10d, [r9 - 'A']
+    cmp r10d, 25
+    ja 3f
+    add r9d, 32
+3:  cmp r8d, r9d
+    jne 9f
+    inc rdi
+    inc rdx
+    dec rsi
+    jnz 1b
+8:  mov eax, 1
+9:  ret
+
+# rax = 1 if (rdi,rsi) equals C string rdx
+.globl av_streq_cstr
+av_streq_cstr:
+    push rdi
+    push rsi
+    push rdx
+    mov rdi, rdx
+    call av_strlen
+    mov rcx, rax
+    pop rdx
+    pop rsi
+    pop rdi
+    jmp av_streq
+
+# rax = 1 if (rdi,rsi) starts with C string rdx
+.globl av_starts_with
+av_starts_with:
+    push rdi
+    push rsi
+    push rdx
+    mov rdi, rdx
+    call av_strlen
+    pop rdx
+    pop rsi
+    pop rdi
+    cmp rax, rsi
+    ja 1f
+    mov rsi, rdx
+    mov rdx, rax
+    jmp av_memeq
+1:  xor eax, eax
+    ret
+
+# rax = index of needle (rdx,rcx) in haystack (rdi,rsi), or -1
+.globl av_find
+av_find:
+    push rbx
+    push r12
+    push r13
+    push r14
+    push r15
+    mov rbx, rdi
+    mov r12, rsi
+    mov r13, rdx
+    mov r14, rcx
+    xor r15d, r15d
+1:  mov rax, r12
+    sub rax, r15
+    cmp rax, r14
+    jb 8f
+    lea rdi, [rbx + r15]
+    mov rsi, r13
+    mov rdx, r14
+    call av_memeq
+    test eax, eax
+    jnz 2f
+    inc r15
+    jmp 1b
+2:  mov rax, r15
+    jmp 9f
+8:  mov rax, -1
+9:  pop r15
+    pop r14
+    pop r13
+    pop r12
+    pop rbx
+    ret
+
+# trim ASCII whitespace: (rdi,rsi) -> (rax,rdx)
+.globl av_trim
+av_trim:
+    mov rax, rdi
+    mov rdx, rsi
+1:  test rdx, rdx
+    jz 9f
+    movzx ecx, byte ptr [rax]
+    cmp cl, ' '
+    je 2f
+    cmp cl, 9
+    je 2f
+    cmp cl, 13
+    je 2f
+    cmp cl, 10
+    je 2f
+    jmp 3f
+2:  inc rax
+    dec rdx
+    jmp 1b
+3:  movzx ecx, byte ptr [rax + rdx - 1]
+    cmp cl, ' '
+    je 4f
+    cmp cl, 9
+    je 4f
+    cmp cl, 13
+    je 4f
+    cmp cl, 10
+    je 4f
+    jmp 9f
+4:  dec rdx
+    jnz 3b
+9:  ret
+
+# rax = 1 if comma-separated C string list rdi contains (rsi,rdx)
+.globl av_list_contains
+av_list_contains:
+    push rbx
+    push r12
+    push r13
+    push r14
+    push r15
+    mov rbx, rdi
+    mov r12, rsi
+    mov r13, rdx
+1:  cmp byte ptr [rbx], 0
+    je 8f
+    mov r14, rbx
+2:  mov al, [r14]
+    test al, al
+    jz 3f
+    cmp al, ','
+    je 3f
+    inc r14
+    jmp 2b
+3:  mov rdi, rbx
+    mov rsi, r14
+    sub rsi, rbx
+    call av_trim
+    mov rdi, rax
+    mov rsi, rdx
+    mov rdx, r12
+    mov rcx, r13
+    call av_streq
+    test eax, eax
+    jnz 9f
+    mov rbx, r14
+    cmp byte ptr [rbx], 0
+    je 8f
+    inc rbx
+    jmp 1b
+8:  xor eax, eax
+9:  pop r15
+    pop r14
+    pop r13
+    pop r12
+    pop rbx
+    ret
+
+# --------------------------------------------------------------- numbers ---
+# rax = length written; rdi = unsigned value, rsi = buffer (>= 20 bytes)
+.globl av_utoa
+av_utoa:
+    mov rax, rdi
+    lea r8, [rsp - 8]
+    mov r9, r8
+    mov ecx, 10
+1:  xor edx, edx
+    div rcx
+    add dl, '0'
+    dec r8
+    mov [r8], dl
+    test rax, rax
+    jnz 1b
+    mov rcx, r9
+    sub rcx, r8
+    mov rax, rcx
+    mov rdi, rsi
+    mov rsi, r8
+    rep movsb
+    ret
+
+# signed version: rdi = value, rsi = buffer (>= 21 bytes)
+.globl av_itoa
+av_itoa:
+    test rdi, rdi
+    jns av_utoa
+    mov byte ptr [rsi], '-'
+    neg rdi
+    inc rsi
+    call av_utoa
+    inc rax
+    ret
+
+# rax = value, rdx = 1 ok / 0 invalid  <- av_atoi(rdi = p, rsi = len)
+.globl av_atoi
+av_atoi:
+    xor eax, eax
+    xor r8d, r8d
+    test rsi, rsi
+    jz 8f
+    cmp byte ptr [rdi], '-'
+    jne 1f
+    mov r8d, 1
+    inc rdi
+    dec rsi
+    jz 8f
+1:  cmp rsi, 18
+    ja 8f
+2:  movzx ecx, byte ptr [rdi]
+    sub ecx, '0'
+    cmp ecx, 9
+    ja 8f
+    imul rax, rax, 10
+    add rax, rcx
+    inc rdi
+    dec rsi
+    jnz 2b
+    test r8d, r8d
+    jz 3f
+    neg rax
+3:  mov edx, 1
+    ret
+8:  xor eax, eax
+    xor edx, edx
+    ret
+
+# hex encode rsi bytes from rdi into rdx (2*rsi chars, no NUL)
+.globl av_hex
+av_hex:
+    lea r8, [rip + hexdigits]
+    test rsi, rsi
+    jz 2f
+1:  movzx eax, byte ptr [rdi]
+    mov ecx, eax
+    shr eax, 4
+    and ecx, 15
+    mov al, [r8 + rax]
+    mov cl, [r8 + rcx]
+    mov [rdx], al
+    mov [rdx + 1], cl
+    add rdx, 2
+    inc rdi
+    dec rsi
+    jnz 1b
+2:  ret
+
+# rax = value of hex digit in dil, or -1
+hexval:
+    movzx eax, dil
+    lea ecx, [rax - '0']
+    cmp ecx, 9
+    jbe 1f
+    or eax, 0x20
+    lea ecx, [rax - 'a']
+    cmp ecx, 5
+    ja 2f
+    add ecx, 10
+1:  mov eax, ecx
+    ret
+2:  mov rax, -1
+    ret
+
+# rax = 1 if (rdi,rsi) is non-empty lowercase hex
+.globl av_is_hex
+av_is_hex:
+    xor eax, eax
+    test rsi, rsi
+    jz 9f
+1:  movzx ecx, byte ptr [rdi]
+    lea edx, [rcx - '0']
+    cmp edx, 9
+    jbe 2f
+    lea edx, [rcx - 'a']
+    cmp edx, 5
+    ja 9f
+2:  inc rdi
+    dec rsi
+    jnz 1b
+    mov eax, 1
+9:  ret
+
+# URL-decode (rdi,rsi) into a new arena string -> (rax,rdx)
+.globl av_urldecode
+av_urldecode:
+    push rbx
+    push r12
+    push r13
+    push r14
+    push r15
+    mov rbx, rdi
+    mov r12, rsi
+    lea rdi, [rsi + 1]
+    call av_alloc
+    mov r13, rax              # dest start
+    mov r14, rax              # dest cursor
+    xor r15d, r15d            # index
+1:  cmp r15, r12
+    jae 8f
+    movzx eax, byte ptr [rbx + r15]
+    cmp al, '+'
+    jne 2f
+    mov byte ptr [r14], ' '
+    jmp 6f
+2:  cmp al, '%'
+    jne 5f
+    lea rcx, [r15 + 2]
+    cmp rcx, r12
+    jae 5f
+    movzx edi, byte ptr [rbx + r15 + 1]
+    call hexval
+    test rax, rax
+    js 4f
+    mov r8, rax
+    shl r8, 4
+    movzx edi, byte ptr [rbx + r15 + 2]
+    push r8
+    call hexval
+    pop r8
+    test rax, rax
+    js 4f
+    or r8, rax
+    mov [r14], r8b
+    add r15, 2
+    jmp 6f
+4:  mov byte ptr [r14], '%'
+    jmp 6f
+5:  mov [r14], al
+6:  inc r14
+    inc r15
+    jmp 1b
+8:  mov byte ptr [r14], 0
+    mov rax, r13
+    mov rdx, r14
+    sub rdx, r13
+    pop r15
+    pop r14
+    pop r13
+    pop r12
+    pop rbx
+    ret
+
+# URL-encode (rdi,rsi) into the string builder (unreserved chars kept)
+.globl av_sb_urlencode
+av_sb_urlencode:
+    push rbx
+    push r12
+    push r13
+    mov rbx, rdi
+    mov r12, rsi
+1:  test r12, r12
+    jz 9f
+    movzx r13d, byte ptr [rbx]
+    mov eax, r13d
+    or eax, 0x20
+    lea ecx, [rax - 'a']
+    cmp ecx, 25
+    jbe 3f
+    lea ecx, [r13 - '0']
+    cmp ecx, 9
+    jbe 3f
+    cmp r13b, '-'
+    je 3f
+    cmp r13b, '_'
+    je 3f
+    cmp r13b, '.'
+    je 3f
+    cmp r13b, '~'
+    je 3f
+    mov dil, '%'
+    call av_sb_char
+    lea r8, [rip + hexdigits]
+    mov eax, r13d
+    shr eax, 4
+    mov dil, [r8 + rax]
+    call av_sb_char
+    lea r8, [rip + hexdigits]
+    mov eax, r13d
+    and eax, 15
+    mov dil, [r8 + rax]
+    call av_sb_char
+    jmp 4f
+3:  mov edi, r13d
+    call av_sb_char
+4:  inc rbx
+    dec r12
+    jmp 1b
+9:  pop r13
+    pop r12
+    pop rbx
+    ret
+
+# --------------------------------------------------------- string builder --
+.globl av_sb_reset
+av_sb_reset:
+    mov qword ptr [rip + sb_len], 0
+    ret
+
+.globl av_sb_mem
+av_sb_mem:
+    mov rax, [rip + sb_len]
+    lea rcx, [rax + rsi]
+    cmp rcx, SB_CAP - 1
+    ja 1f
+    mov [rip + sb_len], rcx
+    lea rdx, [rip + sb_buf]
+    add rdx, rax
+    mov rcx, rsi
+    mov rsi, rdi
+    mov rdi, rdx
+    rep movsb
+    ret
+1:  cstr rdi, "string builder overflow"
+    jmp av_panic
+
+.globl av_sb_cstr
+av_sb_cstr:
+    push rdi
+    call av_strlen
+    pop rdi
+    mov rsi, rax
+    jmp av_sb_mem
+
+.globl av_sb_char
+av_sb_char:
+    push rdi
+    mov rdi, rsp
+    mov esi, 1
+    call av_sb_mem
+    pop rdi
+    ret
+
+.globl av_sb_int
+av_sb_int:
+    sub rsp, 40
+    mov rsi, rsp
+    call av_itoa
+    mov rdi, rsp
+    mov rsi, rax
+    call av_sb_mem
+    add rsp, 40
+    ret
+
+# rax = arena copy (NUL-terminated), rdx = len
+.globl av_sb_finish
+av_sb_finish:
+    lea rdi, [rip + sb_buf]
+    mov rsi, [rip + sb_len]
+    jmp av_dup
+
+# -------------------------------------------------------- response body ----
+.globl av_out
+av_out:
+    mov rax, [rip + av_out_len]
+    lea rcx, [rax + rsi]
+    cmp rcx, OUT_CAP
+    ja 1f
+    mov [rip + av_out_len], rcx
+    lea rdx, [rip + av_out_buf]
+    add rdx, rax
+    mov rcx, rsi
+    mov rsi, rdi
+    mov rdi, rdx
+    rep movsb
+    ret
+1:  cstr rdi, "response body too large"
+    jmp av_panic
+
+.globl av_out_cstr
+av_out_cstr:
+    push rdi
+    call av_strlen
+    pop rdi
+    mov rsi, rax
+    jmp av_out
+
+.globl av_out_char
+av_out_char:
+    mov rax, [rip + av_out_len]
+    cmp rax, OUT_CAP
+    jae 1f
+    lea rcx, [rip + av_out_buf]
+    mov [rcx + rax], dil
+    inc rax
+    mov [rip + av_out_len], rax
+    ret
+1:  cstr rdi, "response body too large"
+    jmp av_panic
+
+.globl av_out_int
+av_out_int:
+    sub rsp, 40
+    mov rsi, rsp
+    call av_itoa
+    mov rdi, rsp
+    mov rsi, rax
+    call av_out
+    add rsp, 40
+    ret
+
+.globl av_out_reset
+av_out_reset:
+    mov qword ptr [rip + av_out_len], 0
+    mov qword ptr [rip + json_depth], 0
+    mov byte ptr [rip + json_need], 0
+    ret
+
+# HTML-escape (rdi,rsi) into the body
+.globl av_out_html
+av_out_html:
+    push rbx
+    push r12
+    push r13
+    mov rbx, rdi
+    mov r12, rsi
+1:  test r12, r12
+    jz 9f
+    movzx edi, byte ptr [rbx]
+    cmp dil, '&'
+    je 2f
+    cmp dil, '<'
+    je 3f
+    cmp dil, '>'
+    je 4f
+    cmp dil, '"'
+    je 5f
+    cmp dil, 39
+    je 6f
+    call av_out_char
+    jmp 8f
+2:  strlit rdi, rsi, "&amp;"
+    jmp 7f
+3:  strlit rdi, rsi, "&lt;"
+    jmp 7f
+4:  strlit rdi, rsi, "&gt;"
+    jmp 7f
+5:  strlit rdi, rsi, "&quot;"
+    jmp 7f
+6:  strlit rdi, rsi, "&#39;"
+7:  call av_out
+8:  inc rbx
+    dec r12
+    jmp 1b
+9:  pop r13
+    pop r12
+    pop rbx
+    ret
+
+# write (rdi,rsi) as a quoted, escaped JSON string
+.globl av_out_json_str
+av_out_json_str:
+    push rbx
+    push r12
+    push r13
+    mov rbx, rdi
+    mov r12, rsi
+    mov dil, '"'
+    call av_out_char
+1:  test r12, r12
+    jz 9f
+    movzx r13d, byte ptr [rbx]
+    cmp r13b, '"'
+    je 2f
+    cmp r13b, 92
+    je 2f
+    cmp r13b, 10
+    je 3f
+    cmp r13b, 13
+    je 4f
+    cmp r13b, 9
+    je 5f
+    cmp r13b, 0x20
+    jb 6f
+    mov edi, r13d
+    call av_out_char
+    jmp 8f
+2:  mov dil, 92
+    call av_out_char
+    mov edi, r13d
+    call av_out_char
+    jmp 8f
+3:  strlit rdi, rsi, "\\n"
+    call av_out
+    jmp 8f
+4:  strlit rdi, rsi, "\\r"
+    call av_out
+    jmp 8f
+5:  strlit rdi, rsi, "\\t"
+    call av_out
+    jmp 8f
+6:  strlit rdi, rsi, "\\u00"
+    call av_out
+    lea r8, [rip + hexdigits]
+    mov eax, r13d
+    shr eax, 4
+    mov dil, [r8 + rax]
+    call av_out_char
+    lea r8, [rip + hexdigits]
+    mov eax, r13d
+    and eax, 15
+    mov dil, [r8 + rax]
+    call av_out_char
+8:  inc rbx
+    dec r12
+    jmp 1b
+9:  mov dil, '"'
+    call av_out_char
+    pop r13
+    pop r12
+    pop rbx
+    ret
+
+# ------------------------------------------------------------ JSON writer --
+json_sep:
+    mov rax, [rip + json_depth]
+    lea rcx, [rip + json_need]
+    cmp byte ptr [rcx + rax], 0
+    mov byte ptr [rcx + rax], 1
+    je 1f
+    mov dil, ','
+    jmp av_out_char
+1:  ret
+
+json_push:
+    mov rax, [rip + json_depth]
+    cmp rax, 62
+    jae 1f
+    inc rax
+    mov [rip + json_depth], rax
+    lea rcx, [rip + json_need]
+    mov byte ptr [rcx + rax], 0
+1:  ret
+
+json_pop:
+    mov rax, [rip + json_depth]
+    test rax, rax
+    jz 1f
+    dec rax
+    mov [rip + json_depth], rax
+1:  ret
+
+.globl av_json_begin_obj
+av_json_begin_obj:
+    call json_sep
+    mov dil, '{'
+    call av_out_char
+    jmp json_push
+
+.globl av_json_end_obj
+av_json_end_obj:
+    call json_pop
+    mov dil, '}'
+    jmp av_out_char
+
+.globl av_json_begin_arr
+av_json_begin_arr:
+    call json_sep
+    mov dil, '['
+    call av_out_char
+    jmp json_push
+
+.globl av_json_end_arr
+av_json_end_arr:
+    call json_pop
+    mov dil, ']'
+    jmp av_out_char
+
+# key from (rdi,rsi)
+.globl av_json_key_n
+av_json_key_n:
+    push rdi
+    push rsi
+    call json_sep
+    pop rsi
+    pop rdi
+    call av_out_json_str
+    mov dil, ':'
+    call av_out_char
+    mov rax, [rip + json_depth]
+    lea rcx, [rip + json_need]
+    mov byte ptr [rcx + rax], 0
+    ret
+
+# key from C string rdi
+.globl av_json_key
+av_json_key:
+    push rdi
+    call av_strlen
+    pop rdi
+    mov rsi, rax
+    jmp av_json_key_n
+
+.globl av_json_str
+av_json_str:
+    push rdi
+    push rsi
+    call json_sep
+    pop rsi
+    pop rdi
+    jmp av_out_json_str
+
+.globl av_json_raw
+av_json_raw:
+    push rdi
+    push rsi
+    call json_sep
+    pop rsi
+    pop rdi
+    jmp av_out
+
+.globl av_json_int
+av_json_int:
+    push rdi
+    call json_sep
+    pop rdi
+    jmp av_out_int
+
+.globl av_json_null
+av_json_null:
+    call json_sep
+    strlit rdi, rsi, "null"
+    jmp av_out
+
+.globl av_json_bool
+av_json_bool:
+    push rdi
+    call json_sep
+    pop rdi
+    test rdi, rdi
+    jz 1f
+    strlit rdi, rsi, "true"
+    jmp av_out
+1:  strlit rdi, rsi, "false"
+    jmp av_out
+
+# ------------------------------------------------------------- printing ----
+# rax = 0 ok / -1 error   <- av_write_all(rdi = fd, rsi = p, rdx = len)
+.globl av_write_all
+av_write_all:
+    push rbx
+    push r12
+    push r13
+    mov rbx, rdi
+    mov r12, rsi
+    mov r13, rdx
+1:  test r13, r13
+    jz 8f
+    mov eax, SYS_write
+    mov rdi, rbx
+    mov rsi, r12
+    mov rdx, r13
+    syscall
+    cmp rax, -4
+    je 1b
+    test rax, rax
+    jle 9f
+    add r12, rax
+    sub r13, rax
+    jmp 1b
+8:  xor eax, eax
+    jmp 7f
+9:  mov rax, -1
+7:  pop r13
+    pop r12
+    pop rbx
+    ret
+
+.globl av_print
+av_print:
+    mov rdx, rsi
+    mov rsi, rdi
+    mov edi, 1
+    jmp av_write_all
+
+.globl av_print_cstr
+av_print_cstr:
+    push rdi
+    call av_strlen
+    pop rsi
+    mov rdx, rax
+    mov edi, 1
+    jmp av_write_all
+
+.globl av_eprint_cstr
+av_eprint_cstr:
+    push rdi
+    call av_strlen
+    pop rsi
+    mov rdx, rax
+    mov edi, 2
+    jmp av_write_all
+
+.globl av_print_int
+av_print_int:
+    sub rsp, 40
+    mov rsi, rsp
+    call av_itoa
+    mov rsi, rax
+    mov rdi, rsp
+    call av_print
+    add rsp, 40
+    ret
+
+# ----------------------------------------------------------------- time ----
+# rax = unix seconds
+.globl av_now
+av_now:
+    sub rsp, 24
+    mov eax, SYS_clock_gettime
+    xor edi, edi              # CLOCK_REALTIME
+    mov rsi, rsp
+    syscall
+    mov rax, [rsp]
+    add rsp, 24
+    ret
+
+# rax = monotonic microseconds
+.globl av_now_us
+av_now_us:
+    sub rsp, 24
+    mov eax, SYS_clock_gettime
+    mov edi, 1                # CLOCK_MONOTONIC
+    mov rsi, rsp
+    syscall
+    imul rax, [rsp], 1000000
+    mov rcx, rax
+    mov rax, [rsp + 8]
+    xor edx, edx
+    mov r8d, 1000
+    div r8
+    add rax, rcx
+    add rsp, 24
+    ret
+
+# write rdi (0..99) as two digits at rsi
+put2:
+    mov eax, edi
+    xor edx, edx
+    mov ecx, 10
+    div ecx
+    add al, '0'
+    add dl, '0'
+    mov [rsi], al
+    mov [rsi + 1], dl
+    ret
+
+# Format unix time rdi as "YYYY-MM-DD HH:MM:SS" at rsi; rax = 19
+.globl av_fmt_time
+av_fmt_time:
+    push rbx
+    push r12
+    push r13
+    push r14
+    push r15
+    mov r15, rsi
+    mov rax, rdi
+    xor edx, edx
+    mov ecx, 86400
+    div rcx
+    mov r14, rdx              # seconds of day
+    add rax, 719468           # z
+    xor edx, edx
+    mov ecx, 146097
+    div rcx                   # rax = era, rdx = doe
+    mov r12, rax              # era
+    mov rbx, rdx              # doe
+    # yoe = (doe - doe/1460 + doe/36524 - doe/146096) / 365
+    mov rax, rbx
+    xor edx, edx
+    mov ecx, 1460
+    div rcx
+    mov r8, rbx
+    sub r8, rax
+    mov rax, rbx
+    xor edx, edx
+    mov ecx, 36524
+    div rcx
+    add r8, rax
+    mov rax, rbx
+    xor edx, edx
+    mov ecx, 146096
+    div rcx
+    sub r8, rax
+    mov rax, r8
+    xor edx, edx
+    mov ecx, 365
+    div rcx
+    mov r13, rax              # yoe
+    # doy = doe - (365*yoe + yoe/4 - yoe/100)
+    imul r8, r13, 365
+    mov rax, r13
+    shr rax, 2
+    add r8, rax
+    mov rax, r13
+    xor edx, edx
+    mov ecx, 100
+    div rcx
+    sub r8, rax
+    mov r9, rbx
+    sub r9, r8                # doy
+    # mp = (5*doy + 2)/153
+    imul rax, r9, 5
+    add rax, 2
+    xor edx, edx
+    mov ecx, 153
+    div rcx
+    mov r10, rax              # mp
+    # d = doy - (153*mp+2)/5 + 1
+    imul rax, r10, 153
+    add rax, 2
+    xor edx, edx
+    mov ecx, 5
+    div rcx
+    mov r11, r9
+    sub r11, rax
+    inc r11                   # day
+    # m = mp < 10 ? mp+3 : mp-9
+    lea rcx, [r10 + 3]
+    cmp r10, 10
+    jb 1f
+    lea rcx, [r10 - 9]
+1:  # y = yoe + era*400 + (m <= 2)
+    imul rax, r12, 400
+    add rax, r13
+    cmp rcx, 2
+    ja 2f
+    inc rax
+2:  mov r12, rcx              # month
+    mov r13, r11              # day
+    # year: 4 digits
+    xor edx, edx
+    mov ecx, 100
+    div rcx
+    mov rbx, rdx
+    mov edi, eax
+    mov rsi, r15
+    call put2
+    mov edi, ebx
+    lea rsi, [r15 + 2]
+    call put2
+    mov byte ptr [r15 + 4], '-'
+    mov edi, r12d
+    lea rsi, [r15 + 5]
+    call put2
+    mov byte ptr [r15 + 7], '-'
+    mov edi, r13d
+    lea rsi, [r15 + 8]
+    call put2
+    mov byte ptr [r15 + 10], ' '
+    mov rax, r14
+    xor edx, edx
+    mov ecx, 3600
+    div rcx
+    mov rbx, rdx
+    mov edi, eax
+    lea rsi, [r15 + 11]
+    call put2
+    mov byte ptr [r15 + 13], ':'
+    mov rax, rbx
+    xor edx, edx
+    mov ecx, 60
+    div rcx
+    mov rbx, rdx
+    mov edi, eax
+    lea rsi, [r15 + 14]
+    call put2
+    mov byte ptr [r15 + 16], ':'
+    mov edi, ebx
+    lea rsi, [r15 + 17]
+    call put2
+    mov eax, 19
+    pop r15
+    pop r14
+    pop r13
+    pop r12
+    pop rbx
+    ret
+
+# --------------------------------------------------------------- random ----
+# fill rdi with rsi random bytes
+.globl av_random
+av_random:
+    push rbx
+    push r12
+    mov rbx, rdi
+    mov r12, rsi
+1:  test r12, r12
+    jz 9f
+    mov eax, SYS_getrandom
+    mov rdi, rbx
+    mov rsi, r12
+    xor edx, edx
+    syscall
+    cmp rax, -4
+    je 1b
+    test rax, rax
+    jle 8f
+    add rbx, rax
+    sub r12, rax
+    jmp 1b
+8:  cstr rdi, "getrandom failed"
+    jmp av_panic
+9:  pop r12
+    pop rbx
+    ret
+
+# rax = new arena hex string of rdi random bytes, rdx = 2*rdi
+.globl av_random_hex
+av_random_hex:
+    push rbx
+    push r12
+    push r13
+    mov rbx, rdi
+    sub rsp, 64
+    mov rdi, rsp
+    mov rsi, rbx
+    call av_random
+    lea rdi, [rbx*2 + 1]
+    call av_alloc
+    mov r12, rax
+    mov rdi, rsp
+    mov rsi, rbx
+    mov rdx, r12
+    call av_hex
+    mov byte ptr [r12 + rbx*2], 0
+    mov rax, r12
+    lea rdx, [rbx*2]
+    add rsp, 64
+    pop r13
+    pop r12
+    pop rbx
+    ret
+
+# ---------------------------------------------------------------- files ----
+# rax = ptr (NUL-terminated, in arena) or 0, rdx = len  <- av_read_file(rdi = path)
+.globl av_read_file
+av_read_file:
+    push rbx
+    push r12
+    push r13
+    push r14
+    push r15
+    sub rsp, 144              # struct stat
+    mov eax, SYS_open
+    mov esi, O_RDONLY
+    xor edx, edx
+    syscall
+    test rax, rax
+    js 8f
+    mov rbx, rax              # fd
+    mov eax, SYS_fstat
+    mov rdi, rbx
+    mov rsi, rsp
+    syscall
+    test rax, rax
+    jnz 7f
+    mov eax, [rsp + 24]       # st_mode
+    and eax, 0xF000
+    cmp eax, 0x8000           # S_IFREG
+    jne 7f
+    mov r12, [rsp + 48]       # st_size
+    lea rdi, [r12 + 1]
+    call av_alloc
+    mov r13, rax
+    xor r14d, r14d
+1:  cmp r14, r12
+    jae 2f
+    mov eax, SYS_read
+    mov rdi, rbx
+    lea rsi, [r13 + r14]
+    mov rdx, r12
+    sub rdx, r14
+    syscall
+    cmp rax, -4
+    je 1b
+    test rax, rax
+    jle 2f
+    add r14, rax
+    jmp 1b
+2:  mov byte ptr [r13 + r14], 0
+    mov eax, SYS_close
+    mov rdi, rbx
+    syscall
+    mov rax, r13
+    mov rdx, r14
+    jmp 9f
+7:  mov eax, SYS_close
+    mov rdi, rbx
+    syscall
+8:  xor eax, eax
+    xor edx, edx
+9:  add rsp, 144
+    pop r15
+    pop r14
+    pop r13
+    pop r12
+    pop rbx
+    ret
+
+# append (rsi,rdx) to file rdi (C string path)
+.globl av_append_file
+av_append_file:
+    push rbx
+    push r12
+    push r13
+    mov r12, rsi
+    mov r13, rdx
+    mov eax, SYS_open
+    mov esi, O_WRONLY | O_CREAT | O_APPEND
+    mov edx, 0644
+    syscall
+    test rax, rax
+    js 9f
+    mov rbx, rax
+    mov rdi, rbx
+    mov rsi, r12
+    mov rdx, r13
+    call av_write_all
+    mov eax, SYS_close
+    mov rdi, rbx
+    syscall
+9:  pop r13
+    pop r12
+    pop rbx
+    ret
+
+# ---------------------------------------------------------------- logging --
+# av_log(rdi = level C string, rsi = msg, rdx = len) -> storage/logs/asmvel.log
+.globl av_log
+av_log:
+    push rbx
+    push r12
+    push r13
+    sub rsp, 32
+    mov rbx, rdi
+    mov r12, rsi
+    mov r13, rdx
+    call av_sb_reset
+    mov dil, '['
+    call av_sb_char
+    call av_now
+    mov rdi, rax
+    mov rsi, rsp
+    call av_fmt_time
+    mov rdi, rsp
+    mov rsi, rax
+    call av_sb_mem
+    cstr rdi, "] asmvel."
+    call av_sb_cstr
+    mov rdi, rbx
+    call av_sb_cstr
+    cstr rdi, ": "
+    call av_sb_cstr
+    mov rdi, r12
+    mov rsi, r13
+    call av_sb_mem
+    mov dil, 10
+    call av_sb_char
+    call av_sb_finish
+    lea rdi, [rip + log_path]
+    mov rsi, rax
+    call av_append_file
+    add rsp, 32
+    pop r13
+    pop r12
+    pop rbx
+    ret

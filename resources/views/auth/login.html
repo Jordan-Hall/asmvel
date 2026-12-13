@@ -1,0 +1,11 @@
+@extends('layouts.app')
+@section('title', 'Log in')
+@section('content')
+<h1>Log in</h1>
+<form method="POST" action="/login" class="card">
+  @csrf
+  <label>Email <input type="email" name="email" value="{{ session.old_email }}" required autofocus></label>
+  <label>Password <input type="password" name="password" required></label>
+  <button class="button">Log in</button>
+</form>
+@endsection

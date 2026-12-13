@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>@yield('title') · {{ env.APP_NAME }}</title>
+  <link rel="stylesheet" href="/css/app.css">
+</head>
+<body>
+@include('partials.nav')
+<main class="container">
+  @if(session.status)<div class="alert success">{{ session.status }}</div>@endif
+  @if(session.error)<div class="alert error">{{ session.error }}</div>@endif
+  @yield('content')
+</main>
+<footer class="container">Rendered by hand-written x86-64 assembly.</footer>
+</body>
+</html>
