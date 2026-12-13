@@ -11,22 +11,29 @@
 .equ SYS_close,         3
 .equ SYS_stat,          4
 .equ SYS_fstat,         5
+.equ SYS_poll,          7
 .equ SYS_lseek,         8
 .equ SYS_mmap,          9
 .equ SYS_munmap,        11
-.equ SYS_access,        21
 .equ SYS_rt_sigaction,  13
+.equ SYS_writev,        20
+.equ SYS_access,        21
 .equ SYS_nanosleep,     35
 .equ SYS_getpid,        39
 .equ SYS_socket,        41
 .equ SYS_connect,       42
 .equ SYS_accept,        43
+.equ SYS_sendto,        44
+.equ SYS_recvfrom,      45
+.equ SYS_shutdown,      48
 .equ SYS_bind,          49
 .equ SYS_listen,        50
 .equ SYS_setsockopt,    54
 .equ SYS_fork,          57
 .equ SYS_exit,          60
 .equ SYS_wait4,         61
+.equ SYS_kill,          62
+.equ SYS_fcntl,         72
 .equ SYS_rename,        82
 .equ SYS_mkdir,         83
 .equ SYS_unlink,        87
@@ -34,6 +41,10 @@
 .equ SYS_getdents64,    217
 .equ SYS_clock_gettime, 228
 .equ SYS_exit_group,    231
+.equ SYS_epoll_wait,    232
+.equ SYS_epoll_ctl,     233
+.equ SYS_accept4,       288
+.equ SYS_epoll_create1, 291
 .equ SYS_getrandom,     318
 
 .equ O_RDONLY,    0
@@ -97,34 +108,166 @@
 .endm
 
 # ------------------------------------------------------------------ routing --
-.macro current_prefix
+# Nested route_group support (up to 6 levels deep). Each level accumulates
+# its path prefix and middleware list onto the outer groups.
+.set _av_grp_depth, 0
+.macro _av_gp1
 .endm
+.macro _av_gp2
+.endm
+.macro _av_gp3
+.endm
+.macro _av_gp4
+.endm
+.macro _av_gp5
+.endm
+.macro _av_gp6
+.endm
+.macro _av_gm1
+.endm
+.macro _av_gm2
+.endm
+.macro _av_gm3
+.endm
+.macro _av_gm4
+.endm
+.macro _av_gm5
+.endm
+.macro _av_gm6
+.endm
+
+.macro current_prefix
+    .if _av_grp_depth >= 1
+        _av_gp1
+    .endif
+    .if _av_grp_depth >= 2
+        _av_gp2
+    .endif
+    .if _av_grp_depth >= 3
+        _av_gp3
+    .endif
+    .if _av_grp_depth >= 4
+        _av_gp4
+    .endif
+    .if _av_grp_depth >= 5
+        _av_gp5
+    .endif
+    .if _av_grp_depth >= 6
+        _av_gp6
+    .endif
+.endm
+
 .macro current_group_mw
+    .if _av_grp_depth >= 1
+        _av_gm1
+    .endif
+    .if _av_grp_depth >= 2
+        _av_gm2
+    .endif
+    .if _av_grp_depth >= 3
+        _av_gm3
+    .endif
+    .if _av_grp_depth >= 4
+        _av_gm4
+    .endif
+    .if _av_grp_depth >= 5
+        _av_gm5
+    .endif
+    .if _av_grp_depth >= 6
+        _av_gm6
+    .endif
 .endm
 
 # route_group "/prefix", mw1, mw2 ...     ...routes...     end_group
 .macro route_group prefix, mw:vararg
-    .purgem current_prefix
-    .macro current_prefix
-        .ascii "\prefix"
-    .endm
-    .purgem current_group_mw
-    .macro current_group_mw
-        .irp m, \mw
-            .ifnb \m
-                .quad \m
-            .endif
-        .endr
-    .endm
+    .set _av_grp_depth, _av_grp_depth + 1
+    .if _av_grp_depth == 1
+        .purgem _av_gp1
+        .macro _av_gp1
+            .ascii "\prefix"
+        .endm
+        .purgem _av_gm1
+        .macro _av_gm1
+            .irp m, \mw
+                .ifnb \m
+                    .quad \m
+                .endif
+            .endr
+        .endm
+    .elseif _av_grp_depth == 2
+        .purgem _av_gp2
+        .macro _av_gp2
+            .ascii "\prefix"
+        .endm
+        .purgem _av_gm2
+        .macro _av_gm2
+            .irp m, \mw
+                .ifnb \m
+                    .quad \m
+                .endif
+            .endr
+        .endm
+    .elseif _av_grp_depth == 3
+        .purgem _av_gp3
+        .macro _av_gp3
+            .ascii "\prefix"
+        .endm
+        .purgem _av_gm3
+        .macro _av_gm3
+            .irp m, \mw
+                .ifnb \m
+                    .quad \m
+                .endif
+            .endr
+        .endm
+    .elseif _av_grp_depth == 4
+        .purgem _av_gp4
+        .macro _av_gp4
+            .ascii "\prefix"
+        .endm
+        .purgem _av_gm4
+        .macro _av_gm4
+            .irp m, \mw
+                .ifnb \m
+                    .quad \m
+                .endif
+            .endr
+        .endm
+    .elseif _av_grp_depth == 5
+        .purgem _av_gp5
+        .macro _av_gp5
+            .ascii "\prefix"
+        .endm
+        .purgem _av_gm5
+        .macro _av_gm5
+            .irp m, \mw
+                .ifnb \m
+                    .quad \m
+                .endif
+            .endr
+        .endm
+    .elseif _av_grp_depth == 6
+        .purgem _av_gp6
+        .macro _av_gp6
+            .ascii "\prefix"
+        .endm
+        .purgem _av_gm6
+        .macro _av_gm6
+            .irp m, \mw
+                .ifnb \m
+                    .quad \m
+                .endif
+            .endr
+        .endm
+    .else
+        .error "route_group nested deeper than 6 levels"
+    .endif
 .endm
 
 .macro end_group
-    .purgem current_prefix
-    .macro current_prefix
-    .endm
-    .purgem current_group_mw
-    .macro current_group_mw
-    .endm
+    .if _av_grp_depth > 0
+        .set _av_grp_depth, _av_grp_depth - 1
+    .endif
 .endm
 
 # route GET, "/users/{id}", UserController_show, "users.show", mw1, mw2 ...
@@ -458,4 +601,241 @@
     mov rdx, \reg_l
     cstr rdi, "\name"
     call av_event
+.endm
+
+# ---------------------------------------------- ahead-of-time compiled views --
+# compiled_view "auth.login", av_cv_auth_login
+.macro compiled_view name, fn
+    .pushsection .rodata
+    .Lcvn\@: .asciz "\name"
+    .popsection
+    .pushsection asmvel_compiled_views, "aw", @progbits
+    .balign 8
+    .quad .Lcvn\@, \fn
+    .popsection
+.endm
+
+# ================================================== ergonomic assembly helpers
+# Auto-aligned ABI-safe function frames (no manual rsp alignment math needed).
+# Inside fn_begin..end_fn:
+#   - rbx, r12, r13, r14, r15 are safely saved and free for your local state
+#   - [rsp + 0 .. locals-1] is 16-byte aligned scratch / bind-array space
+#   - `fn_return` exits early with clean stack teardown
+.set _av_fn_frame, 8
+
+.macro fn_begin name, locals=0
+    action \name
+    push rbp
+    mov rbp, rsp
+    push rbx
+    push r12
+    push r13
+    push r14
+    push r15
+    .set _av_fn_frame, (((\locals) + 15) & -16) + 8
+    sub rsp, _av_fn_frame
+.endm
+
+.macro controller_fn name, locals=0
+    fn_begin \name, \locals
+.endm
+
+.macro action_fn name, locals=0
+    fn_begin \name, \locals
+.endm
+
+# middleware_fn Name, locals=0 -> saves $next in rbx automatically; call `call_next`
+.macro middleware_fn name, locals=0
+    fn_begin \name, \locals
+    mov rbx, rdi
+.endm
+
+.macro call_next
+    call rbx
+.endm
+
+.macro fn_return
+    add rsp, _av_fn_frame
+    pop r15
+    pop r14
+    pop r13
+    pop r12
+    pop rbx
+    pop rbp
+    ret
+.endm
+
+.macro end_fn
+    fn_return
+.endm
+
+# ---- Eloquent query builder sugar (chainable via rax or a saved reg) --------
+.macro query mdl
+    lea rdi, [rip + \mdl]
+    call av_model_query
+.endm
+
+.macro q_with breg, rels
+    mov rdi, \breg
+    cstr rsi, "\rels"
+    call av_q_with
+.endm
+
+.macro q_where_eq breg, col, preg, lreg
+    mov rdi, \breg
+    mov rdx, \preg
+    mov rcx, \lreg
+    cstr rsi, "\col"
+    call av_q_where_eq
+.endm
+
+.macro q_where breg, col, op, preg, lreg
+    mov rdi, \breg
+    mov rcx, \preg
+    mov r8, \lreg
+    cstr rsi, "\col"
+    cstr rdx, "\op"
+    call av_q_where
+.endm
+
+.macro q_order_by breg, col, desc=0
+    mov rdi, \breg
+    cstr rsi, "\col"
+    mov edx, \desc
+    call av_q_order_by
+.endm
+
+.macro q_latest breg
+    mov rdi, \breg
+    call av_q_latest
+.endm
+
+.macro q_limit breg, n
+    mov rdi, \breg
+    mov rsi, \n
+    call av_q_limit
+.endm
+
+.macro q_offset breg, n
+    mov rdi, \breg
+    mov rsi, \n
+    call av_q_offset
+.endm
+
+.macro q_with_trashed breg
+    mov rdi, \breg
+    call av_q_with_trashed
+.endm
+
+.macro q_count breg
+    mov rdi, \breg
+    call av_q_count
+.endm
+
+.macro q_get_json breg
+    mov rdi, \breg
+    call av_q_get_json
+.endm
+
+.macro q_first_json breg
+    mov rdi, \breg
+    call av_q_first_json
+.endm
+
+.macro q_paginate_json breg, per_page=0
+    mov rdi, \breg
+    mov esi, \per_page
+    call av_q_paginate_json
+.endm
+
+.macro q_view_paginate name, breg, per_page=0
+    mov rsi, \breg
+    cstr rdi, "\name"
+    mov edx, \per_page
+    call av_view_paginate
+.endm
+
+# ---- HTTP response & control-flow sugar -------------------------------------
+.macro respond_json
+    call av_json_header
+.endm
+
+.macro respond_status code
+    mov edi, \code
+    call av_status
+.endm
+
+.macro respond_header name, value
+    strlit rsi, rdx, "\value"
+    cstr rdi, "\name"
+    call av_add_header
+.endm
+
+.macro respond_text text
+    strlit rdi, rsi, "\text"
+    call av_out
+.endm
+
+.macro abort_code code
+    mov edi, \code
+    call av_abort
+.endm
+
+.macro abort_if_zero reg, code
+    test \reg, \reg
+    jnz .Laiz\@
+    mov edi, \code
+    call av_abort
+    fn_return
+.Laiz\@:
+.endm
+
+.macro view_var key, text
+    strlit rsi, rdx, "\text"
+    cstr rdi, "\key"
+    call av_view_with
+.endm
+
+# ---- DB bind & query sugar --------------------------------------------------
+# bind_slot base_reg, idx, ptr_reg, len_reg
+.macro bind_slot base, idx, preg, lreg
+    mov [\base + (\idx) * 16], \preg
+    mov [\base + (\idx) * 16 + 8], \lreg
+.endm
+
+.macro db_exec sql
+    cstr rdi, "\sql"
+    call av_db_exec
+.endm
+
+.macro db_run sql, binds_reg, count
+    mov rsi, \binds_reg
+    mov edx, \count
+    cstr rdi, "\sql"
+    call av_db_run
+.endm
+
+.macro db_value sql, binds_reg, count
+    mov rsi, \binds_reg
+    mov edx, \count
+    cstr rdi, "\sql"
+    call av_db_value
+.endm
+
+.macro if_streq preg, lreg, lit, target
+    mov rdi, \preg
+    mov rsi, \lreg
+    cstr rdx, "\lit"
+    call av_streq_cstr
+    test eax, eax
+    jnz \target
+.endm
+
+.macro if_strne preg, lreg, lit, target
+    mov rdi, \preg
+    mov rsi, \lreg
+    cstr rdx, "\lit"
+    call av_streq_cstr
+    test eax, eax
+    jz \target
 .endm

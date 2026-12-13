@@ -53,78 +53,86 @@ def need(args, what):
     return args[0]
 
 
+def split_nested(raw, suffix=""):
+    """Split 'Admin/Billing/UserController' -> (subpath 'Admin/Billing', base 'UserController', sym 'Admin_Billing_UserController', route 'admin/billing/user')."""
+    parts = [p for p in re.split(r"[/\\]+", raw.strip("/\\")) if p and p not in (".", "..")]
+    if not parts:
+        fail(f"Invalid name: {raw}")
+    dirs = [studly(p) for p in parts[:-1]]
+    base = studly(parts[-1])
+    if suffix and not base.endswith(suffix):
+        base += suffix
+    subpath = "/".join(dirs + [base])
+    sym = "_".join(dirs + [base])
+    stem = base[:-len(suffix)] if (suffix and base.endswith(suffix) and len(base) > len(suffix)) else base
+    route_parts = [snake(p) for p in dirs] + [snake(stem) or "index"]
+    return subpath, base, sym, "/".join(route_parts), ".".join(route_parts)
+
+
 # ------------------------------------------------------------- generators --
 def make_controller(args):
-    name = studly(need(args, "controller name"))
-    if not name.endswith("Controller"):
-        name += "Controller"
-    view = snake(name[: -len("Controller")]) or "index"
-    write(f"app/Http/Controllers/{name}.s", f"""# app/Http/Controllers/{name}.s
+    subpath, base, sym, uri, dot = split_nested(need(args, "controller name"), "Controller")
+    write(f"app/Http/Controllers/{subpath}.s", f"""# app/Http/Controllers/{subpath}.s
 .include "asmvel.inc"
 
-# Route it in routes/web.s:   route GET, "/{view}", {name}_index, "{view}.index"
-controller {name}_index
-    sub rsp, 8                        # keep the stack 16-byte aligned
-    strlit rax, rdx, "{name}"
-    view_with "title", rax, rdx       # pass a variable to the view
-    view "{view}.index"
-    add rsp, 8
-    ret
+# Route it in routes/web.s:   route GET, "/{uri}", {sym}_index, "{dot}.index"
+controller_fn {sym}_index
+    view_var "title", "{base}"
+    view "{dot}.index"
+end_fn
 """)
 
 
 def make_middleware(args):
-    name = studly(need(args, "middleware name"))
-    write(f"app/Http/Middleware/{name}.s", f"""# app/Http/Middleware/{name}.s
+    subpath, _, sym, _, _ = split_nested(need(args, "middleware name"))
+    write(f"app/Http/Middleware/{subpath}.s", f"""# app/Http/Middleware/{subpath}.s
 .include "asmvel.inc"
 
-# rdi = $next. Call it to continue the pipeline, or return without calling to stop.
-middleware {name}
-    push rbx
-    mov rbx, rdi
+# $next is saved in rbx; call `call_next` to continue the pipeline, or `fn_return` to stop.
+middleware_fn {sym}
     # ... before the request ...
-    call rbx                          # $next($request)
+    call_next                         # $next($request)
     # ... after the response is built ...
-    pop rbx
-    ret
+end_fn
 """)
 
 
 def make_job(args):
-    name = studly(need(args, "job name"))
-    write(f"app/Jobs/{name}.s", f"""# app/Jobs/{name}.s
+    subpath, _, sym, _, _ = split_nested(need(args, "job name"))
+    write(f"app/Jobs/{subpath}.s", f"""# app/Jobs/{subpath}.s
 .include "asmvel.inc"
 
-job "{name}", {name}
+job "{sym}", {sym}
 
 # rdi = payload, rsi = length. Return 0 for success; anything else retries.
-# Dispatch with:  lea rsi, ... / mov rdx, ... / dispatch_job "{name}"
-action {name}
-    sub rsp, 8
-    log_info "{name} handled"
+# Dispatch with:  lea rsi, ... / mov rdx, ... / dispatch_job "{sym}"
+action_fn {sym}
+    log_info "{sym} handled"
     xor eax, eax
-    add rsp, 8
-    ret
+end_fn
 """)
 
 
 def make_model(args):
-    name = studly(need(args, "model name"))
-    table = args[1] if len(args) > 1 else snake(name) + "s"
+    subpath, base, sym, _, _ = split_nested(need(args, "model name"))
+    table = args[1] if len(args) > 1 else snake(base) + "s"
     fillable = args[2] if len(args) > 2 else ""
-    write(f"app/Models/{name}.s", f"""# app/Models/{name}.s
+    write(f"app/Models/{subpath}.s", f"""# app/Models/{subpath}.s
 .include "asmvel.inc"
 
-model {name}, "{table}", "{fillable}", ""
+model {sym}, "{table}", fillable="{fillable}"
 
-# REST controller: route with  api_resource "/{table}", {name}Controller, "{table}"
-model_controller {name}Controller, {name}
+# REST controller: route with  api_resource "/{table}", {sym}Controller, "{table}"
+model_controller {sym}Controller, {sym}
 """)
     make_migration([f"create_{table}_table"])
 
 
 def make_migration(args):
-    name = snake(need(args, "migration name")).strip("_")
+    raw = need(args, "migration name").strip("/\\")
+    parts = [p for p in re.split(r"[/\\]+", raw) if p and p not in (".", "..")]
+    subdir = "/".join(snake(p).strip("_") for p in parts[:-1])
+    name = snake(parts[-1]).strip("_")
     import time
     stamp = time.strftime("%Y_%m_%d_%H%M%S")
     m = re.match(r"create_(\w+)_table$", name)
@@ -133,15 +141,19 @@ def make_migration(args):
           f"    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,\n"
           f"    updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP\n);\n") if m else "-- up\n"
     down = f"DROP TABLE {table};\n" if m else "-- down\n"
-    write(f"database/migrations/{stamp}_{name}.sql", f"{up}-- @down\n{down}")
+    prefix = f"database/migrations/{subdir}/" if subdir else "database/migrations/"
+    write(f"{prefix}{stamp}_{name}.sql", f"{up}-- @down\n{down}")
 
 
 def make_view(args):
-    name = need(args, "view name")
-    write(f"resources/views/{name.replace('.', '/')}.html", """@extends('layouts.app')
+    raw = need(args, "view name").strip("/.")
+    rel = re.sub(r"[./\\]+", "/", raw)
+    if ".." in rel.split("/"):
+        fail("Invalid view name.")
+    write(f"resources/views/{rel}.html", """@extends('layouts.app')
 @section('title', 'Page')
 @section('content')
-<h1>{{ title }}</h1>
+<h1>{{ $title }}</h1>
 @endsection
 """)
 
@@ -159,97 +171,89 @@ def option(args, name, default=None):
 
 
 def make_event(args):
-    name = studly(need(args, "event name"))
-    write(f"app/Events/{name}.s", f"""# app/Events/{name}.s - the "{name}" event: Event::dispatch(new {name}($payload))
+    subpath, _, sym, _, _ = split_nested(need(args, "event name"))
+    write(f"app/Events/{subpath}.s", f"""# app/Events/{subpath}.s - the "{sym}" event: Event::dispatch(new {sym}($payload))
 .include "asmvel.inc"
 
-# {name}_dispatch(rdi = payload p, rsi = len): runs every listener registered
-# with  listen "{name}", Fn  (sync) or  listen_queued "{name}", "Job"  (queued).
-action {name}_dispatch
-    sub rsp, 8
-    event "{name}", rdi, rsi
-    add rsp, 8
-    ret
+# {sym}_dispatch(rdi = payload p, rsi = len): runs every listener registered
+# with  listen "{sym}", Fn  (sync) or  listen_queued "{sym}", "Job"  (queued).
+action_fn {sym}_dispatch
+    event "{sym}", rdi, rsi
+end_fn
 """)
 
 
 def make_listener(args):
     event = option(args, "event")
     queued = option(args, "queued", False)
-    name = studly(need(args, "listener name"))
+    subpath, _, sym, _, _ = split_nested(need(args, "listener name"))
     if queued:
-        reg = f'job "{name}", {name}\n' + (f'listen_queued "{event}", "{name}"   # implements ShouldQueue\n' if event else "")
+        reg = f'job "{sym}", {sym}\n' + (f'listen_queued "{event}", "{sym}"   # implements ShouldQueue\n' if event else "")
         doc = "Queued listener (a job): return 0 for success, anything else retries."
     else:
-        reg = f'listen "{event}", {name}\n' if event else ""
+        reg = f'listen "{event}", {sym}\n' if event else ""
         doc = "Return 0 to continue; nonzero stops later listeners (like returning false)."
-    write(f"app/Listeners/{name}.s", f"""# app/Listeners/{name}.s - rdi = event payload, rsi = len.
+    write(f"app/Listeners/{subpath}.s", f"""# app/Listeners/{subpath}.s - rdi = event payload, rsi = len.
 # {doc}
 .include "asmvel.inc"
 
 {reg}
-action {name}
-    sub rsp, 8
-    log_info "{name} handled"
+action_fn {sym}
+    log_info "{sym} handled"
     xor eax, eax
-    add rsp, 8
-    ret
+end_fn
 """)
 
 
 def make_mail(args):
-    name = studly(need(args, "mailable name"))
-    view = snake(name).replace("_", "-")
-    subject = re.sub(r"(?<!^)(?=[A-Z])", " ", name)
-    write(f"app/Mail/{name}.s", f"""# app/Mail/{name}.s - Mail::to($to)->send(new {name})
+    subpath, base, sym, uri, dot = split_nested(need(args, "mailable name"))
+    view_rel = uri.replace("_", "-")
+    view_dot = dot.replace("_", "-")
+    subject = re.sub(r"(?<!^)(?=[A-Z])", " ", base)
+    write(f"app/Mail/{subpath}.s", f"""# app/Mail/{subpath}.s - Mail::to($to)->send(new {sym})
 .include "asmvel.inc"
 
-# {name}_send(rdi = to p, rsi = len) -> rax = 0 sent / -1 failed.
+# {sym}_send(rdi = to p, rsi = len) -> rax = 0 sent / -1 failed.
 # Pass data to the view first with  view_with "key", reg_p, reg_l.
-action {name}_send
-    sub rsp, 8
+action_fn {sym}_send
     cstr rdx, "{subject}"
-    cstr rcx, "emails.{view}"
+    cstr rcx, "emails.{view_dot}"
     call av_mail_view
-    add rsp, 8
-    ret
+end_fn
 """)
-    write(f"resources/views/emails/{view}.html", f"""<!DOCTYPE html>
+    write(f"resources/views/emails/{view_rel}.html", f"""<!DOCTYPE html>
 <html>
 <body style="font-family: system-ui, sans-serif; color: #1f2937; line-height: 1.5;">
   <h1 style="font-size: 20px;">{subject}</h1>
   <p>Thanks,<br>{{{{ env('APP_NAME') }}}}</p>
 </body>
 </html>
-""")
+</html>
+""".replace("</html>\n</html>", "</html>"))
 
 
 def make_command(args):
     signature = option(args, "command")
-    name = studly(need(args, "command name"))
-    signature = signature or "app:" + snake(name).replace("_", "-")
-    write(f"app/Console/Commands/{name}.s", f"""# app/Console/Commands/{name}.s - `./artisan {signature}`
+    subpath, base, sym, _, _ = split_nested(need(args, "command name"))
+    signature = signature or "app:" + snake(base).replace("_", "-")
+    write(f"app/Console/Commands/{subpath}.s", f"""# app/Console/Commands/{subpath}.s - `./artisan {signature}`
 .include "asmvel.inc"
 
-command "{signature}", cmd_{snake(name)}, "Command description"
+command "{signature}", cmd_{snake(sym)}, "Command description"
 
 # Arguments: av_arg_n(2), av_arg_n(3)... Options: av_option("--name").
 # Return the exit code in rax.
-action cmd_{snake(name)}
-    sub rsp, 8
-    cstr rdi, "{name} ran.\\n"
+action_fn cmd_{snake(sym)}
+    cstr rdi, "{sym} ran.\\n"
     call av_print_cstr
     xor eax, eax
-    add rsp, 8
-    ret
+end_fn
 """)
 
 
 def make_seeder(args):
-    name = studly(need(args, "seeder name"))
-    if not name.endswith("Seeder"):
-        name += "Seeder"
-    write(f"database/seeders/{name}.sql", f"""-- database/seeders/{name}.sql - run with: ./artisan db:seed --class={name}
+    subpath, _, _, _, _ = split_nested(need(args, "seeder name"), "Seeder")
+    write(f"database/seeders/{subpath}.sql", f"""-- database/seeders/{subpath}.sql - run with: ./artisan db:seed --class={subpath}
 -- INSERT INTO table (column) VALUES ('value');
 """)
 

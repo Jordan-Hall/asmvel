@@ -408,59 +408,129 @@ av_migration_files:
     add rsp, 8
     ret
 
-# rax = sorted count of *.sql names in database/migrations (into mig_names)
+# Recursively collect *.sql relative paths under database/migrations/<subpath>
+# rdi = rel prefix C string ("" at root), rsi = depth (max 8); r12 = count in mig_names
+scan_mig_dir:
+    push rbx
+    push r13
+    push r14
+    push r15
+    push rbp
+    sub rsp, 4128                     # [0..4095] local dents, [4096] rel, [4104] depth, [4112] fd
+    cmp rsi, 8
+    jae .Lsmd_ret
+    mov [rsp + 4096], rdi
+    mov [rsp + 4104], rsi
+    # build full dir path: "database/migrations" or "database/migrations/" + rel
+    call av_sb_reset
+    lea rdi, [rip + mig_dir]
+    call av_sb_cstr
+    mov rax, [rsp + 4096]
+    cmp byte ptr [rax], 0
+    je 1f
+    mov dil, '/'
+    call av_sb_char
+    mov rdi, [rsp + 4096]
+    call av_sb_cstr
+1:  call av_sb_finish
+    mov rdi, rax
+    mov eax, SYS_open
+    mov esi, O_RDONLY | O_DIRECTORY
+    xor edx, edx
+    syscall
+    test rax, rax
+    js .Lsmd_ret
+    mov [rsp + 4112], rax
+.Lsmd_read:
+    mov eax, SYS_getdents64
+    mov rdi, [rsp + 4112]
+    mov rsi, rsp
+    mov edx, 4096
+    syscall
+    test rax, rax
+    jle .Lsmd_close
+    mov r13, rsp
+    lea r14, [rsp + rax]
+.Lsmd_ent:
+    cmp r13, r14
+    jae .Lsmd_read
+    lea r15, [r13 + 19]               # d_name
+    # skip "." and ".."
+    cmp byte ptr [r15], '.'
+    jne 2f
+    cmp byte ptr [r15 + 1], 0
+    je .Lsmd_next
+    cmp byte ptr [r15 + 1], '.'
+    jne 2f
+    cmp byte ptr [r15 + 2], 0
+    je .Lsmd_next
+2:  # build relpath = (rel ? rel + "/" : "") + d_name
+    call av_sb_reset
+    mov rax, [rsp + 4096]
+    cmp byte ptr [rax], 0
+    je 21f
+    mov rdi, rax
+    call av_sb_cstr
+    mov dil, '/'
+    call av_sb_char
+21: mov rdi, r15
+    call av_sb_cstr
+    call av_sb_finish
+    mov rbp, rax                      # relpath C string (arena)
+    mov rbx, rdx                      # relpath len
+    movzx eax, byte ptr [r13 + 18]    # d_type
+    cmp al, 4                         # DT_DIR
+    je .Lsmd_subdir
+    cmp al, 0                         # DT_UNKNOWN -> try opendir via recurse if no .sql
+    jne 3f
+    cmp rbx, 4
+    jbe .Lsmd_subdir
+3:  cmp rbx, 4
+    jbe .Lsmd_next
+    lea rdi, [rbp + rbx - 4]
+    cstr rsi, ".sql"
+    call cstrcmp
+    test eax, eax
+    jnz .Lsmd_next
+    cmp r12, MAX_MIGRATIONS
+    jae .Lsmd_next
+    lea rcx, [rip + mig_names]
+    mov [rcx + r12*8], rbp
+    inc r12
+    jmp .Lsmd_next
+.Lsmd_subdir:
+    mov rdi, rbp
+    mov rsi, [rsp + 4104]
+    inc rsi
+    call scan_mig_dir
+.Lsmd_next:
+    movzx eax, word ptr [r13 + 16]    # d_reclen
+    add r13, rax
+    jmp .Lsmd_ent
+.Lsmd_close:
+    mov eax, SYS_close
+    mov rdi, [rsp + 4112]
+    syscall
+.Lsmd_ret:
+    add rsp, 4128
+    pop rbp
+    pop r15
+    pop r14
+    pop r13
+    pop rbx
+    ret
+
+# rax = sorted count of *.sql names in database/migrations (recursive, into mig_names)
 list_migrations:
     push rbx
     push r12
     push r13
     push r14
     push r15
-    mov eax, SYS_open
-    lea rdi, [rip + mig_dir]
-    mov esi, O_RDONLY | O_DIRECTORY
-    xor edx, edx
-    syscall
-    test rax, rax
-    js 8f
-    mov rbx, rax
     xor r12d, r12d                    # count
-1:  mov eax, SYS_getdents64
-    mov rdi, rbx
-    lea rsi, [rip + dents]
-    mov edx, 32768
-    syscall
-    test rax, rax
-    jle 5f
-    lea r13, [rip + dents]
-    lea r14, [r13 + rax]
-2:  cmp r13, r14
-    jae 1b
-    lea r15, [r13 + 19]               # d_name
-    mov rdi, r15
-    call av_strlen
-    cmp rax, 4
-    jbe 3f
-    lea rdi, [r15 + rax - 4]
-    cstr rsi, ".sql"
-    call cstrcmp
-    test eax, eax
-    jnz 3f
-    cmp r12, MAX_MIGRATIONS
-    jae 3f
-    mov rdi, r15
-    call av_strlen
-    mov rsi, rax
-    mov rdi, r15
-    call av_dup
-    lea rcx, [rip + mig_names]
-    mov [rcx + r12*8], rax
-    inc r12
-3:  movzx eax, word ptr [r13 + 16]    # d_reclen
-    add r13, rax
-    jmp 2b
-5:  mov eax, SYS_close
-    mov rdi, rbx
-    syscall
+    lea rdi, [rip + empty_str]
+    xor esi, esi
+    call scan_mig_dir
     # insertion sort
     mov r13, 1
 6:  cmp r13, r12
@@ -483,9 +553,7 @@ list_migrations:
     inc r13
     jmp 6b
 7:  mov rax, r12
-    jmp 9f
-8:  xor eax, eax
-9:  pop r15
+    pop r15
     pop r14
     pop r13
     pop r12

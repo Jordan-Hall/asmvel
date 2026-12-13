@@ -209,18 +209,30 @@ load_view:
     push r12
     push r13
     mov rbx, rdi
+    cmp byte ptr [rbx], 0
+    je 8f
+    cmp byte ptr [rbx], '/'
+    je 8f
+    cmp byte ptr [rbx], '.'
+    je 8f
     call av_sb_reset
     cstr rdi, "resources/views/"
     call av_sb_cstr
 1:  movzx edi, byte ptr [rbx]
     test dil, dil
     jz 2f
+    cmp dil, '\\'                     # reject backslashes
+    je 8f
     cmp dil, '.'
     jne 11f
+    cmp byte ptr [rbx + 1], '.'       # reject ".."
+    je 8f
     mov dil, '/'
-11: cmp dil, '/'                      # no "..", no absolute names
+11: cmp dil, '/'                      # reject "/." or "//"
     jne 12f
     cmp byte ptr [rbx + 1], '.'
+    je 8f
+    cmp byte ptr [rbx + 1], '/'
     je 8f
 12: call av_sb_char
     inc rbx

@@ -3,7 +3,8 @@
 
 global_middleware LogRequests
 
-throttle PasswordResetThrottle, 6, 60     # throttle:6,1
+throttle PasswordForgotThrottle, 6, 60    # throttle:6,1 (forgot-password)
+throttle PasswordResetThrottle, 6, 60     # throttle:6,1 (reset-password)
 throttle VerifyThrottle, 6, 60
 
 route_group "", av_mw_session, av_mw_locale, av_mw_csrf
@@ -16,7 +17,7 @@ route_group "", av_mw_session, av_mw_locale, av_mw_csrf
     route POST, "/register",     AuthController_register,     "",         av_mw_guest
 
     route GET,  "/forgot-password",         PasswordReset_create, "password.request", av_mw_guest
-    route POST, "/forgot-password",         PasswordReset_store,  "password.email",   av_mw_guest, PasswordResetThrottle
+    route POST, "/forgot-password",         PasswordReset_store,  "password.email",   av_mw_guest, PasswordForgotThrottle
     route GET,  "/reset-password/{token}",  PasswordReset_edit,   "password.reset",   av_mw_guest
     route POST, "/reset-password",          PasswordReset_update, "password.store",   av_mw_guest, PasswordResetThrottle
 

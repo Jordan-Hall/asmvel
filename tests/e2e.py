@@ -339,8 +339,17 @@ def auth_flow_tests():
           and "Your password has been reset." in c.get("/login").text)
     r = victim.get("/dashboard")
     check("reset logs out the user's other sessions", r.status == 302 and r.getheader("Location").endswith("/login"))
+    # forgot-password and reset-password have separate 6/min throttle buckets (Breeze)
+    for _ in range(3):
+        c.post("/reset-password", form=dict(form, token=token, _token=c.csrf(link)))
     r = c.post("/reset-password", form=dict(form, token=token, _token=c.csrf(link)))
-    check("reset routes are throttled (6/min)", r.status == 429 and r.getheader("Retry-After") is not None)
+    check("reset-password is throttled at 6/min independently", r.status == 429 and r.getheader("Retry-After") is not None)
+    r_fg = c.post("/forgot-password", form={"_token": c.csrf("/forgot-password"), "email": "nobody@example.com"})
+    check("forgot-password uses its own throttle bucket", r_fg.status == 302)
+    for _ in range(2):
+        c.post("/forgot-password", form={"_token": c.csrf("/forgot-password"), "email": "nobody@example.com"})
+    r_fg2 = c.post("/forgot-password", form={"_token": c.csrf("/forgot-password"), "email": "nobody@example.com"})
+    check("forgot-password is throttled at 6/min independently", r_fg2.status == 429 and r_fg2.getheader("Retry-After") is not None)
     db("DELETE FROM cache WHERE key LIKE 'throttle:%'")
     r = c.post("/reset-password", form=dict(form, token=token, _token=c.csrf(link)))
     check("a used token is rejected", "This password reset token is invalid." in c.get(link).text)
