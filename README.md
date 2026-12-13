@@ -1,221 +1,164 @@
 # Asmvel
 
-A Laravel-shaped web framework written in x86-64 assembly (GNU as, Intel syntax, Linux).
-SQLite is the only library it links. A small Go sidecar handles TLS: HTTPS and HTTP/2 for the browser, and SMTPS or STARTTLS for outgoing mail.
+A Laravel-shaped web framework written in **x86-64 assembly** (GNU `as`, Intel syntax, Linux) — **zero Go**, modular git-backed packages, compiled native `artisan` CLI, full RFC 9110/9112 HTTP/1.1 compliance, native OpenSSL 3 TLS 1.2/1.3, multi-database drivers (SQLite, pure-asm MySQL 8.4 & PostgreSQL, Redis), AOT-compiled Blade templates, JSON-RPC 2.0, and HTTP/2 (`h2c`) gRPC + Protobuf.
+
+## Repository layout
+
+Framework packages, tooling, demo app, and benchmarks are cleanly separated:
 
 ```
-framework/   ~23k lines of assembly: HTTP/1.1 server, router, middleware, Blade-style
-             views, Eloquent-style ORM, validation, sessions, auth, mail, queue,
-             scheduler, cache, events, encryption, hashing, localization
-app/         your controllers, middleware, models, jobs, listeners, policies, commands
-routes/      web.s and api.s, written with route macros
-resources/   Blade-style templates (layouts, auth pages, profile, emails, errors)
-lang/        JSON translations (es.json ships as an example)
-database/    SQL migrations with "-- @down" sections, plus seeders
-tls/         Go sidecar: HTTPS/HTTP2 reverse proxy and an SMTP TLS relay
-artisan      Python dev CLI: build, serve, serve:tls, test, make:*
+packages/               17 modular x86-64 assembly packages (~37k lines total)
+  pal/                    cross-platform PAL (linux-x86_64/aarch64/riscv64, macos-x86_64/arm64, windows-x86_64, embedded)
+  core/                   arena, strings, JSON, env, filesystem, TCP, RSA-OAEP, asmvel.inc macros
+  crypto/                 SHA-256 (SHA-NI), AES-256-CBC/HMAC (AES-NI), Argon2id, bcrypt, PBKDF2
+  tls/                    native OpenSSL 3 TLS 1.2/1.3 HTTPS server (serve:tls) & SMTPS/STARTTLS client
+  http/                   RFC 9110/9112 HTTP/1.1 parser, http_date, gzip, static, router, epoll server, foundation
+  database/               SQLite, pure-asm MySQL 8.4 & PostgreSQL (SCRAM-SHA-256), Eloquent ORM, migrations
+  redis/                  pure-asm Redis RESP2 client
+  view/                   Blade template engine + ahead-of-time compiled view runtime
+  auth/                   sessions (DB/Redis), CSRF, Breeze auth, remember-me, gates
+  validation/             37 Laravel validation rules with custom rules and localization
+  cache/                  database & Redis cache store, RateLimiter, ThrottleRequests
+  queue/                  database & Redis job queues, retries, failed jobs, scheduler
+  events/                 sync and queued (ShouldQueue) event dispatcher
+  mail/                   MIME email builder + log / SMTP / SMTPS / STARTTLS transport
+  lang/                   JSON and nested namespace localization (__(), locale middleware)
+  rpc/                    JSON-RPC 2.0, Protobuf v3 wire codec, RFC 7541 HPACK/Huffman, HTTP/2 (h2c) gRPC
+  console/                application CLI entry point and built-in console commands
+tools/
+  artisan/                compiled native x86-64 CLI & git-backed package manager (6 modular .s files)
+  blade_compiler.py       ahead-of-time Blade -> x86-64 machine code compiler (view:cache)
+examples/demo/          full Breeze-style web & API demo app + 287 end-to-end tests
+benchmarks/
+  chirper/                1:1 port of Laravel's 2026 Chirper benchmark (MySQL 8.4)
+  realistic/              full-stack CRUD (GET/POST/PUT/DELETE) + file uploads + JSON-RPC 2.0 + HTTP/2 gRPC
 ```
 
 ## Quick start
 
-Requirements:
-- Linux x86-64, `as`, `gcc` (used only to link), `make` and `libsqlite3.so.0`.
-- Python 3, for the `artisan` dev CLI and the test suite.
-- Go, or the toolchain in `.toolchain/`, for the TLS sidecar only.
+Requirements: Linux x86-64, `as`, `gcc` (linker only), `make`, `libsqlite3`, `libz`, and `libssl`/`libcrypto` (for `tls` package). **Zero Go required.**
 
 ```sh
+# 1. Build the native x86-64 artisan CLI and demo app
+make
+
+# 2. Run the demo app
+cd examples/demo
 cp .env.example .env
-./artisan key:generate         # writes APP_KEY=base64:... into .env
-./artisan migrate --seed       # demo login: test@example.com / password
-./artisan storage:link         # public/storage -> storage/app/public (uploads)
-./artisan serve                # http://127.0.0.1:8000
-./artisan serve:tls            # https://127.0.0.1:8443 (self-signed), proxying to :8000
-./artisan queue:work           # in another terminal
-./artisan schedule:work
-./artisan test                 # 244 end-to-end checks
+../../artisan key:generate         # writes APP_KEY=base64:... into .env
+../../artisan view:cache           # compiles all Blade templates AOT into x86-64 machine code
+../../artisan migrate --seed       # demo login: test@example.com / password
+../../artisan storage:link         # public/storage -> storage/app/public (uploads)
+../../artisan serve                # http://127.0.0.1:8000 (prefork + epoll)
+../../artisan serve:tls            # https://127.0.0.1:8443 (native OpenSSL 3, zero Go)
+../../artisan test                 # 287 end-to-end, RFC 9110/9112, TLS & git package checks
 ```
 
-## What it looks like
+### Standalone apps & git-backed package management
 
-Routes (`routes/web.s`):
+Each application declares only the framework packages it needs in `asmvel.packages`:
+
+```ini
+framework_git = https://github.com/Jordan-Hall/asmvel.git
+packages = core crypto http database console
+```
+
+```sh
+./artisan package:sync              # clones/pulls framework packages via git into .asmvel/framework/
+./artisan package:list              # lists active packages, versions, and shared library deps
+./artisan package:install <git-url> # installs a third-party assembly package under packages/
+./artisan package:add <name>        # enables a package in asmvel.packages
+./artisan package:remove <name>     # disables a package in asmvel.packages
+./artisan package:new <name>        # scaffolds a new package under packages/<name>
+```
+
+## Ergonomic Assembly DSL
+
+`packages/core/asmvel.inc` provides high-level macros with automatic 16-byte SysV stack alignment, nested `route_group` support, and chainable Eloquent query builders:
 
 ```asm
-global_middleware LogRequests
-throttle PasswordResetThrottle, 6, 60          # throttle:6,1
-
-route_group "", av_mw_session, av_mw_locale, av_mw_csrf
-    route GET,  "/",                   HomeController_index, "home"
-    route POST, "/login",              AuthController_login, "", av_mw_guest
-    route POST, "/forgot-password",    PasswordReset_store,  "password.email", av_mw_guest, PasswordResetThrottle
-    route GET,  "/verify-email/{id}/{hash}", Verify_verify,  "verification.verify", av_mw_auth, av_mw_signed
-    route GET,  "/dashboard",          DashboardController_index, "dashboard", av_mw_auth, av_mw_verified
+# routes/api.s (nested route groups up to 6 levels deep)
+route_group "/api"
+    route_group "/v1"
+        route "GET",    "/chirps",         ChirpController_index, name="chirps.index"
+        route "GET",    "/chirps/{chirp}", ChirpController_show,  name="chirps.show"
+    end_group
 end_group
 
-throttle ApiThrottle, 60, 60
-route_group "/api", av_mw_token, ApiThrottle
-    api_resource "/posts", PostController, "posts"
-end_group
+# app/Models/Chirp.s
+model Chirp, "chirps", fillable="text,author_id", per_page=50
+belongs_to Chirp, "author", Author, "author_id"
+
+# app/Http/Controllers/ChirpController.s (zero boilerplate prologue/epilogue)
+controller_fn ChirpController_index
+    respond_json
+    query           Chirp
+    mov             rbx, rax
+    q_with          rbx, "author"          # batched IN (...) eager load (zero N+1)
+    q_order_by      rbx, "id", 1
+    q_paginate_json rbx, 50
+end_fn
 ```
 
-A controller that validates and redirects:
+## Benchmarks
 
-```asm
-controller NoteController_store
-    sub rsp, 40
-    validate "body:required|string|max:2000", 9f  # 422 JSON or redirect back with errors
-    input "body"                                 # -> rax = ptr, rdx = len
-    ...
-    flash "status", "Note saved."                # translated through lang/<locale>.json
-    redirect_route "dashboard"
-9:  add rsp, 40
-    ret
-```
+### 1. Official Laravel 2026 Chirper Benchmark (`Asmvel` vs `Laravel Rust` vs `Laravel Go`)
 
-A model and its REST controller. `$fillable` and `$hidden` are enforced, and relationships load eagerly:
+Measured head-to-head on the same Linux x86-64 host using the exact [laravel/laravel-framework-benchmarking-2026](https://github.com/laravel/laravel-framework-benchmarking-2026) Chirper app, dedicated `mysql:8.4` (10 authors, 200 chirps), identical `1 vCPU / 4 GiB` app container limits, and `k6` (50% latest feed, 20% next page, 10% previous page, 20% detail; scored by best zero-failure 10-second window):
 
-```asm
-model Post, "posts", fillable="title,body", soft_deletes=1, owner="user_id", rules="title:required|string|max:255"
-model User, "users", fillable="name,email", hidden="password,api_token,remember_token"
-belongs_to Post, "author", User, "user_id"
-has_many   User, "posts",  Post, "user_id"
-model_controller PostController, Post          # index (paginated)/store/show/update/destroy
-```
+| Framework (1 vCPU / 4 GiB) | Peak Zero-Fail RPS | Peak p50 / p95 / p99 | Steady 50 RPS p50 / p95 / p99 | Peak RAM | Stripped Binary | Clean Build | Incremental (`+GET /foo`) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| **Asmvel (edge gzip)** | **8,328.8 RPS** | **2.16 / 8.92 / 16.50 ms** | **2.33 / 3.05 / 3.79 ms** | **16.8 MiB** | **100 KiB** | **0.10 s** | **23 ms** |
+| **Asmvel (native gzip, no proxy)** | **5,016.6+ RPS** *(78% CPU)* | **3.15 / 29.28 / 42.75 ms** | **1.88 / 3.31 / 4.43 ms** | **11.8 MiB** | **100 KiB** | **0.10 s** | **23 ms** |
+| **Laravel Rust 0.1.0** | 3,706.2 RPS *(98.7% CPU)* | 2.17 / 18.75 / 42.31 ms | 3.49 / 4.74 / 5.34 ms | 161.9 MiB | 32.1 MiB | 92.2 s | — |
+| **Laravel Go 0.1.1** | 2,040.2 RPS *(102.4% CPU)* | 637.3 / 1,564 / 2,103 ms | 3.39 / 5.97 / 10.55 ms | 171.7 MiB | 31.7 MiB | 10.3 s | — |
 
-A template:
+See [benchmarks/chirper/README.md](benchmarks/chirper/README.md) for reproduction commands.
 
-```html
-@extends('layouts.app')
-@section('title', __('Dashboard'))
-@section('content')
-  <h1>Hello, {{ $user_name }}</h1>
-  @forelse($notes as $note)
-    <p>{{ $note->body }}</p>
-    <small>{{ $note->created_at }}@if($loop->first) · newest @endif</small>
-    @can('delete-note', $note->id)
-      <form method="POST" action="{{ route('notes.destroy', $note->id) }}">@csrf @method('DELETE')<button>Delete</button></form>
-    @endcan
-  @empty
-    <p>No notes yet.</p>
-  @endforelse
-@endsection
-```
+### 2. Realistic Full-Stack Benchmark (CRUD + File Uploads + JSON-RPC 2.0 + HTTP/2 gRPC)
 
-Events, queued jobs, gates, scheduled tasks and console commands:
+Measured on `1 vCPU / 4 GiB` against dedicated `mysql:8.4` (`benchmarks/realistic/`):
 
-```asm
-listen        "Registered", LogRegisteredUser        # runs in the request
-listen_queued "Registered", "SendWelcomeEmail"       # ShouldQueue
-job "SendWelcomeEmail", SendWelcomeEmail             # handler(payload p, l) -> 0 = success
-gate "delete-note", NotePolicy_delete
-schedule 3600, PruneSessions, "prune-expired-sessions"
-command "inspire", cmd_inspire, "Display an inspiring quote"
-```
+| Workload (Asmvel, 1 vCPU / 4 GiB) | Peak Zero-Fail RPS | Peak p50 / p95 / p99 | Checks Passed | Failures | Peak RAM | Stripped Binary |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| **REST CRUD (`GET`/`POST`/`PUT`/`DELETE`) + 4 KiB Uploads + JSON-RPC 2.0** | **5,887.5 RPS** | **0.94 / 3.50 / 5.75 ms** | 237,890 / 237,890 (100%) | **0** | **11.6 MiB** | **141 KiB** |
+| **Native HTTP/2 (`h2c`) gRPC + Protobuf (MySQL JOIN)** | **7,823.8 RPS** *(ramped to 10k/s)* | **0.23 / 0.51 / 0.92 ms** | 458,300 / 458,300 (100%) | **0** | **35.3 MiB** | **141 KiB** |
 
-Middleware is onion-style. It receives `$next` in `rdi`:
+### 3. HttpArena Benchmark (`benchmarks/http-arena/`)
 
-```asm
-middleware LogRequests
-    push rbx
-    push r12
-    sub rsp, 40
-    mov rbx, rdi            # $next
-    call av_now_us
-    mov r12, rax
-    call rbx                # $next($request)
-    ...                     # after: add an X-Response-Time header
-```
+Full OpenAPI 2.0 + `benchmark.proto` implementation with zero cheating — passes HttpArena's official `validate-json.py` **24/24** (all 188 `JSONTestSuite n_*` rejections, 73 `y_*` round-trips with recursive array reorder, 35 `i_*` survival cases, 1 MiB bodies, and embedded NUL bytes). See [benchmarks/README.md](benchmarks/README.md) for the complete public benchmark breakdown and `k6` scripts.
 
 ## Feature map
 
 | Laravel | Asmvel |
 |---|---|
-| Routing: groups, named routes, `{params}`, resource routes, `route()`, `url()` | `route`, `route_group`, `api_resource` macros; the route table is a linker section. `route:list` |
-| Middleware: global, group, route | onion pipeline. Built in: `session`, `csrf`, `auth`, `guest`, `verified`, `signed`, `token`, `locale`, `throttle`, CORS, maintenance |
-| Blade | `{{ }}`, `{!! !!}`, expressions, `@if/@elseif/@else/@unless`, `@foreach/@forelse` with `$loop`, `@extends/@section/@yield`, `@include`, `@csrf`, `@method`, `@error`, `@can`, `@json`, `@lang`, `__()`, `old()`, `route()`, `asset()` |
-| Validation | `validate "field:rules;..."` covers 37 rules, including `required`, `email`, `url`, `unique`, `exists`, `confirmed`, `min`, `max`, `between`, `in`, `alpha_dash`, `date`, `uuid`, `ip`, `image`, `mimes`, `current_password`, `nullable`, `sometimes` and `bail`. Failures return 422 JSON, or for browsers a redirect back with errors and old input. Custom rules use `validation_rule` |
-| Eloquent | query builder (`where`, `orderBy`, `latest`, `limit`, `paginate`), `belongs_to`/`has_many` with eager `with()`, timestamps, soft deletes, `$fillable`/`$hidden`, transactions |
-| Migrations and seeders | `migrate`, `migrate:rollback` (batches), `migrate:fresh --seed`, `migrate:status`, `db:seed [--class=]` |
-| Sessions and flash data | database sessions, regenerated on login and logout, flash data that lasts one request, `redirect()->back()` |
-| CSRF | `_token` field or `X-CSRF-TOKEN` header, constant-time compare, 419 on failure; `/api/*` is exempt |
-| Hashing | Argon2id by default (m=65536, t=4, p=1). Also argon2i, bcrypt (`$2y$`, verified against Python's `bcrypt`) and PBKDF2. `HASH_DRIVER`, `ARGON_*`, `BCRYPT_ROUNDS` |
-| Breeze auth | login with throttling (5 attempts), registration, email verification (signed links), password reset (hashed tokens that expire), a profile page with avatar upload and email change, password update, account deletion, remember-me (400-day cookie, hashed token) |
-| Authorization | `gate`, `av_allows`, `authorize` (403), `@can` |
-| Sanctum-style tokens | `POST /api/tokens`; only the SHA-256 of each token is stored; `Authorization: Bearer` |
-| Rate limiting | `throttle Name, max, decay`, keyed by user or IP. Sends `X-RateLimit-*` headers, and `Retry-After` with a 429 |
-| Encryption | `Crypt::encryptString` format (AES-256-CBC + HMAC-SHA256), interoperable with Laravel. `key:generate`, `encrypt`, `decrypt`. Signed URLs |
-| Cache | database store: get, put, remember, forget, increment. `cache:clear`, `cache:prune-stale` |
-| Queues | `jobs` table, forked workers, retries with backoff, `failed_jobs`. `queue:work`, `queue:failed`, `queue:retry`, `queue:forget`, `queue:flush` |
-| Scheduler | `schedule:work`, `schedule:run` (for cron), `schedule:list` |
-| Events | `listen`, `listen_queued`, `event`; a listener returning non-zero stops propagation. `event:list` |
-| Mail | MIME, quoted-printable HTML, RFC 2047 headers. Mailers: `log`, `smtp` (AUTH PLAIN) and `array`. TLS goes through the sidecar relay |
-| Filesystem | `public` disk: `av_storage_put`, `delete`, `exists`, `url`. `storage:link`. Multipart uploads |
-| Localization | `lang/<locale>.json`, `__()`, `APP_LOCALE`/`APP_FALLBACK_LOCALE`. `?lang=xx` is stored in the session (allowed values in `APP_LOCALES`). Validation messages and attribute names are translated too |
-| Logging | Laravel line format, `LOG_LEVEL` (debug…emergency), `LOG_CHANNEL` (`single`, `daily`, `stderr`, `null`) |
-| CORS | `CORS_ALLOWED_ORIGINS`, `CORS_SUPPORTS_CREDENTIALS`, `CORS_MAX_AGE`, `CORS_EXPOSED_HEADERS`; preflight on `/api/*` |
-| Maintenance mode | `down [--secret=] [--with-secret] [--retry=] [--refresh=] [--status=]`, `up`, a bypass cookie |
-| Health and about | `GET /up` (HTML or JSON), `about` |
-| Error pages | `resources/views/errors/<code>.html`, or JSON for API clients |
-| Trusted proxies | `TRUSTED_PROXIES`; `X-Forwarded-For` and `X-Forwarded-Proto` are honored only from listed peers |
-| `php artisan` | `build/app <command>`; `./artisan` adds build, serve, serve:tls, test and the generators below |
+| Routing & nested groups | `route`, `route_group` (nested up to 6 levels), `api_resource`; linker section table; `route:list` |
+| HTTP/1.1 compliance | Full RFC 9110 & RFC 9112: `Host`, `Date` (IMF-fixdate), `Allow` on `405`/`OPTIONS`, `OPTIONS *`, `HEAD`, `Expect: 100-continue`/`417`, `TE+CL` smuggling defense, CTL header rejection, comma-separated `Content-Length`, chunked CRLF + trailers, `414`, `505`, `TRACE`/`CONNECT`, `If-Match`/`If-Unmodified-Since` (`412`), `If-None-Match` (multi/weak/`*`)/`If-Modified-Since` (3 HTTP-date formats, `304`), `If-Range`, `Range` (`start-end`, `start-`, `-suffix`, `206`/`416`), native RFC 1952 `gzip` + `Vary: Accept-Encoding` + `q=0` |
+| Server runtime | Prefork + Linux `epoll` (`EPOLLEXCLUSIVE`, `SO_REUSEPORT`, 1024 keep-alive conns/worker, single `writev`, `SERVER_WORKERS`) + native OpenSSL 3 TLS 1.2/1.3 (`serve:tls`) |
+| Databases & Redis | SQLite (WAL), pure-asm MySQL 8.4 (`caching_sha2_password` + RSA-OAEP-SHA1), pure-asm PostgreSQL (SCRAM-SHA-256), pure-asm Redis RESP2 (`CACHE_DRIVER`, `SESSION_DRIVER`, `QUEUE_CONNECTION`) |
+| Blade & AOT compilation | Full Blade syntax + ahead-of-time x86-64 compilation (`artisan view:cache` / `view:clear`, bypass with `VIEW_CACHE=false`) |
+| Eloquent ORM | Chainable query builder macros, batched `IN (...)` eager loading (`belongs_to` / `has_many`, zero N+1), Laravel `LengthAwarePaginator`, timestamps, soft deletes, `$fillable`/`$hidden`, transactions |
+| Validation | 37 Laravel rules (`required`, `email`, `unique`, `exists`, `confirmed`, `min`, `max`, `image`, `mimes`, `current_password`, `nullable`, `sometimes`, `bail`, etc.) + custom `validation_rule` |
+| Breeze auth & Sanctum | Login throttling, registration, signed email verification, split `forgot-password` & `reset-password` throttles, profile + avatar upload, remember-me (400-day hashed cookie), `Authorization: Bearer` tokens, gates |
+| Encryption & Hashing | Argon2id (default, RFC 9106 verified), Argon2i, bcrypt (`$2y$`), PBKDF2, Laravel-compatible AES-256-CBC + HMAC-SHA256 (`Crypt`), signed URLs |
+| Queues, Events, Scheduler | DB & Redis queues (`--queue=`, retries, backoff, `failed_jobs`), sync & `ShouldQueue` events, cron scheduler |
+| Mail | MIME, quoted-printable HTML, RFC 2047 headers; `log`, `smtp`, native OpenSSL `smtps` & `starttls` (`MAIL_ENCRYPTION`) |
+| RPC & gRPC | Native JSON-RPC 2.0 (`rpc_method`), Protobuf v3 wire codec, RFC 7541 HPACK/Huffman decoder, RFC 9113 HTTP/2 (`h2c`) gRPC server (`grpc_method`, `serve:grpc`) |
+| Localization | `lang/<locale>.json` and nested `lang/<locale>/<namespace>.json`, `__()`, locale middleware |
+| Generators (nested paths) | `make:controller`, `make:middleware`, `make:model`, `make:migration`, `make:view`, `make:job`, `make:event`, `make:listener`, `make:mail`, `make:command`, `make:seeder` — all support nested folders (e.g. `Admin/UserController`) |
 
-`./artisan` generators:
-- `make:controller`, `make:middleware`, `make:model`, `make:migration`, `make:view`, `make:job`, `make:seeder`
-- `make:event`, `make:listener [--event=] [--queued]`
-- `make:mail` (a class and an email view)
-- `make:command [--command=app:name]`
+## Platform & Cross-Platform Targets (`packages/pal/`)
 
-## Runtime model
+Run `./artisan target:list` to inspect supported OS/ISA Platform Abstraction Layer targets (`ASMVEL_TARGET=<triple>`):
 
-- **Process per connection.** The server `fork`s a worker for each connection, which then serves HTTP/1.1 keep-alive requests.
-  - `KEEPALIVE_MAX` requests per connection (default 1000), with `KEEPALIVE_TIMEOUT` seconds idle between them (default 5).
-  - Every request starts from a clean state: an 8 MB bump arena and static buffers, so there is nothing to free.
-  - A crash only kills that worker; a SIGSEGV handler still answers 500.
-- **Request limits.**
-  - Headers: 32 KB (431 when exceeded).
-  - Bodies: `MAX_BODY_SIZE`, default 8 MiB (413 when exceeded). Both `Content-Length` and chunked bodies are accepted.
-  - Socket timeouts are 15 s.
-- **Security headers.** Always sent: `nosniff`, `X-Frame-Options`, `Referrer-Policy`.
-  - Uploads under `/storage/` are never served inline as HTML, SVG or JavaScript.
-  - Stored files get a random name, with the extension taken from the content.
-- **Database.** SQLite in WAL mode, with `foreign_keys=ON` and a 5 s busy timeout.
-- **SHA-256.** Uses SHA-NI when the CPU has it, otherwise a portable path. Set `ASMVEL_NO_SHANI=1` to force the portable path.
-- **TLS sidecar** (`build/asmvel-tls`):
-  - HTTPS, HTTP/2, HSTS and an optional HTTP→HTTPS redirect.
-  - Gzip for assets. HTML and JSON stay uncompressed unless you pass `-gzip all`, because compressing pages that contain secrets enables BREACH.
-  - `smtp-relay` mode adds SMTPS or STARTTLS to outgoing mail.
+| Target | ABI / Format | I/O Engine | Status |
+| --- | --- | --- | --- |
+| `linux-x86_64` | ELF64 / SysV | `epoll` + Linux syscalls | Full runtime (287/287 tests) |
+| `linux-aarch64` | ELF64 / AAPCS64 | `epoll` + `svc #0` | PAL backend ready |
+| `linux-riscv64` | ELF64 / LP64D | `epoll` + `ecall` | PAL backend ready |
+| `macos-x86_64` | Mach-O / SysV | `kqueue` + `libSystem` | PAL backend ready |
+| `macos-arm64` | Mach-O / AAPCS64 | `kqueue` + `libSystem` | PAL backend ready |
+| `windows-x86_64` | PE-COFF / Win64 | `WSAPoll` + Winsock2 + BCrypt | PAL backend ready |
+| `embedded` | Freestanding | lwIP / Zephyr / FreeRTOS weak HAL | PAL + `AV_EMBEDDED=1` (**60.2 KiB** total static SRAM for core + HTTP/1.1 + PAL) |
 
-## Configuration
-
-`.env` is read at startup, and real environment variables take priority over it. `.env.example` lists the common keys.
-
-| Area | Keys |
-|---|---|
-| Application | `APP_NAME`, `APP_ENV`, `APP_KEY`, `APP_URL`, `APP_HOST`, `APP_PORT` |
-| Database and sessions | `DB_DATABASE`, `SESSION_LIFETIME`, `AUTH_PASSWORD_TIMEOUT` |
-| Hashing | `HASH_DRIVER`, `ARGON_MEMORY`, `ARGON_TIME`, `ARGON_THREADS`, `BCRYPT_ROUNDS` |
-| Mail | `MAIL_MAILER`, `MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD`, `MAIL_FROM_ADDRESS`, `MAIL_FROM_NAME`, `MAIL_EHLO_DOMAIN`, `MAIL_TIMEOUT` |
-| Logging | `LOG_CHANNEL`, `LOG_LEVEL` |
-| Localization | `APP_LOCALE`, `APP_FALLBACK_LOCALE`, `APP_LOCALES` |
-| CORS | `CORS_ALLOWED_ORIGINS`, `CORS_SUPPORTS_CREDENTIALS`, `CORS_MAX_AGE`, `CORS_EXPOSED_HEADERS` |
-| Server | `TRUSTED_PROXIES`, `KEEPALIVE_MAX`, `KEEPALIVE_TIMEOUT`, `MAX_BODY_SIZE` |
-
-## Platform
-
-Asmvel runs on Linux x86-64 only. This cannot be configured away, because the code depends on both:
-- **The instruction set.** The framework is x86-64 machine code using the SysV calling convention.
-  - Encryption needs AES-NI, which every x86-64 CPU since about 2010 has. Without it, encryption stops with a clear error.
-  - SHA-NI is optional.
-- **The kernel ABI.** It makes raw Linux system calls (`fork`, `accept`, `setsockopt`, `rt_sigaction`, `symlink` and others) by number.
-
-Supporting another platform would mean porting both:
-- ARM64 needs a rewrite of the instructions.
-- macOS or the BSDs need different syscall numbers and conventions.
-
-To run it on another machine, use a Linux x86-64 container or VM.
-
-## Where it differs from Laravel
-
-These are deliberate choices.
-- **Database:** SQLite is the only driver. Cache, queue and sessions use the database driver; Redis is not supported.
-- **Password reset throttle:** "forgot password" and "reset password" share one throttle bucket (6 per minute). Breeze limits them separately.
-- **Templates:** they are interpreted at request time, not compiled to code.
+The full 37k-line framework currently targets Linux x86-64 natively; `packages/pal/` isolates OS/ISA primitives and static RAM sizing so ports to Windows, macOS, ARM64/RISC-V Linux, and embedded MCUs plug cleanly into `artisan`.

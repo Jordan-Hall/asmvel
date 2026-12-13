@@ -1061,6 +1061,44 @@ def http_spec_tests():
     r_q0 = c.get("/api/health", headers={"Accept-Encoding": "gzip;q=0"})
     check("RFC 9110: gzip;q=0 disables compression",
           r_q0.status == 200 and r_q0.getheader("Content-Encoding") is None and b'"status":"ok"' in r_q0.body, str(r_q0.headers))
+    # Full RFC 9110 §13 Conditional Requests & §14 Suffix Ranges & §5.5/§8.6 Framing
+    lm = r.getheader("Last-Modified") or ""
+    r_weak = c.get("/css/app.css", headers={"If-None-Match": f'"other", W/{etag}'})
+    check("RFC 9110 §13.1.2: multi-ETag + weak If-None-Match -> 304", r_weak.status == 304, str(r_weak.status))
+    r_ims = c.get("/css/app.css", headers={"If-Modified-Since": lm})
+    check("RFC 9110 §13.1.3: If-Modified-Since -> 304", r_ims.status == 304, str(r_ims.status))
+    r_ims_old = c.get("/css/app.css", headers={"If-Modified-Since": "Sun, 06 Nov 1994 08:49:37 GMT"})
+    check("RFC 9110 §13.1.3: old If-Modified-Since -> 200", r_ims_old.status == 200, str(r_ims_old.status))
+    r_ims_ign = c.get("/css/app.css", headers={"If-None-Match": '"nope"', "If-Modified-Since": lm})
+    check("RFC 9110 §13.1.3: If-Modified-Since ignored when If-None-Match present", r_ims_ign.status == 200, str(r_ims_ign.status))
+    r_im_ok = c.get("/css/app.css", headers={"If-Match": etag})
+    check("RFC 9110 §13.1.1: matching If-Match -> 200", r_im_ok.status == 200, str(r_im_ok.status))
+    r_im_bad = c.get("/css/app.css", headers={"If-Match": '"stale-etag"'})
+    check("RFC 9110 §13.1.1: mismatched If-Match -> 412", r_im_bad.status == 412, str(r_im_bad.status))
+    r_im_weak = c.get("/css/app.css", headers={"If-Match": f"W/{etag}"})
+    check("RFC 9110 §8.8.3.2: weak ETag rejected by strong If-Match -> 412", r_im_weak.status == 412, str(r_im_weak.status))
+    r_ius_bad = c.get("/css/app.css", headers={"If-Unmodified-Since": "Sun, 06 Nov 1994 08:49:37 GMT"})
+    check("RFC 9110 §13.1.4: stale If-Unmodified-Since -> 412", r_ius_bad.status == 412, str(r_ius_bad.status))
+    r_ir_ok = c.get("/css/app.css", headers={"Range": "bytes=0-15", "If-Range": etag})
+    check("RFC 9110 §13.1.5: matching If-Range -> 206", r_ir_ok.status == 206 and len(r_ir_ok.body) == 16, str(r_ir_ok.status))
+    r_ir_miss = c.get("/css/app.css", headers={"Range": "bytes=0-15", "If-Range": '"stale"'})
+    check("RFC 9110 §13.1.5: mismatched If-Range -> full 200", r_ir_miss.status == 200 and len(r_ir_miss.body) == len(r.body), str(r_ir_miss.status))
+    r_suf = c.get("/css/app.css", headers={"Range": "bytes=-16"})
+    check("RFC 9110 §14.1.2: suffix Range bytes=-16 -> 206",
+          r_suf.status == 206 and len(r_suf.body) == 16 and r_suf.body == r.body[-16:], str(r_suf.status))
+    # RFC 9110 §5.5 CTL rejection, §8.6 comma-separated Content-Length, §9.3.6/§9.3.8 TRACE/CONNECT, RFC 9112 §7.1 chunk CRLF
+    r_ctl = raw_req(b"GET /api/health HTTP/1.1\r\nHost: 127.0.0.1\r\nX-Bad: a\x01b\r\nConnection: close\r\n\r\n")
+    check("RFC 9110 §5.5: CTL char in header value -> 400", r_ctl.startswith(b"HTTP/1.1 400 "), repr(r_ctl[:80]))
+    r_cl_eq = raw_req(b"POST /api/health HTTP/1.1\r\nHost: 127.0.0.1\r\nContent-Length: 0, 0\r\nConnection: close\r\n\r\n")
+    check("RFC 9110 §8.6: identical comma-separated Content-Length accepted", not r_cl_eq.startswith(b"HTTP/1.1 400 "), repr(r_cl_eq[:80]))
+    r_cl_ne = raw_req(b"POST /api/health HTTP/1.1\r\nHost: 127.0.0.1\r\nContent-Length: 2, 5\r\nConnection: close\r\n\r\nhi")
+    check("RFC 9110 §8.6: conflicting comma-separated Content-Length -> 400", r_cl_ne.startswith(b"HTTP/1.1 400 "), repr(r_cl_ne[:80]))
+    r_chk_bad = raw_req(b"POST /api/health HTTP/1.1\r\nHost: 127.0.0.1\r\nTransfer-Encoding: chunked\r\nConnection: close\r\n\r\n2\r\nhiXX0\r\n\r\n")
+    check("RFC 9112 §7.1: missing CRLF after chunk-data -> 400", r_chk_bad.startswith(b"HTTP/1.1 400 "), repr(r_chk_bad[:80]))
+    r_trace = raw_req(b"TRACE /api/health HTTP/1.1\r\nHost: 127.0.0.1\r\nConnection: close\r\n\r\n")
+    check("RFC 9110 §9.3.8: TRACE rejected -> 405", r_trace.startswith(b"HTTP/1.1 405 "), repr(r_trace[:80]))
+    r_conn = raw_req(b"CONNECT example.com:443 HTTP/1.1\r\nHost: example.com:443\r\nConnection: close\r\n\r\n")
+    check("RFC 9110 §9.3.6: CONNECT -> 501", r_conn.startswith(b"HTTP/1.1 501 "), repr(r_conn[:80]))
 
 
 def artisan_pkg_tests():

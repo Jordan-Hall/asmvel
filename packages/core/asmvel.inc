@@ -3,6 +3,8 @@
 #  Include this file from every framework and app source file.
 # ============================================================================
 .intel_syntax noprefix
+.pushsection .note.GNU-stack,"",@progbits
+.popsection
 
 # ---------------------------------------------------------------- syscalls --
 .equ SYS_read,          0
@@ -838,4 +840,29 @@
     call av_streq_cstr
     test eax, eax
     jz \target
+.endm
+
+# ---- RPC / gRPC registration macros (packages/rpc) --------------------------
+# rpc_method "chirps.get", rpc_chirps_get
+#   handler(rdi = params_ptr, rsi = params_len) -> writes JSON result via av_json_*
+.macro rpc_method name, fn
+    .pushsection .rodata
+    .Lrpcn\@: .asciz "\name"
+    .popsection
+    .pushsection asmvel_rpc_methods, "aw"
+    .balign 8
+    .quad .Lrpcn\@, \fn
+    .popsection
+.endm
+
+# grpc_method "/chirper.ChirpService/GetChirp", grpc_get_chirp
+#   handler(rdi = req_pb, rsi = req_len, rdx = resp_buf, rcx = resp_cap) -> rax = resp_len (or <0 = -grpc_status)
+.macro grpc_method full_path, fn
+    .pushsection .rodata
+    .Lgrpcn\@: .asciz "\full_path"
+    .popsection
+    .pushsection asmvel_grpc_methods, "aw"
+    .balign 8
+    .quad .Lgrpcn\@, \fn
+    .popsection
 .endm

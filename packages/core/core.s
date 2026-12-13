@@ -3,9 +3,15 @@
 # ============================================================================
 .include "asmvel.inc"
 
+.ifdef AV_EMBEDDED
+.equ ARENA_SIZE, 16384
+.equ OUT_CAP,    8192
+.equ SB_CAP,     4096
+.else
 .equ ARENA_SIZE, 8*1024*1024
 .equ OUT_CAP,    2*1024*1024
 .equ SB_CAP,     16384
+.endif
 
 .bss
 .balign 16
@@ -797,10 +803,10 @@ av_json_capture_begin:
     mov rax, [rip + json_depth]
     mov [rdi + 8], rax
     lea rcx, [rip + json_need]
-    movzx edx, byte ptr [rcx]
+    mov rdx, [rcx]                    # save json_need[0..7]
     mov [rdi + 16], rdx
     mov qword ptr [rip + json_depth], 0
-    mov byte ptr [rcx], 0
+    mov qword ptr [rcx], 0
     ret
 
 # av_json_capture_end(rdi = state[24]) -> (rax = arena copy ptr, rdx = len)
@@ -819,7 +825,7 @@ av_json_capture_end:
     mov rcx, [rbx + 8]
     mov [rip + json_depth], rcx
     mov rcx, [rbx + 16]
-    mov byte ptr [rip + json_need], cl
+    mov [rip + json_need], rcx        # restore json_need[0..7]
     pop rbx
     ret
 

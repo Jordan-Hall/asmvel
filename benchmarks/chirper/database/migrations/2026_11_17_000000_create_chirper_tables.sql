@@ -1,0 +1,21 @@
+-- up
+CREATE TABLE IF NOT EXISTS authors (
+    id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    username VARCHAR(255) NOT NULL,
+    created_at TIMESTAMP NULL DEFAULT NULL,
+    updated_at TIMESTAMP NULL DEFAULT NULL
+);
+
+CREATE TABLE IF NOT EXISTS chirps (
+    id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    text VARCHAR(255) NOT NULL,
+    author_id BIGINT UNSIGNED NOT NULL,
+    created_at TIMESTAMP NULL DEFAULT NULL,
+    updated_at TIMESTAMP NULL DEFAULT NULL,
+    INDEX chirps_author_id_index (author_id),
+    CONSTRAINT chirps_author_id_foreign FOREIGN KEY (author_id) REFERENCES authors (id) ON DELETE CASCADE
+);
+
+-- @down
+DROP TABLE IF EXISTS chirps;
+DROP TABLE IF EXISTS authors;

@@ -1,0 +1,5 @@
+# Official HttpArena (https://http-arena.com) benchmark implementation in Asmvel.
+# Zero cheating: real RFC 9110/9112 HTTP/1.1, strict RFC 8259 JSON DOM + array reorder,
+# disk-read static files, live PostgreSQL + Redis CRUD, native OpenSSL TLS, and HTTP/2 gRPC.
+framework_git = https://github.com/Jordan-Hall/asmvel.git
+packages = pal core crypto tls http database redis rpc console

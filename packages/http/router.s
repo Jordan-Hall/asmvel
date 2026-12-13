@@ -14,9 +14,6 @@
 .balign 16
 pipe_list: .skip MAX_PIPE * 8
 allow_buf: .skip 128
-stat_buf:  .skip 144
-etag_buf:  .skip 64
-lm_buf:    .skip 48
 
 .data
 .balign 8
@@ -26,44 +23,6 @@ path_found: .quad 0
 allow_len:  .quad 0
 .globl av_current_route
 av_current_route: .quad 0
-
-.section .rodata
-.balign 8
-mime_table:
-    .quad ext_css,  mt_css,  ext_js,   mt_js,   ext_html, mt_html
-    .quad ext_png,  mt_png,  ext_jpg,  mt_jpg,  ext_svg,  mt_svg
-    .quad ext_ico,  mt_ico,  ext_txt,  mt_txt,  ext_json, mt_json
-    .quad ext_gif,  mt_gif,  ext_webp, mt_webp, ext_pdf,  mt_pdf
-    .quad ext_jpeg, mt_jpg
-    .quad ext_woff2, mt_woff2, 0, mt_bin
-ext_css:   .asciz ".css"
-ext_js:    .asciz ".js"
-ext_html:  .asciz ".html"
-ext_png:   .asciz ".png"
-ext_jpg:   .asciz ".jpg"
-ext_svg:   .asciz ".svg"
-ext_ico:   .asciz ".ico"
-ext_txt:   .asciz ".txt"
-ext_json:  .asciz ".json"
-ext_woff2: .asciz ".woff2"
-ext_gif:   .asciz ".gif"
-ext_webp:  .asciz ".webp"
-ext_pdf:   .asciz ".pdf"
-ext_jpeg:  .asciz ".jpeg"
-mt_gif:    .asciz "image/gif"
-mt_webp:   .asciz "image/webp"
-mt_pdf:    .asciz "application/pdf"
-mt_css:    .asciz "text/css; charset=utf-8"
-mt_js:     .asciz "text/javascript; charset=utf-8"
-mt_html:   .asciz "text/html; charset=utf-8"
-mt_png:    .asciz "image/png"
-mt_jpg:    .asciz "image/jpeg"
-mt_svg:    .asciz "image/svg+xml"
-mt_ico:    .asciz "image/x-icon"
-mt_txt:    .asciz "text/plain; charset=utf-8"
-mt_json:   .asciz "application/json"
-mt_woff2:  .asciz "font/woff2"
-mt_bin:    .asciz "application/octet-stream"
 
 .text
 
@@ -460,294 +419,36 @@ route_fallback:
 1:  call av_method
     mov rdi, rax
     mov rsi, rdx
+    cstr rdx, "TRACE"
+    call av_streq_cstr
+    test eax, eax
+    jnz .Lrf_405
+    call av_method
+    mov rdi, rax
+    mov rsi, rdx
+    cstr rdx, "CONNECT"
+    call av_streq_cstr
+    test eax, eax
+    jz 11f
+    mov edi, 501
+    call av_abort
+    jmp 9f
+11: call av_method
+    mov rdi, rax
+    mov rsi, rdx
     cstr rdx, "GET"
     call av_streq_cstr
     test eax, eax
     jnz 2f
     cmp qword ptr [rip + av_head_request], 0
     je 8f
-2:  call av_path
-    mov rbx, rax
-    mov r12, rdx
-    cmp r12, 1
-    jbe 8f
-    # Reject traversal: "..", "%2e", "%2E", "\\"
-    mov rdi, rbx
-    mov rsi, r12
-    strlit rdx, rcx, ".."
-    call av_find
-    test rax, rax
-    jns 8f
-    mov rdi, rbx
-    mov rsi, r12
-    strlit rdx, rcx, "\\"
-    call av_find
-    test rax, rax
-    jns 8f
-    call av_sb_reset
-    cstr rdi, "public"
-    call av_sb_cstr
-    mov rdi, rbx
-    mov rsi, r12
-    call av_sb_mem
-    call av_sb_finish
-    mov r13, rax                      # disk path
-    # stat() for ETag + Last-Modified
-    mov eax, SYS_stat
-    mov rdi, r13
-    lea rsi, [rip + stat_buf]
-    syscall
-    test rax, rax
-    js 8f
-    # Ensure regular file ((st_mode & 0170000) == 0100000)
-    mov eax, [rip + stat_buf + 24]
-    and eax, 0170000
-    cmp eax, 0100000
-    jne 8f
-    # Build ETag: "<mtime>-<size>"
-    call av_sb_reset
-    mov dil, '"'
-    call av_sb_char
-    mov rdi, [rip + stat_buf + 88]    # st_mtime
-    call av_sb_int
-    mov dil, '-'
-    call av_sb_char
-    mov rdi, [rip + stat_buf + 48]    # st_size
-    call av_sb_int
-    mov dil, '"'
-    call av_sb_char
-    call av_sb_finish
-    mov r14, rax                      # etag ptr
-    mov r15, rdx                      # etag len
-    cstr rdi, "ETag"
-    mov rsi, r14
-    mov rdx, r15
-    call av_add_header
-    # Last-Modified
-    mov rdi, [rip + stat_buf + 88]
-    lea rsi, [rip + lm_buf]
-    call av_http_date
-    cstr rdi, "Last-Modified"
-    lea rsi, [rip + lm_buf]
-    mov rdx, rax
-    call av_add_header
-    cstr rdi, "Accept-Ranges"
-    strlit rsi, rdx, "bytes"
-    call av_add_header
-    # RFC 9110 §13.1.2: If-None-Match -> 304 Not Modified
-    cstr rdi, "If-None-Match"
-    call av_header
-    test rax, rax
-    jz .Lrf_read_file
-    mov rdi, rax
-    mov rsi, rdx
-    mov rdx, r14
-    mov rcx, r15
-    call av_streq
-    test eax, eax
-    jnz .Lrf_304
-    cstr rdi, "If-None-Match"
-    call av_header
-    cmp rdx, 1
-    jne .Lrf_read_file
-    cmp byte ptr [rax], '*'
-    jne .Lrf_read_file
-.Lrf_304:
-    mov edi, 304
-    call av_status
-    jmp 9f
-.Lrf_read_file:
-    mov rdi, r13
-    call av_read_file
-    test rax, rax
-    jz 8f
-    mov [rsp], rax                    # file_ptr
-    mov [rsp + 8], rdx                # file_len
-    # MIME & security headers
-    mov rdi, r13
-    call mime_for
-    mov r13, rax
-    lea rcx, [rip + mt_svg]           # user uploads: never serve active
-    cmp rax, rcx                      # content (SVG, HTML, JS) inline
-    je 22f
-    lea rcx, [rip + mt_html]
-    cmp rax, rcx
-    je 22f
-    lea rcx, [rip + mt_js]
-    cmp rax, rcx
-    jne 3f
-22: mov rdi, rbx
-    mov rsi, r12
-    cstr rdx, "/storage/"
-    call av_starts_with
-    test eax, eax
-    jz 3f
-    lea r13, [rip + mt_bin]
-    strlit rsi, rdx, "attachment"
-    cstr rdi, "Content-Disposition"
-    call av_add_header
-3:  mov rdi, r13
-    call av_content_type
-    strlit rsi, rdx, "public, max-age=3600"
-    cstr rdi, "Cache-Control"
-    call av_add_header
-    # RFC 9110 §14.2: Range: bytes=start-end -> 206 Partial Content / 416
-    cstr rdi, "Range"
-    call av_header
-    test rax, rax
-    jz .Lrf_full
-    mov r14, rax
-    mov r15, rdx
-    mov rdi, r14
-    mov rsi, r15
-    cstr rdx, "bytes="
-    call av_starts_with
-    test eax, eax
-    jz .Lrf_full
-    add r14, 6
-    sub r15, 6
-    mov rdi, r14
-    mov rsi, r15
-    strlit rdx, rcx, "-"
-    call av_find
-    test rax, rax
-    js .Lrf_full
-    mov rbx, rax                      # dash offset
-    mov r12, [rsp + 8]                # total file_len
-    test r12, r12
-    jz .Lrf_416
-    test rbx, rbx
-    jz .Lrf_suffix_range
-    # bytes=start-[end]
-    mov rdi, r14
-    mov rsi, rbx
-    call av_atoi
-    test edx, edx
-    jz .Lrf_416
-    mov [rsp + 16], rax               # start
-    lea rcx, [rbx + 1]
-    cmp rcx, r15
-    jae 31f
-    lea rdi, [r14 + rbx + 1]
-    mov rsi, r15
-    sub rsi, rbx
-    dec rsi
-    call av_atoi
-    test edx, edx
-    jz .Lrf_416
-    mov [rsp + 24], rax               # end
-    jmp 32f
-31: lea rax, [r12 - 1]
-    mov [rsp + 24], rax
-    jmp 32f
-.Lrf_suffix_range:
-    # bytes=-N (last N bytes)
-    lea rdi, [r14 + 1]
-    lea rsi, [r15 - 1]
-    call av_atoi
-    test edx, edx
-    jz .Lrf_416
-    test rax, rax
-    jle .Lrf_416
-    cmp rax, r12
-    jbe 311f
-    mov rax, r12
-311: mov rcx, r12
-    sub rcx, rax
-    mov [rsp + 16], rcx               # start = total - N
-    lea rax, [r12 - 1]
-    mov [rsp + 24], rax               # end = total - 1
-32: mov rax, [rsp + 16]               # start
-    mov rdx, [rsp + 24]               # end
-    cmp rax, r12
-    jae .Lrf_416
-    cmp rdx, r12
-    jb 33f
-    lea rdx, [r12 - 1]
-    mov [rsp + 24], rdx
-33: cmp rax, rdx
-    ja .Lrf_416
-    mov edi, 206
-    call av_status
-    # Content-Range: bytes start-end/total
-    call av_sb_reset
-    cstr rdi, "bytes "
-    call av_sb_cstr
-    mov rdi, [rsp + 16]
-    call av_sb_int
-    mov dil, '-'
-    call av_sb_char
-    mov rdi, [rsp + 24]
-    call av_sb_int
-    mov dil, '/'
-    call av_sb_char
-    mov rdi, r12
-    call av_sb_int
-    call av_sb_finish
-    cstr rdi, "Content-Range"
-    mov rsi, rax
-    call av_add_header
-    mov rdi, [rsp]
-    add rdi, [rsp + 16]
-    mov rsi, [rsp + 24]
-    sub rsi, [rsp + 16]
-    inc rsi
-    call av_out
-    jmp 9f
-.Lrf_416:
-    mov edi, 416
-    call av_status
-    call av_sb_reset
-    cstr rdi, "bytes */"
-    call av_sb_cstr
-    mov rdi, [rsp + 8]
-    call av_sb_int
-    call av_sb_finish
-    cstr rdi, "Content-Range"
-    mov rsi, rax
-    call av_add_header
-    jmp 9f
-.Lrf_full:
-    mov rdi, [rsp]
-    mov rsi, [rsp + 8]
-    call av_out
+2:  call av_serve_static
     jmp 9f
 8:  mov edi, 404
     call av_abort
 9:  add rsp, 32
     pop r15
     pop r14
-    pop r13
-    pop r12
-    pop rbx
-    ret
-
-# rax = MIME type for C string path rdi
-mime_for:
-    push rbx
-    push r12
-    push r13
-    mov rbx, rdi
-    call av_strlen
-    mov r12, rax
-    lea r13, [rip + mime_table]
-1:  mov rdi, [r13]
-    test rdi, rdi
-    jz 3f
-    call av_strlen
-    cmp rax, r12
-    ja 2f
-    mov rdx, rax
-    mov rdi, rbx
-    add rdi, r12
-    sub rdi, rax
-    mov rsi, [r13]
-    call av_memeq
-    test eax, eax
-    jnz 3f
-2:  add r13, 16
-    jmp 1b
-3:  mov rax, [r13 + 8]
     pop r13
     pop r12
     pop rbx

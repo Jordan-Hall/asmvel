@@ -1,0 +1,4 @@
+# Realistic full-stack benchmark: REST CRUD (GET/POST/PUT/DELETE), JSON validation,
+# multipart file uploads, JSON-RPC 2.0, and HTTP/2 (h2c) gRPC + Protobuf.
+framework_git = https://github.com/Jordan-Hall/asmvel.git
+packages = core crypto http database validation rpc console

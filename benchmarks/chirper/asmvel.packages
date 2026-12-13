@@ -1,0 +1,4 @@
+# Asmvel package manifest for the official Laravel 2026 Chirper benchmark.
+# Minimal API package set: zero TLS sidecar, zero Go, zero unused subsystems.
+framework_git = https://github.com/Jordan-Hall/asmvel.git
+packages = core crypto http database console

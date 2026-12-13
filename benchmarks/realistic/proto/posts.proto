@@ -1,0 +1,28 @@
+syntax = "proto3";
+
+package realistic;
+
+service PostService {
+  rpc GetPost (GetPostRequest) returns (PostReply);
+  rpc Ping (PingRequest) returns (PingReply);
+}
+
+message GetPostRequest {
+  int64 id = 1;
+}
+
+message PostReply {
+  int64 id = 1;
+  string title = 2;
+  string body = 3;
+  int64 author_id = 4;
+  string author_username = 5;
+}
+
+message PingRequest {
+  string message = 1;
+}
+
+message PingReply {
+  string message = 1;
+}

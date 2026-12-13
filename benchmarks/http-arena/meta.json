@@ -1,0 +1,33 @@
+{
+  "display_name": "asmvel",
+  "language": "Assembly",
+  "type": "emerging",
+  "mode": "standard",
+  "completeness": {
+    "routing": true,
+    "middleware": true,
+    "request": true,
+    "response": true
+  },
+  "engine": "epoll (x86-64 asm)",
+  "description": "Asmvel Laravel-shaped x86-64 assembly web framework. Routing, middleware, strict RFC 8259 dynamic JSON DOM + array reorder, native libz gzip, OpenSSL 3 TLS, pure-asm PostgreSQL & Redis drivers, and native HTTP/2 (h2c) gRPC.",
+  "repo": "https://github.com/Jordan-Hall/asmvel",
+  "enabled": true,
+  "tests": [
+    "baseline",
+    "async",
+    "latency-1m",
+    "latency-10k",
+    "limited-conn",
+    "uneven-con",
+    "json",
+    "json-comp",
+    "json-tls",
+    "8gbit",
+    "static-tls",
+    "async-db",
+    "crud",
+    "unary-grpc"
+  ],
+  "maintainers": ["Jordan-Hall"]
+}

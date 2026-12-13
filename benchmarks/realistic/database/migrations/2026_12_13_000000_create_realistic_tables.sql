@@ -1,0 +1,22 @@
+-- up
+CREATE TABLE IF NOT EXISTS authors (
+    id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    username VARCHAR(255) NOT NULL,
+    created_at TIMESTAMP NULL DEFAULT NULL,
+    updated_at TIMESTAMP NULL DEFAULT NULL
+);
+
+CREATE TABLE IF NOT EXISTS posts (
+    id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    title VARCHAR(255) NOT NULL,
+    body TEXT NOT NULL,
+    author_id BIGINT UNSIGNED NOT NULL,
+    created_at TIMESTAMP NULL DEFAULT NULL,
+    updated_at TIMESTAMP NULL DEFAULT NULL,
+    INDEX posts_author_id_index (author_id),
+    CONSTRAINT posts_author_id_foreign FOREIGN KEY (author_id) REFERENCES authors (id) ON DELETE CASCADE
+);
+
+-- @down
+DROP TABLE IF EXISTS posts;
+DROP TABLE IF EXISTS authors;
