@@ -91,8 +91,9 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ inputs.tag || github.ref_name }}
+          REPO: ${{ github.repository }}
         run: |
           cd artifacts
           sha256sum * > SHA256SUMS.txt
-          gh release create "$TAG" * --title "Asmvel $TAG" --notes "Native multi-platform anvil CLI + modular assembly packages + agent skills. Install via \`curl -fsSL https://jordan-hall.github.io/asmvel/install.sh | sh\` or \`irm https://jordan-hall.github.io/asmvel/install.ps1 | iex\`." || \
-          gh release upload "$TAG" * --clobber
+          gh release create "$TAG" * --repo "$REPO" --title "Asmvel $TAG" --notes "Native multi-platform anvil CLI + 20 modular assembly packages + 4 agent skills. Install via \`curl -fsSL https://jordan-hall.github.io/asmvel/install.sh | sh\` or \`irm https://jordan-hall.github.io/asmvel/install.ps1 | iex\`." || \
+          gh release upload "$TAG" * --repo "$REPO" --clobber
