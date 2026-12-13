@@ -6,9 +6,9 @@ WORKDIR /src
 COPY packages ./packages
 COPY tools ./tools
 COPY benchmarks/realistic ./benchmarks/realistic
-RUN for f in tools/artisan/*.s; do as -I tools/artisan --fatal-warnings "$f" -o "/tmp/$(basename "$f").o"; done \
-    && gcc -no-pie -o /src/artisan /tmp/*.o \
-    && cd /src/benchmarks/realistic && /src/artisan build \
+RUN for f in tools/anvil/*.s; do as -I tools/anvil --fatal-warnings "$f" -o "/tmp/$(basename "$f").o"; done \
+    && gcc -no-pie -o /src/anvil /tmp/*.o \
+    && cd /src/benchmarks/realistic && /src/anvil build \
     && strip /src/benchmarks/realistic/build/app
 
 FROM debian:bookworm-slim

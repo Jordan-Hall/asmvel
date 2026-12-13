@@ -247,9 +247,9 @@ av_app_key:
     pop r12
     pop rbx
     ret
-7:  cstr rdi, "APP_KEY must be 32 bytes (run: ./artisan key:generate)"
+7:  cstr rdi, "APP_KEY must be 32 bytes (run: ./anvil key:generate)"
     jmp av_panic
-8:  cstr rdi, "No application encryption key has been specified (run: ./artisan key:generate)"
+8:  cstr rdi, "No application encryption key has been specified (run: ./anvil key:generate)"
     jmp av_panic
 
 # rax = new "base64:..." key string (arena)

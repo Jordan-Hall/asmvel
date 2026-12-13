@@ -10,6 +10,7 @@
 
 .weak __start_asmvel_reset
 .weak __stop_asmvel_reset
+.weak av_h2_serve_conn
 
 .equ MAX_WORKERS,   64
 .equ MAX_CONNS,     1024
@@ -103,9 +104,10 @@ master_stop_handler:
     xor edi, edi
     syscall
 
-# signal handler for SIGSEGV/SIGBUS/SIGFPE/SIGILL inside a worker
+# signal handler for SIGSEGV/SIGBUS/SIGFPE/SIGILL inside a worker (writes .asmvel/last-crash.json)
 crash_handler:
     and rsp, -16
+    mov r12, rdi                      # signal number
     mov rdi, [rip + av_client_fd]
     test rdi, rdi
     js 1f
@@ -115,7 +117,27 @@ crash_handler:
     lea rsi, [rip + crash_resp]
     mov edx, crash_resp_end - crash_resp
     syscall
-1:  mov eax, SYS_write
+1:  # Async-signal-safe crash snapshot to .asmvel/last-crash.json for `anvil ai:diagnose`
+    mov eax, SYS_mkdir
+    cstr rdi, ".asmvel"
+    mov esi, 0755
+    syscall
+    mov eax, SYS_open
+    cstr rdi, ".asmvel/last-crash.json"
+    mov esi, O_WRONLY | O_CREAT | O_TRUNC
+    mov edx, 0644
+    syscall
+    test rax, rax
+    js 2f
+    mov r13, rax
+    mov eax, SYS_write
+    mov rdi, r13
+    strlit rsi, rdx, "{\"event\":\"worker_signal_crash\",\"hint\":\"Rebuild with ASMVEL_DEBUG=1 anvil build and run anvil ai:diagnose\"}\n"
+    syscall
+    mov eax, SYS_close
+    mov rdi, r13
+    syscall
+2:  mov eax, SYS_write
     mov edi, 2
     lea rsi, [rip + crash_msg]
     mov edx, crash_msg_end - crash_msg
@@ -709,6 +731,33 @@ worker_loop:
     mov eax, [rbx + 8]
     mov [rip + peer_ip], rax
     mov byte ptr [rip + peer_buf], 0  # invalidate cached peer string
+    # RFC 9113 §3.3 h2c prior knowledge detection on fresh connections (peek "PRI ")
+    cmp qword ptr [rbx + 24], 0
+    jne .Lwl_h1_start
+    mov eax, [rbx + 12]
+    cmp eax, [rip + ka_max_cached]
+    jne .Lwl_h1_start
+    mov eax, SYS_recvfrom
+    mov rdi, rbp
+    lea rsi, [rsp + 24]
+    mov edx, 4
+    mov r10d, 2                       # MSG_PEEK
+    xor r8d, r8d
+    xor r9d, r9d
+    syscall
+    cmp rax, 4
+    jne .Lwl_h1_start
+    cmp dword ptr [rsp + 24], 0x20495250  # "PRI "
+    jne .Lwl_h1_start
+    mov rax, [rip + av_h2_serve_conn@GOTPCREL]
+    test rax, rax
+    jz .Lwl_h1_start
+    mov rdi, rbp
+    xor esi, esi                      # plaintext h2c
+    xor edx, edx                      # preface not yet consumed
+    call rax
+    jmp .Lwl_close_conn
+.Lwl_h1_start:
     mov rdi, [rbx + 32]
     mov rsi, [rbx + 24]
     call av_carry_load

@@ -12,7 +12,15 @@
 .equ SSL_FILETYPE_PEM,           1
 .equ SSL_VERIFY_PEER,            1
 .equ SSL_CTRL_SET_TLSEXT_HOST,   55
+.equ SSL_CTRL_SET_GROUPS_LIST,   92
+.equ SSL_CTRL_SET_MIN_PROTO_VER, 123
+.equ TLS1_3_VERSION,             0x0304
+.equ SSL_TLSEXT_ERR_OK,          0
+.equ SSL_TLSEXT_ERR_NOACK,       3
 .equ MAX_TLS_WORKERS,            32
+
+.weak av_h2_serve_conn
+.weak av_h3_start_background
 
 .data
 .balign 8
@@ -158,7 +166,7 @@ av_tls_client_wrap:
 ensure_tls_cert:
     push rbx
     push r12
-    sub rsp, 120                      # [0..111] argv[14], [112] status
+    sub rsp, 152                      # [0..135] argv[17], [144] status
     mov rbx, rdi
     mov r12, rsi
     mov eax, SYS_access
@@ -182,7 +190,7 @@ ensure_tls_cert:
     test rax, rax
     js 9f
     jnz 2f
-    # child: exec openssl req -x509 -newkey rsa:2048 -keyout KEY -out CERT -days 365 -nodes -subj /CN=localhost
+    # child: exec openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 ...
     cstr rax, "/usr/bin/openssl"
     mov [rsp], rax
     cstr rax, "req"
@@ -191,25 +199,29 @@ ensure_tls_cert:
     mov [rsp + 16], rax
     cstr rax, "-newkey"
     mov [rsp + 24], rax
-    cstr rax, "rsa:2048"
+    cstr rax, "ec"
     mov [rsp + 32], rax
-    cstr rax, "-keyout"
+    cstr rax, "-pkeyopt"
     mov [rsp + 40], rax
-    mov [rsp + 48], r12
-    cstr rax, "-out"
+    cstr rax, "ec_paramgen_curve:prime256v1"
+    mov [rsp + 48], rax
+    cstr rax, "-keyout"
     mov [rsp + 56], rax
-    mov [rsp + 64], rbx
-    cstr rax, "-days"
+    mov [rsp + 64], r12
+    cstr rax, "-out"
     mov [rsp + 72], rax
-    cstr rax, "365"
-    mov [rsp + 80], rax
-    cstr rax, "-nodes"
+    mov [rsp + 80], rbx
+    cstr rax, "-days"
     mov [rsp + 88], rax
-    cstr rax, "-subj"
+    cstr rax, "365"
     mov [rsp + 96], rax
-    cstr rax, "/CN=localhost"
+    cstr rax, "-nodes"
     mov [rsp + 104], rax
-    mov qword ptr [rsp + 112], 0
+    cstr rax, "-subj"
+    mov [rsp + 112], rax
+    cstr rax, "/CN=localhost"
+    mov [rsp + 120], rax
+    mov qword ptr [rsp + 128], 0
     # silence openssl stderr
     cstr rdi, "/dev/null"
     mov esi, O_WRONLY
@@ -231,16 +243,45 @@ ensure_tls_cert:
     mov edi, 1
     syscall
 2:  mov rdi, rax
-    lea rsi, [rsp + 112]
+    lea rsi, [rsp + 144]
     xor edx, edx
     xor r10d, r10d
     mov eax, SYS_wait4
     syscall
     cmp rax, -4
     je 2b
-9:  add rsp, 120
+9:  add rsp, 152
     pop r12
     pop rbx
+    ret
+
+# ALPN selection callback: prefer "h2" (RFC 9113), fallback "http/1.1" (RFC 9112)
+.pushsection .rodata
+alpn_srv_protos:
+    .byte 2, 'h', '2'
+    .byte 8, 'h', 't', 't', 'p', '/', '1', '.', '1'
+alpn_srv_protos_end:
+pq_groups:
+    .asciz "X25519MLKEM768:X25519:P-256"
+.popsection
+
+# int tls_alpn_cb(SSL *ssl, const u8 **out, u8 *outlen, const u8 *in, u32 inlen, void *arg)
+tls_alpn_cb:
+    sub rsp, 8
+    # SSL_select_next_proto(out=rsi, outlen=rdx, server=alpn_srv_protos, slen, client=rcx, clen=r8d)
+    mov r9d, r8d                      # client_len
+    mov r8, rcx                       # client
+    mov rdi, rsi                      # out
+    mov rsi, rdx                      # outlen
+    lea rdx, [rip + alpn_srv_protos]
+    mov ecx, alpn_srv_protos_end - alpn_srv_protos
+    call SSL_select_next_proto@PLT
+    add rsp, 8
+    cmp eax, 1                        # OPENSSL_NPN_NEGOTIATED
+    je 1f
+    mov eax, SSL_TLSEXT_ERR_NOACK
+    ret
+1:  mov eax, SSL_TLSEXT_ERR_OK
     ret
 
 # ====================================================== Native HTTPS server ==
@@ -332,6 +373,29 @@ tls_handle_conn:
     jne .Lthc_free
     mov [rip + av_active_ssl], r12
     mov qword ptr [rip + av_tls_active], 1
+    # Check ALPN: if client negotiated "h2", serve native RFC 9113 HTTP/2!
+    lea rsi, [rsp]                    # const u8 *proto
+    lea rdx, [rsp + 8]                # u32 len
+    mov qword ptr [rsp], 0
+    mov dword ptr [rsp + 8], 0
+    mov rdi, r12
+    call SSL_get0_alpn_selected@PLT
+    cmp dword ptr [rsp + 8], 2
+    jne .Lthc_h1
+    mov rax, [rsp]
+    test rax, rax
+    jz .Lthc_h1
+    cmp word ptr [rax], 0x3268        # "h2"
+    jne .Lthc_h1
+    mov rax, [rip + av_h2_serve_conn@GOTPCREL]
+    test rax, rax
+    jz .Lthc_h1
+    mov rdi, rbx
+    mov rsi, r12
+    xor edx, edx                      # preface not yet read
+    call rax
+    jmp .Lthc_done
+.Lthc_h1:
     call av_carry_clear
     cstr rdi, "KEEPALIVE_MAX"
     mov esi, 1000
@@ -431,7 +495,24 @@ av_serve_tls:
     test rax, rax
     jz .Lst_ssl_err
     mov [rip + tls_ctx], rax
+    # Enforce TLS 1.3 ONLY (RFC 8446 — drop legacy TLS 1.0/1.1/1.2)
     mov rdi, rax
+    mov esi, SSL_CTRL_SET_MIN_PROTO_VER
+    mov edx, TLS1_3_VERSION
+    xor ecx, ecx
+    call SSL_CTX_ctrl@PLT
+    # Prefer FIPS 203 Post-Quantum Hybrid Key Exchange (X25519MLKEM768) + X25519 + P-256
+    mov rdi, [rip + tls_ctx]
+    mov esi, SSL_CTRL_SET_GROUPS_LIST
+    xor edx, edx
+    lea rcx, [rip + pq_groups]
+    call SSL_CTX_ctrl@PLT
+    # Advertise ALPN h2 + http/1.1
+    mov rdi, [rip + tls_ctx]
+    lea rsi, [rip + tls_alpn_cb]
+    xor edx, edx
+    call SSL_CTX_set_alpn_select_cb@PLT
+    mov rdi, [rip + tls_ctx]
     mov rsi, r14
     mov edx, SSL_FILETYPE_PEM
     call SSL_CTX_use_certificate_file@PLT
@@ -528,11 +609,19 @@ av_serve_tls:
     call av_sb_char
     mov rdi, r13
     call av_sb_int
-    cstr rdi, "] (OpenSSL 3, zero Go).\n\n  Press Ctrl+C to stop the server\n\n"
+    cstr rdi, "] (OpenSSL 3.5 TLS 1.3 PQ + HTTP/2 + HTTP/1.1, zero Go).\n\n  Press Ctrl+C to stop the server\n\n"
     call av_sb_cstr
     call av_sb_finish
     mov rdi, rax
     call av_print_cstr
+    # Start co-hosted native HTTP/3 over QUIC UDP listener on the same TLS_PORT if linked
+    mov rax, [rip + av_h3_start_background@GOTPCREL]
+    test rax, rax
+    jz .Lst_noh3
+    mov rdi, r14                      # host
+    mov rsi, r13                      # port
+    call rax
+.Lst_noh3:
     # Spawn workers
     xor r15d, r15d
 .Lst_spawn:

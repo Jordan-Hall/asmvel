@@ -1,5 +1,5 @@
 # ============================================================================
-#  main.s - entry point and the console kernel (the "artisan" of the binary)
+#  main.s - entry point and the console kernel (the "anvil" of the binary)
 #  Commands live in the asmvel_commands section: {name, handler, description}.
 #  Framework modules and the app register them the same way (`command` macro).
 # ============================================================================

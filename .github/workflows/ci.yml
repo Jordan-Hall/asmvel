@@ -1,0 +1,88 @@
+name: Asmvel Multi-Platform CI (Linux, macOS, Windows, ARM64, RISC-V, Embedded)
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+    branches: [master]
+  workflow_dispatch:
+
+jobs:
+  linux-x86_64:
+    name: Linux x86-64 (Full Runtime + 296 Tests + Embedded <64K SRAM)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install native build & modern codec deps
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y binutils gcc make libsqlite3-dev zlib1g-dev libssl-dev libzstd1 libbrotli1 curl python3
+      - name: Build pure x86-64 assembly anvil & all apps
+        run: |
+          make clean
+          make anvil demo chirper realistic http-arena
+          ls -lh anvil examples/demo/build/app benchmarks/chirper/build/app benchmarks/realistic/build/app benchmarks/http-arena/build/app
+          size anvil examples/demo/build/app benchmarks/chirper/build/app
+      - name: Run full end-to-end test suite (HTTP/1.1, HTTP/2, HTTP/3 QUIC, TLS 1.3 PQ, zstd/br/gzip, AI diagnostics)
+        run: make test
+      - name: Verify Embedded target (<64 KiB static SRAM with AV_EMBEDDED=1)
+        run: |
+          mkdir -p build/embedded
+          for f in packages/pal/targets/embedded/pal.s packages/core/core.s packages/http/http.s packages/http/http_date.s packages/http/router.s; do
+            as -I packages/core --defsym AV_EMBEDDED=1 --fatal-warnings "$f" -o "build/embedded/$(basename "$f" .s).o"
+          done
+          size build/embedded/*.o
+          TOTAL_BSS=$(size build/embedded/*.o | awk 'NR>1{s+=$3} END{print s}')
+          echo "Total Embedded Static SRAM (.bss): ${TOTAL_BSS} bytes"
+          test "$TOTAL_BSS" -lt 65536
+
+  linux-cross-isa:
+    name: Linux ARM64 & RISC-V64 (Cross-PAL + Native Anvil)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install ARM64 & RISC-V64 cross toolchains
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y binutils-aarch64-linux-gnu gcc-aarch64-linux-gnu binutils-riscv64-linux-gnu gcc-riscv64-linux-gnu
+      - name: Assemble & verify linux-aarch64 PAL + build aarch64 anvil
+        run: |
+          aarch64-linux-gnu-as --fatal-warnings packages/pal/targets/linux-aarch64/pal.s -o /tmp/pal-aarch64.o
+          aarch64-linux-gnu-gcc -O2 -s tools/anvil/anvil_portable.c -o /tmp/anvil-aarch64
+          file /tmp/pal-aarch64.o /tmp/anvil-aarch64
+      - name: Assemble & verify linux-riscv64 PAL + build riscv64 anvil
+        run: |
+          riscv64-linux-gnu-as --fatal-warnings packages/pal/targets/linux-riscv64/pal.s -o /tmp/pal-riscv64.o
+          riscv64-linux-gnu-gcc -O2 -s tools/anvil/anvil_portable.c -o /tmp/anvil-riscv64
+          file /tmp/pal-riscv64.o /tmp/anvil-riscv64
+
+  macos:
+    name: macOS Apple Silicon & Intel (Mach-O PAL + Native Anvil)
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Assemble macos-arm64 & macos-x86_64 PAL backends
+        run: |
+          clang -arch arm64 -c packages/pal/targets/macos-arm64/pal.s -o /tmp/pal-macos-arm64.o
+          clang -arch x86_64 -c packages/pal/targets/macos-x86_64/pal.s -o /tmp/pal-macos-x86_64.o
+          file /tmp/pal-macos-arm64.o /tmp/pal-macos-x86_64.o
+      - name: Build & verify native macOS anvil CLI
+        run: |
+          clang -O2 tools/anvil/anvil_portable.c -o anvil
+          ./anvil --version
+          ./anvil target:list
+          ./anvil skill:list
+
+  windows:
+    name: Windows x86-64 (PE-COFF PAL + Native anvil.exe)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Assemble windows-x86_64 PAL & build native anvil.exe
+        shell: bash
+        run: |
+          as --fatal-warnings packages/pal/targets/windows-x86_64/pal.s -o pal-win64.o
+          gcc -O2 -s tools/anvil/anvil_portable.c -o anvil.exe
+          ./anvil.exe --version
+          ./anvil.exe target:list
+          ./anvil.exe skill:list

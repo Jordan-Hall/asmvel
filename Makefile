@@ -1,35 +1,35 @@
 # Asmvel framework & native CLI build (100% x86-64 assembly — zero Go).
 AS           := as
 CC           := gcc
-ASFLAGS      := -I tools/artisan --fatal-warnings
-ARTISAN_SRCS := $(sort $(wildcard tools/artisan/*.s))
-ARTISAN_OBJS := $(patsubst tools/artisan/%.s,build/artisan/%.o,$(ARTISAN_SRCS))
+ASFLAGS      := -I tools/anvil --fatal-warnings
+ANVIL_SRCS := $(sort $(wildcard tools/anvil/*.s))
+ANVIL_OBJS := $(patsubst tools/anvil/%.s,build/anvil/%.o,$(ANVIL_SRCS))
 
-.PHONY: all artisan demo chirper realistic http-arena test clean
+.PHONY: all anvil demo chirper realistic http-arena test clean
 
-all: artisan demo
+all: anvil demo
 
-artisan: $(ARTISAN_OBJS)
-	$(CC) -no-pie -o artisan $(ARTISAN_OBJS)
+anvil: $(ANVIL_OBJS)
+	$(CC) -no-pie -Wl,--gc-sections -Wl,--as-needed -Wl,--build-id=none -Wl,-z,noseparate-code -Wl,-s -o anvil $(ANVIL_OBJS)
 
-build/artisan/%.o: tools/artisan/%.s tools/artisan/common.inc
-	@mkdir -p build/artisan
+build/anvil/%.o: tools/anvil/%.s tools/anvil/common.inc
+	@mkdir -p build/anvil
 	$(AS) $(ASFLAGS) $< -o $@
 
-demo: artisan
-	cd examples/demo && ../../artisan build
+demo: anvil
+	cd examples/demo && ../../anvil build
 
-chirper: artisan
-	cd benchmarks/chirper && ../../artisan build
+chirper: anvil
+	cd benchmarks/chirper && ../../anvil build
 
-realistic: artisan
-	cd benchmarks/realistic && ../../artisan build
+realistic: anvil
+	cd benchmarks/realistic && ../../anvil build
 
-http-arena: artisan
-	cd benchmarks/http-arena && ../../artisan build
+http-arena: anvil
+	cd benchmarks/http-arena && ../../anvil build
 
-test: artisan
-	cd examples/demo && ../../artisan test
+test: anvil
+	cd examples/demo && ../../anvil test
 
 clean:
-	rm -rf build artisan examples/demo/build benchmarks/chirper/build benchmarks/realistic/build benchmarks/http-arena/build
+	rm -rf build anvil examples/demo/build benchmarks/chirper/build benchmarks/realistic/build benchmarks/http-arena/build

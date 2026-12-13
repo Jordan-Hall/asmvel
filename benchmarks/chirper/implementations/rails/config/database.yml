@@ -1,0 +1,17 @@
+# DATABASE_URL overrides these local defaults, including in production.
+default: &default
+  adapter: mysql2
+  encoding: utf8mb4
+  max_connections: <%= ENV.fetch("RAILS_MAX_THREADS", 3) %>
+  host: <%= ENV.fetch("DB_HOST", "127.0.0.1") %>
+  port: <%= ENV.fetch("DB_PORT", 3306) %>
+  username: <%= ENV.fetch("DB_USERNAME", "root").to_json %>
+  password: <%= ENV.fetch("DB_PASSWORD", "").to_json %>
+
+development:
+  <<: *default
+  database: chirper_development
+
+production:
+  <<: *default
+  database: chirper_production

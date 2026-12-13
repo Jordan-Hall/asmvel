@@ -6,6 +6,9 @@
 .weak av_active_ssl
 .weak av_tls_read
 .weak av_tls_write_all
+.weak av_h3_port
+.weak av_sha256
+.weak av_b64_encode
 
 .ifdef AV_EMBEDDED
 .equ HDR_CAP,   2048
@@ -24,7 +27,9 @@
 
 .bss
 .balign 16
-req_buf:     .skip REQ_CAP + 16
+.ifdef AV_EMBEDDED
+req_buf_emb: .skip REQ_CAP + 16
+.endif
 req_hdrs:    .skip MAX_HDRS * 32
 req_params:  .skip MAX_PARAMS * 32
 mp_parts:    .skip MAX_PARTS * PART_SIZE
@@ -33,6 +38,11 @@ head_buf:    .skip RH_CAP + 512
 
 .data
 .balign 8
+.ifdef AV_EMBEDDED
+req_buf_ptr:   .quad req_buf_emb
+.else
+req_buf_ptr:   .quad 0
+.endif
 req_len:       .quad 0
 req_method_p:  .quad 0
 req_method_l:  .quad 0
@@ -70,14 +80,15 @@ cont_100_end:
 
 .balign 8
 reasons:
-    .quad 100, r100, 200, r200, 201, r201, 204, r204, 206, r206
-    .quad 301, r301, 302, r302, 303, r303, 304, r304
+    .quad 100, r100, 103, r103, 200, r200, 201, r201, 204, r204, 206, r206
+    .quad 301, r301, 302, r302, 303, r303, 304, r304, 307, r307, 308, r308
     .quad 400, r400, 401, r401, 403, r403, 404, r404, 405, r405
     .quad 406, r406, 408, r408, 409, r409, 410, r410, 411, r411
     .quad 412, r412, 413, r413, 414, r414, 415, r415, 416, r416
-    .quad 417, r417, 419, r419, 422, r422, 429, r429, 431, r431
+    .quad 417, r417, 419, r419, 421, r421, 422, r422, 425, r425, 426, r426, 429, r429, 431, r431
     .quad 500, r500, 501, r501, 502, r502, 503, r503, 504, r504, 505, r505, 0, rxxx
 r100: .asciz "Continue"
+r103: .asciz "Early Hints"
 r200: .asciz "OK"
 r201: .asciz "Created"
 r204: .asciz "No Content"
@@ -86,6 +97,8 @@ r301: .asciz "Moved Permanently"
 r302: .asciz "Found"
 r303: .asciz "See Other"
 r304: .asciz "Not Modified"
+r307: .asciz "Temporary Redirect"
+r308: .asciz "Permanent Redirect"
 r400: .asciz "Bad Request"
 r401: .asciz "Unauthorized"
 r403: .asciz "Forbidden"
@@ -103,7 +116,10 @@ r415: .asciz "Unsupported Media Type"
 r416: .asciz "Range Not Satisfiable"
 r417: .asciz "Expectation Failed"
 r419: .asciz "Page Expired"
+r421: .asciz "Misdirected Request"
 r422: .asciz "Unprocessable Content"
+r425: .asciz "Too Early"
+r426: .asciz "Upgrade Required"
 r429: .asciz "Too Many Requests"
 r431: .asciz "Request Header Fields Too Large"
 r500: .asciz "Internal Server Error"
@@ -115,6 +131,43 @@ r505: .asciz "HTTP Version Not Supported"
 rxxx: .asciz "Unknown"
 
 .text
+# Ensure req_buf_ptr is allocated (lazy demand-paged anonymous mmap -> 0 static .bss)
+# Returns rax = req_buf_ptr (preserves rdi, rsi, rdx, rcx, r8, r9)
+ensure_req_buf:
+    mov rax, [rip + req_buf_ptr]
+    test rax, rax
+    jnz 9f
+    push rdi
+    push rsi
+    push rdx
+    push rcx
+    push r8
+    push r9
+    push r10
+    push r11
+    mov eax, SYS_mmap
+    xor edi, edi                      # addr = NULL
+    mov rsi, REQ_CAP + 16             # length
+    mov edx, 3                        # PROT_READ | PROT_WRITE
+    mov r10d, 0x22                    # MAP_PRIVATE | MAP_ANONYMOUS
+    mov r8, -1                        # fd = -1
+    xor r9d, r9d                      # offset = 0
+    syscall
+    cmp rax, -4096
+    ja 8f
+    mov [rip + req_buf_ptr], rax
+    pop r11
+    pop r10
+    pop r9
+    pop r8
+    pop rcx
+    pop rdx
+    pop rsi
+    pop rdi
+9:  ret
+8:  cstr rdi, "req_buf mmap failed"
+    jmp av_panic
+
 # ============================================================ parsing =====
 # Helpers for epoll workers to manage per-connection carry buffer cleanly:
 .globl av_carry_clear
@@ -135,11 +188,12 @@ av_carry_load:
     jz 1f
     cmp rsi, REQ_CAP
     ja 1f
+    call ensure_req_buf
     mov [rip + carry_l], rsi
     mov qword ptr [rip + carry_off], 0
     mov rcx, rsi
     mov rsi, rdi
-    lea rdi, [rip + req_buf]
+    mov rdi, rax
     rep movsb
     ret
 1:  mov qword ptr [rip + carry_l], 0
@@ -155,57 +209,41 @@ av_carry_save:
     cmp rax, rsi
     cmova rax, rsi
     mov rcx, rax
-    lea rsi, [rip + req_buf]
+    mov rsi, [rip + req_buf_ptr]
     add rsi, [rip + carry_off]
     rep movsb
     mov qword ptr [rip + carry_l], 0
     mov qword ptr [rip + carry_off], 0
 9:  ret
 
+# 256-byte LUT for RFC 9110 §5.6.2 HTTP token characters (1 cycle/byte)
+.pushsection .rodata
+.balign 64
+tchar_lut:
+    # 0..31: CTLs = 0
+    .byte 0,0,0,0,0,0,0,0, 0,0,0,0,0,0,0,0
+    .byte 0,0,0,0,0,0,0,0, 0,0,0,0,0,0,0,0
+    # 32..47: SP(0) !(1) "(0) #(1) $(1) %(1) &(1) '(1) ((0) )(0) *(1) +(1) ,(0) -(1) .(1) /(0)
+    .byte 0,1,0,1,1,1,1,1, 0,0,1,1,0,1,1,0
+    # 48..63: 0-9(1) :(0) ;(0) <(0) =(0) >(0) ?(0)
+    .byte 1,1,1,1,1,1,1,1, 1,1,0,0,0,0,0,0
+    # 64..79: @(0) A-O(1)
+    .byte 0,1,1,1,1,1,1,1, 1,1,1,1,1,1,1,1
+    # 80..95: P-Z(1) [(0) \(0) ](0) ^(1) _(1)
+    .byte 1,1,1,1,1,1,1,1, 1,1,1,0,0,0,1,1
+    # 96..111: `(1) a-o(1)
+    .byte 1,1,1,1,1,1,1,1, 1,1,1,1,1,1,1,1
+    # 112..127: p-z(1) {(0) |(1) }(0) ~(1) DEL(0)
+    .byte 1,1,1,1,1,1,1,1, 1,1,1,0,1,0,1,0
+    # 128..255: non-ASCII = 0
+    .fill 128, 1, 0
+.popsection
+
 # eax = 1 if byte dil is a valid HTTP token char (RFC 9110 §5.6.2 tchar)
 is_tchar:
-    cmp dil, 33
-    jb 8f
-    cmp dil, 126
-    ja 8f
-    # reject delimiters: ()<>@,;:\"/[]?={}
-    cmp dil, '('
-    je 8f
-    cmp dil, ')'
-    je 8f
-    cmp dil, '<'
-    je 8f
-    cmp dil, '>'
-    je 8f
-    cmp dil, '@'
-    je 8f
-    cmp dil, ','
-    je 8f
-    cmp dil, ';'
-    je 8f
-    cmp dil, ':'
-    je 8f
-    cmp dil, '\\'
-    je 8f
-    cmp dil, '"'
-    je 8f
-    cmp dil, '/'
-    je 8f
-    cmp dil, '['
-    je 8f
-    cmp dil, ']'
-    je 8f
-    cmp dil, '?'
-    je 8f
-    cmp dil, '='
-    je 8f
-    cmp dil, '{'
-    je 8f
-    cmp dil, '}'
-    je 8f
-    mov eax, 1
-    ret
-8:  xor eax, eax
+    movzx eax, dil
+    lea r11, [rip + tchar_lut]
+    movzx eax, byte ptr [r11 + rax]
     ret
 
 # Bytes after the current request (pipelined) are carried into the next one.
@@ -221,6 +259,7 @@ av_request_read:
     push rbp
     sub rsp, 40                       # [0..23] chunk scratch, [24] host_count, [32] cl_val
     mov rbx, rdi
+    call ensure_req_buf
     mov qword ptr [rip + av_req_asterisk], 0
     # move carried bytes to the front of the buffer
     mov r12, [rip + carry_l]
@@ -229,7 +268,7 @@ av_request_read:
     jz 1f
     cmp qword ptr [rip + carry_off], 0
     je 2f
-    lea rdi, [rip + req_buf]
+    mov rdi, [rip + req_buf_ptr]
     mov rsi, rdi
     add rsi, [rip + carry_off]
     mov rcx, r12
@@ -241,7 +280,7 @@ av_request_read:
     call fill_more
     test rax, rax
     js .Ldrop
-2:  lea rdi, [rip + req_buf]
+2:  mov rdi, [rip + req_buf_ptr]
     mov rsi, r12
     cmp rsi, HDR_CAP
     jbe 3f
@@ -255,7 +294,7 @@ av_request_read:
     mov [rip + req_len], r12
 
     # ---- request line (RFC 9112 §3)
-    lea r14, [rip + req_buf]          # cursor
+    mov r14, [rip + req_buf_ptr]      # cursor
     lea r15, [r14 + r13]              # end of headers
     mov [rip + req_method_p], r14
     mov rcx, r14
@@ -577,7 +616,7 @@ av_request_read:
 1391:
     # ---- body & smuggling defense (RFC 9112 §6.3)
     mov qword ptr [rip + req_body_l], 0
-    lea rax, [rip + req_buf]
+    mov rax, [rip + req_buf_ptr]
     add rax, r13
     mov [rip + req_body_p], rax
     call body_limit
@@ -658,7 +697,7 @@ av_request_read:
     js .Lchunk_fail
     mov [rsp], rax
     xor ecx, ecx                      # size
-    lea rdx, [rip + req_buf]
+    mov rdx, [rip + req_buf_ptr]
     xor r8d, r8d                      # digits
 16: cmp r14, [rsp]
     jae 17f
@@ -704,7 +743,7 @@ av_request_read:
     test rax, rax
     js .Ldrop
     jmp 18b
-19: lea rdx, [rip + req_buf]
+19: mov rdx, [rip + req_buf_ptr]
     # RFC 9112 §7.1: chunk-data MUST be followed by CRLF
     mov rax, [rsp + 8]
     lea rcx, [rdx + r14]
@@ -789,7 +828,7 @@ fill_more:
     mov rdi, [rax]
     test rdi, rdi
     jz 1f
-    lea rsi, [rip + req_buf]
+    mov rsi, [rip + req_buf_ptr]
     add rsi, r12
     cmp rdx, 16384
     jbe 0f
@@ -804,7 +843,7 @@ fill_more:
     ret
 1:  mov eax, SYS_read
     mov rdi, rbx
-    lea rsi, [rip + req_buf]
+    mov rsi, [rip + req_buf_ptr]
     add rsi, r12
     syscall
     cmp rax, -4
@@ -820,7 +859,7 @@ fill_more:
 # -1 on EOF, -2 when the line does not fit
 need_line:
     sub rsp, 8
-1:  lea rdi, [rip + req_buf]
+1:  mov rdi, [rip + req_buf_ptr]
     add rdi, r14
     mov rsi, r12
     sub rsi, r14
@@ -2122,6 +2161,58 @@ av_abort_msg:
     call av_reason
     mov r12, rax
 0:
+    # RFC 9457 Problem Details for HTTP APIs (Accept: application/problem+json)
+    cstr rdi, "Accept"
+    call av_header
+    test rax, rax
+    jz .Lab_norm
+    mov rdi, rax
+    mov rsi, rdx
+    strlit rdx, rcx, "problem+json"
+    call av_find_ci
+    test rax, rax
+    js .Lab_norm
+    cstr rdi, "application/problem+json"
+    call av_content_type
+    call av_json_begin_obj
+    cstr rdi, "type"
+    call av_json_key
+    strlit rdi, rsi, "about:blank"
+    call av_json_str
+    cstr rdi, "title"
+    call av_json_key
+    mov rdi, rbx
+    call av_reason
+    mov rdi, rax
+    call av_strlen
+    mov rsi, rax
+    mov rdi, rbx
+    call av_reason
+    mov rdi, rax
+    call av_json_str
+    cstr rdi, "status"
+    call av_json_key
+    mov rdi, rbx
+    call av_json_int
+    cstr rdi, "detail"
+    call av_json_key
+    mov rdi, r12
+    call av_strlen
+    mov rsi, rax
+    mov rdi, r12
+    call av_json_str
+    cstr rdi, "instance"
+    call av_json_key
+    mov rdi, [rip + req_path_p]
+    mov rsi, [rip + req_path_l]
+    test rdi, rdi
+    jnz .Lab_inst
+    strlit rdi, rsi, "/"
+.Lab_inst:
+    call av_json_str
+    call av_json_end_obj
+    jmp 9f
+.Lab_norm:
     call av_wants_json
     test eax, eax
     jz 1f
@@ -2191,7 +2282,7 @@ av_abort_msg:
     pop rbx
     ret
 
-# Serialize the response and write it to fd rdi (with Date, optional gzip, single writev)
+# Serialize the response and write it to fd rdi (Date, zstd/br/gzip, RFC 9530 Repr-Digest, HSTS, Alt-Svc, writev)
 .globl av_send
 av_send:
     push rbx
@@ -2199,26 +2290,29 @@ av_send:
     push r13
     push r14
     push r15
-    sub rsp, 48                       # [0..31] iovec[2], [32] is_gzip (16-byte aligned)
+    sub rsp, 80                       # [0..31] iovec[2], [32] codec, [40..71] sha256 digest (16-byte aligned)
     mov rbx, rdi
-    # Determine body buffer & length (raw vs gzip)
+    # Determine body buffer & length (raw vs zstd/br/gzip)
     lea r14, [rip + av_out_buf]       # body_ptr
     mov r15, [rip + av_out_len]       # body_len
     xor eax, eax
-    mov [rsp + 32], rax               # is_gzip = 0
+    mov [rsp + 32], rax               # codec = ENC_NONE (0)
     mov rdi, [rip + resp_status]
     mov rsi, [rip + resp_ctype]
-    call av_gzip_should
+    call av_compress_negotiate
     test eax, eax
     jz 0f
+    mov [rsp + 32], rax               # candidate codec
+    mov edx, eax
     lea rdi, [rip + av_out_buf]
     mov rsi, [rip + av_out_len]
-    call av_gzip_compress
+    call av_compress_encode
     test rax, rax
-    jz 0f
-    lea r14, [rip + av_gzip_buf]
+    jnz 10f
+    mov qword ptr [rsp + 32], 0
+    jmp 0f
+10: lea r14, [rip + av_gzip_buf]
     mov r15, rax
-    mov qword ptr [rsp + 32], 1       # is_gzip = 1
 0:  lea r12, [rip + head_buf]         # cursor
     mov r13, r12
     # status line
@@ -2249,14 +2343,28 @@ av_send:
     je 1f
     cstr rsi, "keep-alive"
 1:  call head_cstr
-    cstr rsi, "\r\nX-Content-Type-Options: nosniff\r\nX-Frame-Options: SAMEORIGIN\r\nReferrer-Policy: strict-origin-when-cross-origin\r\n"
+    cstr rsi, "\r\nX-Content-Type-Options: nosniff\r\nX-Frame-Options: SAMEORIGIN\r\nReferrer-Policy: strict-origin-when-cross-origin\r\nCross-Origin-Opener-Policy: same-origin\r\nCross-Origin-Resource-Policy: same-origin\r\n"
     call head_cstr
     mov rax, [rip + av_active_ssl@GOTPCREL]
     test rax, rax
     jz 11f
     cmp qword ptr [rax], 0
     je 11f
-    cstr rsi, "Strict-Transport-Security: max-age=31536000; includeSubDomains\r\n"
+    cstr rsi, "Strict-Transport-Security: max-age=63072000; includeSubDomains; preload\r\n"
+    call head_cstr
+    # RFC 7838 Alt-Svc advertisement when HTTP/3 QUIC listener is active
+    mov rax, [rip + av_h3_port@GOTPCREL]
+    test rax, rax
+    jz 11f
+    mov rdi, [rax]
+    test rdi, rdi
+    jz 11f
+    cstr rsi, "Alt-Svc: h3=\":"
+    call head_cstr
+    mov rsi, r12
+    call av_utoa
+    add r12, rax
+    cstr rsi, "\"; ma=86400\r\n"
     call head_cstr
 11: mov rax, [rip + resp_status]
     cmp rax, 204
@@ -2269,11 +2377,54 @@ av_send:
     call head_cstr
     mov rsi, [rip + resp_ctype]
     call head_cstr
-    cmp qword ptr [rsp + 32], 0
-    je 15f
-    cstr rsi, "\r\nContent-Encoding: gzip\r\nVary: Accept-Encoding"
+    mov edi, [rsp + 32]
+    test edi, edi
+    jz 15f
+    cstr rsi, "\r\nContent-Encoding: "
     call head_cstr
-15: cstr rsi, "\r\nContent-Length: "
+    mov edi, [rsp + 32]
+    call av_compress_name
+    mov rsi, rax
+    call head_cstr
+    cstr rsi, "\r\nVary: Accept-Encoding"
+    call head_cstr
+15: # RFC 9530 Repr-Digest (when client sends Want-Repr-Digest: sha-256=...)
+    cstr rdi, "Want-Repr-Digest"
+    call av_header
+    test rax, rax
+    jz 16f
+    mov rdi, rax
+    mov rsi, rdx
+    strlit rdx, rcx, "sha-256"
+    call av_find_ci
+    test rax, rax
+    js 16f
+    mov rax, [rip + av_sha256@GOTPCREL]
+    test rax, rax
+    jz 16f
+    mov rcx, [rip + av_b64_encode@GOTPCREL]
+    test rcx, rcx
+    jz 16f
+    mov rdi, r14
+    mov rsi, r15
+    lea rdx, [rsp + 40]
+    call rax
+    lea rdi, [rsp + 40]
+    mov esi, 32
+    xor edx, edx
+    call av_b64_encode
+    push rdx
+    push rax
+    cstr rsi, "\r\nRepr-Digest: sha-256=:"
+    call head_cstr
+    pop rsi
+    pop rcx
+    mov rdi, r12
+    rep movsb
+    mov r12, rdi
+    mov byte ptr [r12], ':'
+    inc r12
+16: cstr rsi, "\r\nContent-Length: "
     call head_cstr
     mov rdi, r15
     mov rsi, r12
@@ -2378,12 +2529,137 @@ av_send:
     mov rdi, rbx
     mov rsi, r13
     call av_write_all
-9:  add rsp, 48
+9:  add rsp, 80
     pop r15
     pop r14
     pop r13
     pop r12
     pop rbx
+    ret
+
+# ============================================= RFC 8297 103 Early Hints =====
+# av_early_hints(rdi = link_value_cstr) - flushes HTTP/1.1 103 Early Hints
+.globl av_early_hints
+av_early_hints:
+    push rbx
+    push r12
+    sub rsp, 8
+    mov rbx, rdi
+    call av_sb_reset
+    cstr rdi, "HTTP/1.1 103 Early Hints\r\nLink: "
+    call av_sb_cstr
+    mov rdi, rbx
+    call av_sb_cstr
+    cstr rdi, "\r\n\r\n"
+    call av_sb_cstr
+    call av_sb_finish
+    mov r12, rax
+    mov rbx, rdx
+    mov rax, [rip + av_active_ssl@GOTPCREL]
+    test rax, rax
+    jz 1f
+    mov rdi, [rax]
+    test rdi, rdi
+    jz 1f
+    mov rsi, r12
+    mov rdx, rbx
+    call av_tls_write_all
+    jmp 9f
+1:  mov rdi, [rip + av_client_fd]
+    test rdi, rdi
+    js 9f
+    mov rsi, r12
+    mov rdx, rbx
+    call av_write_all
+9:  add rsp, 8
+    pop r12
+    pop rbx
+    ret
+
+# ================================== HTTP/2 & HTTP/3 Request/Response Hooks ==
+# Inject synthetic request state from decoded HTTP/2 or HTTP/3 stream:
+# av_http_set_method(rdi=p, rsi=l), av_http_set_path(rdi=p, rsi=l),
+# av_http_set_query(rdi=p, rsi=l), av_http_set_body(rdi=p, rsi=l),
+# av_http_add_req_hdr(rdi=name_p, rsi=name_l, rdx=val_p, rcx=val_l)
+.globl av_http_set_method
+av_http_set_method:
+    mov [rip + req_method_p], rdi
+    mov [rip + req_method_l], rsi
+    # Check if HEAD
+    mov qword ptr [rip + av_head_request], 0
+    cmp rsi, 4
+    jne 9f
+    cmp dword ptr [rdi], 0x44414548   # "HEAD"
+    jne 9f
+    mov qword ptr [rip + av_head_request], 1
+9:  ret
+
+.globl av_http_set_path
+av_http_set_path:
+    mov [rip + req_path_p], rdi
+    mov [rip + req_path_l], rsi
+    mov qword ptr [rip + req_query_p], 0
+    mov qword ptr [rip + req_query_l], 0
+    # Split on '?' if present
+    xor rcx, rcx
+1:  cmp rcx, rsi
+    jae 9f
+    cmp byte ptr [rdi + rcx], '?'
+    je 2f
+    inc rcx
+    jmp 1b
+2:  mov [rip + req_path_l], rcx
+    lea rax, [rdi + rcx + 1]
+    mov [rip + req_query_p], rax
+    mov rax, rsi
+    sub rax, rcx
+    dec rax
+    mov [rip + req_query_l], rax
+9:  ret
+
+.globl av_http_set_body
+av_http_set_body:
+    mov [rip + req_body_p], rdi
+    mov [rip + req_body_l], rsi
+    ret
+
+.globl av_http_clear_req_hdrs
+av_http_clear_req_hdrs:
+    mov qword ptr [rip + req_hdr_n], 0
+    mov qword ptr [rip + av_http10], 0
+    mov qword ptr [rip + av_req_asterisk], 0
+    ret
+
+.globl av_http_add_req_hdr
+av_http_add_req_hdr:
+    mov rax, [rip + req_hdr_n]
+    cmp rax, MAX_HDRS
+    jae 9f
+    shl rax, 5
+    lea r8, [rip + req_hdrs]
+    add r8, rax
+    mov [r8], rdi
+    mov [r8 + 8], rsi
+    mov [r8 + 16], rdx
+    mov [r8 + 24], rcx
+    inc qword ptr [rip + req_hdr_n]
+9:  ret
+
+# Response inspection helpers for HTTP/2 & HTTP/3 encoders:
+.globl av_resp_status_get
+av_resp_status_get:
+    mov rax, [rip + resp_status]
+    ret
+
+.globl av_resp_ctype_get
+av_resp_ctype_get:
+    mov rax, [rip + resp_ctype]
+    ret
+
+.globl av_resp_hdrs_get
+av_resp_hdrs_get:
+    lea rax, [rip + resp_hdrs]
+    mov rdx, [rip + resp_hdrs_len]
     ret
 
 # append C string rsi at r12 (head cursor)

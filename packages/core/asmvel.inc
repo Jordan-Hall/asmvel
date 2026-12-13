@@ -77,9 +77,9 @@
 
 # ------------------------------------------------------------ small helpers --
 
-# cstr reg, "text"   -> reg = pointer to a NUL-terminated literal
+# cstr reg, "text"   -> reg = pointer to a NUL-terminated literal (merged/deduped by ld)
 .macro cstr reg, text
-    .pushsection .rodata
+    .pushsection .rodata.str1.1,"aMS",@progbits,1
     .Lcs\@: .asciz "\text"
     .popsection
     lea \reg, [rip + .Lcs\@]
@@ -95,9 +95,9 @@
     mov \lreg, .Lsle\@ - .Lsl\@
 .endm
 
-# Define an exported function (controllers, middleware, jobs, tasks)
+# Define an exported function (individually GC-able via --gc-sections)
 .macro action name
-    .text
+    .section .text.\name,"ax",@progbits
     .globl \name
     .type \name, @function
     \name:
@@ -289,7 +289,7 @@
     .endr
     .quad 0
     .popsection
-    .pushsection asmvel_routes, "aw", @progbits
+    .pushsection asmvel_routes, "awR", @progbits
     .balign 8
     .quad .Lrm\@, .Lrp\@, \handler, .Lrw\@, .Lrn\@, .Lra\@
     .popsection
@@ -308,7 +308,7 @@
 
 # Global (every request) middleware, in declaration order
 .macro global_middleware mw
-    .pushsection asmvel_global_mw, "aw", @progbits
+    .pushsection asmvel_global_mw, "awR", @progbits
     .balign 8
     .quad \mw
     .popsection
@@ -317,10 +317,10 @@
 # ------------------------------------------------------------- jobs & cron --
 # job "SendWelcomeEmail", SendWelcomeEmail     handler(rdi=payload, rsi=len)
 .macro job name, handler
-    .pushsection .rodata
+    .pushsection .rodata.str1.1,"aMS",@progbits,1
     .Ljn\@: .asciz "\name"
     .popsection
-    .pushsection asmvel_jobs, "aw", @progbits
+    .pushsection asmvel_jobs, "awR", @progbits
     .balign 8
     .quad .Ljn\@, \handler
     .popsection
@@ -328,10 +328,10 @@
 
 # schedule 60, PruneSessions, "prune-sessions"   (every N seconds)
 .macro schedule seconds, handler, name
-    .pushsection .rodata
+    .pushsection .rodata.str1.1,"aMS",@progbits,1
     .Lsn\@: .asciz "\name"
     .popsection
-    .pushsection asmvel_schedule, "aw", @progbits
+    .pushsection asmvel_schedule, "awR", @progbits
     .balign 8
     .quad \seconds, \handler, .Lsn\@
     .popsection
@@ -374,17 +374,17 @@
     .Lbn\@: .asciz "\rel"
     .Lbf\@: .asciz "\fk"
     .popsection
-    .pushsection asmvel_relations, "a"
+    .pushsection asmvel_relations, "aR", @progbits
     .balign 8
     .quad \model, .Lbn\@, \target, .Lbf\@, 0
     .popsection
 .endm
 .macro has_many model, rel, target, fk
-    .pushsection .rodata
+    .pushsection .rodata.str1.1,"aMS",@progbits,1
     .Lhn\@: .asciz "\rel"
     .Lhf\@: .asciz "\fk"
     .popsection
-    .pushsection asmvel_relations, "a"
+    .pushsection asmvel_relations, "aR", @progbits
     .balign 8
     .quad \model, .Lhn\@, \target, .Lhf\@, 1
     .popsection
@@ -485,7 +485,7 @@
 
 # on_request_reset fn  -> fn is called before every request on a connection
 .macro on_request_reset fn
-    .pushsection asmvel_reset, "aw"
+    .pushsection asmvel_reset, "awR", @progbits
     .balign 8
     .quad \fn
     .popsection
@@ -495,11 +495,11 @@
 # Handlers read arguments with av_arg(i) (i = 2 is the first after the name),
 # av_option("--flag") (value after '=' or empty) and av_has_flag.
 .macro command name, handler, desc=""
-    .pushsection .rodata
+    .pushsection .rodata.str1.1,"aMS",@progbits,1
     .Lcmdn\@: .asciz "\name"
     .Lcmdd\@: .asciz "\desc"
     .popsection
-    .pushsection asmvel_commands, "aw"
+    .pushsection asmvel_commands, "awR", @progbits
     .balign 8
     .quad .Lcmdn\@, \handler, .Lcmdd\@
     .popsection
@@ -524,7 +524,7 @@
     .pushsection .rodata
     .Lvr\@: .asciz "\name"
     .popsection
-    .pushsection asmvel_vrules, "aw"
+    .pushsection asmvel_vrules, "awR", @progbits
     .balign 8
     .quad .Lvr\@, \fn
     .popsection
@@ -546,7 +546,7 @@
     .pushsection .rodata
     .Lgaten\@: .asciz "\name"
     .popsection
-    .pushsection asmvel_gates, "aw"
+    .pushsection asmvel_gates, "awR", @progbits
     .balign 8
     .quad .Lgaten\@, \fn
     .popsection
@@ -582,17 +582,17 @@
     .Lle\@: .asciz "\event"
     .Lln\@: .asciz "\fn"
     .popsection
-    .pushsection asmvel_listeners, "a"
+    .pushsection asmvel_listeners, "aR", @progbits
     .balign 8
     .quad .Lle\@, \fn, 0, .Lln\@
     .popsection
 .endm
 .macro listen_queued event, job
-    .pushsection .rodata
+    .pushsection .rodata.str1.1,"aMS",@progbits,1
     .Lqe\@: .asciz "\event"
     .Lqj\@: .asciz "\job"
     .popsection
-    .pushsection asmvel_listeners, "a"
+    .pushsection asmvel_listeners, "aR", @progbits
     .balign 8
     .quad .Lqe\@, 0, .Lqj\@, .Lqj\@
     .popsection
@@ -611,7 +611,7 @@
     .pushsection .rodata
     .Lcvn\@: .asciz "\name"
     .popsection
-    .pushsection asmvel_compiled_views, "aw", @progbits
+    .pushsection asmvel_compiled_views, "awR", @progbits
     .balign 8
     .quad .Lcvn\@, \fn
     .popsection
@@ -849,7 +849,7 @@
     .pushsection .rodata
     .Lrpcn\@: .asciz "\name"
     .popsection
-    .pushsection asmvel_rpc_methods, "aw"
+    .pushsection asmvel_rpc_methods, "awR", @progbits
     .balign 8
     .quad .Lrpcn\@, \fn
     .popsection
@@ -858,11 +858,118 @@
 # grpc_method "/chirper.ChirpService/GetChirp", grpc_get_chirp
 #   handler(rdi = req_pb, rsi = req_len, rdx = resp_buf, rcx = resp_cap) -> rax = resp_len (or <0 = -grpc_status)
 .macro grpc_method full_path, fn
-    .pushsection .rodata
+    .pushsection .rodata.str1.1,"aMS",@progbits,1
     .Lgrpcn\@: .asciz "\full_path"
     .popsection
-    .pushsection asmvel_grpc_methods, "aw"
+    .pushsection asmvel_grpc_methods, "awR", @progbits
     .balign 8
     .quad .Lgrpcn\@, \fn
     .popsection
+.endm
+
+# ---- High-Level Modern HTTP, JSON, Upload, Caching & SSE DSL ----------------
+# Eliminates manual register plumbing for common JSON/body/header/spec operations.
+
+.macro json_obj
+    call av_json_begin_obj
+.endm
+
+.macro json_end
+    call av_json_end_obj
+.endm
+
+.macro json_arr
+    call av_json_begin_arr
+.endm
+
+.macro json_arr_end
+    call av_json_end_arr
+.endm
+
+# json_field_lit "status", "ok"
+.macro json_field_lit key, val
+    cstr rdi, "\key"
+    call av_json_key
+    strlit rdi, rsi, "\val"
+    call av_json_str
+.endm
+
+# json_field_str "name", ptr_reg, len_reg
+.macro json_field_str key, preg, lreg
+    push \lreg
+    push \preg
+    cstr rdi, "\key"
+    call av_json_key
+    pop rdi
+    pop rsi
+    call av_json_str
+.endm
+
+# json_field_int "count", val_reg
+.macro json_field_int key, vreg
+    push \vreg
+    sub rsp, 8
+    cstr rdi, "\key"
+    call av_json_key
+    add rsp, 8
+    pop rdi
+    call av_json_int
+.endm
+
+# json_field_bool "active", 1
+.macro json_field_bool key, val
+    cstr rdi, "\key"
+    call av_json_key
+    mov edi, \val
+    call av_json_bool
+.endm
+
+# Request body & header helpers (supports JSON, form-urlencoded, multipart, raw)
+.macro json_input key
+    cstr rdi, "\key"
+    call av_input
+.endm
+
+.macro file_upload field
+    cstr rdi, "\field"
+    call av_file
+.endm
+
+.macro raw_body
+    call av_body
+.endm
+
+.macro req_header name
+    cstr rdi, "\name"
+    call av_header
+.endm
+
+# RFC 9457 / JSON / HTML abort with custom message
+.macro problem_abort code, message
+    mov edi, \code
+    cstr rsi, "\message"
+    call av_abort_msg
+.endm
+
+# RFC 8297 103 Early Hints (e.g., early_hints "</css/app.css>; rel=preload; as=style")
+.macro early_hints link_header
+    cstr rdi, "\link_header"
+    call av_early_hints
+.endm
+
+# RFC 9111 Cache-Control helper
+.macro cache_control value
+    respond_header "Cache-Control", "\value"
+.endm
+
+# WHATWG Server-Sent Events (text/event-stream) helpers
+.macro sse_begin
+    cstr rdi, "text/event-stream; charset=utf-8"
+    call av_content_type
+    respond_header "Cache-Control", "no-cache"
+.endm
+
+.macro sse_event name, data_text
+    strlit rdi, rsi, "event: \name\ndata: \data_text\n\n"
+    call av_out
 .endm

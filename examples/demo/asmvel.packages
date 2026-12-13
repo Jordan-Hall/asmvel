@@ -1,4 +1,4 @@
 # Asmvel package manifest for the Breeze demo application.
-# Run `artisan package:sync` in a standalone checkout to fetch packages via git.
+# Run `anvil package:sync` in a standalone checkout to fetch packages via git.
 framework_git = https://github.com/Jordan-Hall/asmvel.git
-packages = pal core crypto tls http database redis view auth validation cache queue events mail lang rpc console
+packages = pal core crypto tls http database redis view auth validation cache queue events mail lang rpc ai console

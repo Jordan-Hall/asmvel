@@ -1704,12 +1704,12 @@ av_view_paginate:
     mov edx, 3
     call build_sql
 .weak av_view_collection_binds
-    lea rcx, [rip + av_view_collection_binds]
-    test rcx, rcx
+    lea r8, [rip + av_view_collection_binds]
+    test r8, r8
     jz 59f
     mov rsi, rax
     mov rdi, r15
-    call rcx
+    call r8
 59: # rows on this page
     mov r12, [rip + pg_total]
     sub r12, [rip + pg_offset]

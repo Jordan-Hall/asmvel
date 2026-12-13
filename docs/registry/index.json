@@ -1,328 +1,311 @@
 {
-  "registry_version": 1,
-  "framework": "asmvel",
+  "registry": "Asmvel Official Package & Skill Registry",
+  "version": "2.0.0",
+  "cli": "anvil",
   "repository": "https://github.com/Jordan-Hall/asmvel",
-  "package_count": 17,
-  "total_lines": 35121,
+  "install_unix": "curl -fsSL https://jordan-hall.github.io/asmvel/install.sh | sh",
+  "install_windows": "irm https://jordan-hall.github.io/asmvel/install.ps1 | iex",
+  "total_packages": 18,
+  "total_assembly_lines": 37706,
   "packages": [
+    {
+      "name": "ai",
+      "version": "1.0.0",
+      "description": "AI-first core: Omarchy-style scrubbed diagnostics (ai:diagnose --json --send), /_ai/context debug endpoint, and crash snapshots",
+      "depends": [
+        "core",
+        "http"
+      ],
+      "libs": [],
+      "files": [
+        "ai.s"
+      ],
+      "lines": 510,
+      "path": "packages/ai",
+      "install": "anvil package:add ai"
+    },
     {
       "name": "auth",
       "version": "1.0.0",
       "description": "Sessions (DB/Redis), CSRF, auth, remember-me cookies, authorization gates",
-      "deps": [
-        "core",
-        "crypto",
-        "http",
-        "database",
-        "redis",
-        "view",
-        "validation"
-      ],
+      "depends": [],
       "libs": [],
       "files": [
-        "packages/auth/gate.s",
-        "packages/auth/remember.s",
-        "packages/auth/session.s"
+        "gate.s",
+        "remember.s",
+        "session.s"
       ],
       "lines": 1305,
-      "git": "https://github.com/Jordan-Hall/asmvel.git",
-      "path": "packages/auth"
+      "path": "packages/auth",
+      "install": "anvil package:add auth"
     },
     {
       "name": "cache",
       "version": "1.0.0",
       "description": "Database & Redis cache store, RateLimiter, ThrottleRequests middleware",
-      "deps": [
-        "core",
-        "http",
-        "database",
-        "redis",
-        "auth"
-      ],
+      "depends": [],
       "libs": [],
       "files": [
-        "packages/cache/cache.s"
+        "cache.s"
       ],
       "lines": 797,
-      "git": "https://github.com/Jordan-Hall/asmvel.git",
-      "path": "packages/cache"
+      "path": "packages/cache",
+      "install": "anvil package:add cache"
     },
     {
       "name": "console",
       "version": "1.0.0",
       "description": "Artisan binary entry point and built-in console commands",
-      "deps": [
-        "core",
-        "http",
-        "database",
-        "crypto"
-      ],
+      "depends": [],
       "libs": [],
       "files": [
-        "packages/console/commands.s",
-        "packages/console/main.s"
+        "commands.s",
+        "main.s"
       ],
       "lines": 869,
-      "git": "https://github.com/Jordan-Hall/asmvel.git",
-      "path": "packages/console"
+      "path": "packages/console",
+      "install": "anvil package:add console"
     },
     {
       "name": "core",
       "version": "1.0.0",
       "description": "Core runtime: arena, strings, JSON, env, filesystem, TCP, crypto helpers",
-      "deps": [],
+      "depends": [],
       "libs": [],
       "files": [
-        "packages/core/asmvel.inc",
-        "packages/core/core.s",
-        "packages/core/env.s",
-        "packages/core/fs.s",
-        "packages/core/keys.s",
-        "packages/core/net.s"
+        "core.s",
+        "env.s",
+        "fs.s",
+        "keys.s",
+        "net.s"
       ],
-      "lines": 4193,
-      "git": "https://github.com/Jordan-Hall/asmvel.git",
-      "path": "packages/core"
+      "lines": 3471,
+      "path": "packages/core",
+      "install": "anvil package:add core"
     },
     {
       "name": "crypto",
       "version": "1.0.0",
       "description": "SHA-256 (SHA-NI), AES-256-CBC/HMAC encryption, Argon2id, bcrypt, PBKDF2",
-      "deps": [
-        "core"
-      ],
+      "depends": [],
       "libs": [],
       "files": [
-        "packages/crypto/argon2.s",
-        "packages/crypto/bcrypt.s",
-        "packages/crypto/crypt.s",
-        "packages/crypto/crypto.s"
+        "argon2.s",
+        "bcrypt.s",
+        "crypt.s",
+        "crypto.s"
       ],
       "lines": 3711,
-      "git": "https://github.com/Jordan-Hall/asmvel.git",
-      "path": "packages/crypto"
+      "path": "packages/crypto",
+      "install": "anvil package:add crypto"
     },
     {
       "name": "database",
       "version": "1.0.0",
       "description": "SQLite, pure-asm MySQL 8.4 & PostgreSQL wire drivers, Eloquent ORM, migrations",
-      "deps": [
-        "core",
-        "crypto",
-        "http"
-      ],
+      "depends": [],
       "libs": [
         "sqlite3"
       ],
       "files": [
-        "packages/database/db.s",
-        "packages/database/db_mysql.s",
-        "packages/database/db_pgsql.s",
-        "packages/database/orm.s"
+        "db.s",
+        "db_mysql.s",
+        "db_pgsql.s",
+        "orm.s"
       ],
       "lines": 6561,
-      "git": "https://github.com/Jordan-Hall/asmvel.git",
-      "path": "packages/database"
+      "path": "packages/database",
+      "install": "anvil package:add database"
     },
     {
       "name": "events",
       "version": "1.0.0",
       "description": "Synchronous and queued (ShouldQueue) event dispatcher",
-      "deps": [
-        "core",
-        "queue"
-      ],
+      "depends": [],
       "libs": [],
       "files": [
-        "packages/events/events.s"
+        "events.s"
       ],
       "lines": 130,
-      "git": "https://github.com/Jordan-Hall/asmvel.git",
-      "path": "packages/events"
+      "path": "packages/events",
+      "install": "anvil package:add events"
     },
     {
       "name": "http",
       "version": "1.0.0",
       "description": "RFC 9110/9112 HTTP/1.1 parser, gzip, router, prefork+epoll server, CORS, maintenance",
-      "deps": [
-        "core",
-        "crypto"
-      ],
+      "depends": [],
       "libs": [
         "z"
       ],
       "files": [
-        "packages/http/foundation.s",
-        "packages/http/gzip.s",
-        "packages/http/http.s",
-        "packages/http/http_date.s",
-        "packages/http/router.s",
-        "packages/http/server.s",
-        "packages/http/static.s"
+        "foundation.s",
+        "gzip.s",
+        "hpack.s",
+        "http.s",
+        "http2.s",
+        "http_date.s",
+        "router.s",
+        "server.s",
+        "static.s"
       ],
-      "lines": 5689,
-      "git": "https://github.com/Jordan-Hall/asmvel.git",
-      "path": "packages/http"
+      "lines": 7715,
+      "path": "packages/http",
+      "install": "anvil package:add http"
     },
     {
       "name": "lang",
       "version": "1.0.0",
       "description": "JSON & nested namespace localization (__(), locale middleware)",
-      "deps": [
-        "core",
-        "auth"
-      ],
+      "depends": [],
       "libs": [],
       "files": [
-        "packages/lang/lang.s"
+        "lang.s"
       ],
       "lines": 347,
-      "git": "https://github.com/Jordan-Hall/asmvel.git",
-      "path": "packages/lang"
+      "path": "packages/lang",
+      "install": "anvil package:add lang"
     },
     {
       "name": "mail",
       "version": "1.0.0",
       "description": "MIME email builder and log/SMTP/SMTPS/STARTTLS transport",
-      "deps": [
-        "core",
-        "crypto",
-        "tls",
-        "view"
-      ],
+      "depends": [],
       "libs": [],
       "files": [
-        "packages/mail/mail.s"
+        "mail.s"
       ],
       "lines": 916,
-      "git": "https://github.com/Jordan-Hall/asmvel.git",
-      "path": "packages/mail"
+      "path": "packages/mail",
+      "install": "anvil package:add mail"
     },
     {
       "name": "pal",
       "version": "1.0.0",
       "description": "Cross-platform Platform Abstraction Layer (Linux x86-64/ARM64/RISC-V, macOS, Windows, Embedded)",
-      "deps": [],
+      "depends": [],
       "libs": [],
       "files": [
-        "packages/pal/pal.inc",
-        "packages/pal/targets/embedded/pal.s",
-        "packages/pal/targets/linux-aarch64/pal.s",
-        "packages/pal/targets/linux-riscv64/pal.s",
-        "packages/pal/targets/linux-x86_64/pal.s",
-        "packages/pal/targets/macos-arm64/pal.s",
-        "packages/pal/targets/macos-x86_64/pal.s",
-        "packages/pal/targets/windows-x86_64/pal.s"
+        "targets/embedded/pal.s",
+        "targets/linux-aarch64/pal.s",
+        "targets/linux-riscv64/pal.s",
+        "targets/linux-x86_64/pal.s",
+        "targets/macos-arm64/pal.s",
+        "targets/macos-x86_64/pal.s",
+        "targets/windows-x86_64/pal.s"
       ],
-      "lines": 740,
-      "git": "https://github.com/Jordan-Hall/asmvel.git",
-      "path": "packages/pal"
+      "lines": 703,
+      "path": "packages/pal",
+      "install": "anvil package:add pal"
     },
     {
       "name": "queue",
       "version": "1.0.0",
       "description": "Database & Redis job queues, retries, failed jobs, task scheduler",
-      "deps": [
-        "core",
-        "database",
-        "redis"
-      ],
+      "depends": [],
       "libs": [],
       "files": [
-        "packages/queue/queue.s"
+        "queue.s"
       ],
       "lines": 814,
-      "git": "https://github.com/Jordan-Hall/asmvel.git",
-      "path": "packages/queue"
+      "path": "packages/queue",
+      "install": "anvil package:add queue"
     },
     {
       "name": "redis",
       "version": "1.0.0",
       "description": "Pure-assembly Redis RESP2 client",
-      "deps": [
-        "core"
-      ],
+      "depends": [],
       "libs": [],
       "files": [
-        "packages/redis/redis.s"
+        "redis.s"
       ],
       "lines": 734,
-      "git": "https://github.com/Jordan-Hall/asmvel.git",
-      "path": "packages/redis"
+      "path": "packages/redis",
+      "install": "anvil package:add redis"
     },
     {
       "name": "rpc",
       "version": "1.0.0",
       "description": "Native JSON-RPC 2.0, Protobuf v3 wire codec, and RFC 9113 HTTP/2 (h2c) gRPC server",
-      "deps": [
-        "core",
-        "http"
-      ],
+      "depends": [],
       "libs": [],
       "files": [
-        "packages/rpc/grpc.s",
-        "packages/rpc/hpack.s",
-        "packages/rpc/jsonrpc.s",
-        "packages/rpc/protobuf.s"
+        "grpc.s",
+        "jsonrpc.s",
+        "protobuf.s"
       ],
-      "lines": 1635,
-      "git": "https://github.com/Jordan-Hall/asmvel.git",
-      "path": "packages/rpc"
+      "lines": 1287,
+      "path": "packages/rpc",
+      "install": "anvil package:add rpc"
     },
     {
       "name": "tls",
       "version": "1.0.0",
       "description": "Native OpenSSL TLS 1.2/1.3 HTTPS server (serve:tls) and TLS client (SMTPS/STARTTLS)",
-      "deps": [
-        "core"
-      ],
+      "depends": [],
       "libs": [
-        "ssl",
-        "crypto"
+        "ssl,crypto"
       ],
       "files": [
-        "packages/tls/tls.s"
+        "http3.s",
+        "tls.s"
       ],
-      "lines": 600,
-      "git": "https://github.com/Jordan-Hall/asmvel.git",
-      "path": "packages/tls"
+      "lines": 1756,
+      "path": "packages/tls",
+      "install": "anvil package:add tls"
     },
     {
       "name": "validation",
       "version": "1.0.0",
       "description": "37 Laravel validation rules with custom rules and localization",
-      "deps": [
-        "core",
-        "http",
-        "database",
-        "auth",
-        "lang"
-      ],
+      "depends": [],
       "libs": [],
       "files": [
-        "packages/validation/validation.s"
+        "validation.s"
       ],
       "lines": 2518,
-      "git": "https://github.com/Jordan-Hall/asmvel.git",
-      "path": "packages/validation"
+      "path": "packages/validation",
+      "install": "anvil package:add validation"
     },
     {
       "name": "view",
       "version": "1.0.0",
       "description": "Blade-style template engine with AOT compiled view runtime",
-      "deps": [
-        "core",
-        "database",
-        "lang",
-        "auth"
-      ],
+      "depends": [],
       "libs": [],
       "files": [
-        "packages/view/view.s"
+        "view.s"
       ],
       "lines": 3562,
-      "git": "https://github.com/Jordan-Hall/asmvel.git",
-      "path": "packages/view"
+      "path": "packages/view",
+      "install": "anvil package:add view"
+    }
+  ],
+  "skills": [
+    {
+      "name": "asmvel",
+      "description": "Build high-performance web applications, APIs, and services with Asmvel \u2014 a modular x86-64 assembly web framework with Laravel ergonomics, native HTTP/1.1 + HTTP/2 + HTTP/3 (QUIC), TLS 1.3 Post-Quantum, Eloquent ORM, Blade AOT views, and the native `anvil` CLI.",
+      "path": "skills/asmvel/SKILL.md",
+      "install": "anvil skill:install"
+    },
+    {
+      "name": "asmvel-debug",
+      "description": "Omarchy-style AI diagnostics and x86-64 assembly crash triage for Asmvel applications using `anvil ai:diagnose`, `/_ai/context`, `.asmvel/last-crash.json`, `ASMVEL_DEBUG=1`, and `strace -i`.",
+      "path": "skills/asmvel-debug/SKILL.md",
+      "install": "anvil skill:install"
+    },
+    {
+      "name": "asmvel-packages",
+      "description": "Create, configure, install, and distribute modular Asmvel assembly packages using `anvil package:*` and `asmvel.packages`.",
+      "path": "skills/asmvel-packages/SKILL.md",
+      "install": "anvil skill:install"
+    },
+    {
+      "name": "asmvel-rpc",
+      "description": "Build native JSON-RPC 2.0, Protobuf v3, HTTP/2 gRPC, and HTTP/3 QUIC endpoints in Asmvel (`packages/rpc`, `packages/http/http2.s`, `packages/tls/http3.s`).",
+      "path": "skills/asmvel-rpc/SKILL.md",
+      "install": "anvil skill:install"
     }
   ]
 }

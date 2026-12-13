@@ -1,0 +1,7 @@
+[default]
+address = "::"
+
+[release]
+workers = 1
+log_level = "critical"
+cli_colors = false

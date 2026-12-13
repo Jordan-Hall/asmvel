@@ -20,7 +20,7 @@ import urllib.parse
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 REPO_ROOT = os.path.dirname(os.path.dirname(ROOT))
-ARTISAN = os.path.join(REPO_ROOT, "artisan")
+ARTISAN = os.path.join(REPO_ROOT, "anvil")
 APP = os.path.join(ROOT, "build", "app")
 DB = os.path.join(ROOT, "database", "testing.sqlite")
 MAIL_LOG = os.path.join(ROOT, "storage", "logs", "mail.log")
@@ -226,7 +226,7 @@ def main():
     queue_tests()
     print("Mail")
     mail_tests()
-    print("Compiled native artisan & git packages")
+    print("Compiled native anvil & git packages")
     artisan_pkg_tests()
 
     print(f"\n{passed} passed, {failed} failed")
@@ -936,16 +936,90 @@ def tls_tests():
             r.data = r.read()
             conn.close()
             return r
-        r = get("/css/app.css", headers={"Accept-Encoding": "gzip, br"})
+        r = get("/css/app.css", headers={"Accept-Encoding": "gzip"})
         check("native TLS gzips CSS", r.getheader("Content-Encoding") == "gzip" and b"nav.pagination" in gzip.decompress(r.data)
               and "Accept-Encoding" in (r.getheader("Vary") or ""), str(r.headers))
+        r = get("/css/app.css", headers={"Accept-Encoding": "zstd, br, gzip"})
+        check("native TLS negotiates modern zstd (RFC 8878)", r.getheader("Content-Encoding") == "zstd"
+              and "Accept-Encoding" in (r.getheader("Vary") or ""), str(r.headers))
+        r = get("/css/app.css", headers={"Accept-Encoding": "zstd;q=0.1, br;q=0.9, gzip;q=0.5"})
+        check("native TLS honors RFC 9110 q-values -> br (RFC 7932)", r.getheader("Content-Encoding") == "br", str(r.headers))
         r = get("/css/app.css", headers={"Accept-Encoding": "gzip;q=0"})
         check("native TLS honours gzip;q=0", r.getheader("Content-Encoding") is None and b"nav.pagination" in r.data)
         r = get("/", headers={"Accept-Encoding": "gzip"})
         check("HTML not gzipped by default (BREACH)", r.status == 200 and r.getheader("Content-Encoding") is None)
-        r = get("/api/health")
-        check("native HTTPS reaches the app with HSTS", r.status == 200 and b"ok" in r.data
-              and "max-age=" in (r.getheader("Strict-Transport-Security") or ""), str(r.headers))
+        r = get("/api/health", headers={"Want-Repr-Digest": "sha-256=5"})
+        check("native HTTPS reaches the app with HSTS preload, Alt-Svc h3 & RFC 9530 Repr-Digest",
+              r.status == 200 and b"ok" in r.data
+              and "preload" in (r.getheader("Strict-Transport-Security") or "")
+              and f'h3=":{tport}"' in (r.getheader("Alt-Svc") or "")
+              and (r.getheader("Repr-Digest") or "").startswith("sha-256=:"), str(r.headers))
+        r = get("/does-not-exist", headers={"Accept": "application/problem+json"})
+        check("RFC 9457 Problem Details (application/problem+json)",
+              r.status == 404 and "application/problem+json" in (r.getheader("Content-Type") or "")
+              and b'"type":"about:blank"' in r.data and b'"status":404' in r.data, str(r.headers) + str(r.data))
+        # TLS 1.3 ONLY: legacy TLS 1.2 must be rejected
+        r12 = subprocess.run(["curl", "-sk", "--tls-max", "1.2", f"https://127.0.0.1:{tport}/api/health"],
+                             capture_output=True, text=True, timeout=10)
+        check("TLS 1.3 only: legacy TLS 1.2 rejected", r12.returncode != 0, r12.stdout + r12.stderr)
+        # Native RFC 9113 HTTP/2 over TLS 1.3 ALPN (h2) with zstd + Repr-Digest
+        rh2 = subprocess.run(["curl", "-sk", "--http2", "--compressed", "-H", "Want-Repr-Digest: sha-256=5",
+                              "-D", "-", f"https://127.0.0.1:{tport}/api/health"],
+                             capture_output=True, text=True, timeout=10)
+        check("RFC 9113 HTTP/2 (h2 ALPN) + zstd + Repr-Digest",
+              rh2.returncode == 0 and "HTTP/2 200" in rh2.stdout and "content-encoding: zstd" in rh2.stdout.lower()
+              and "repr-digest: sha-256=:" in rh2.stdout.lower() and '"framework":"asmvel"' in rh2.stdout, rh2.stdout[:400])
+        # Native RFC 9113 HTTP/2 cleartext (h2c prior knowledge) on main serve port
+        rh2c = subprocess.run(["curl", "-sS", "--http2-prior-knowledge", "--compressed", "-D", "-",
+                               f"http://127.0.0.1:{PORT}/api/health"],
+                              capture_output=True, text=True, timeout=10)
+        check("RFC 9113 HTTP/2 (h2c prior knowledge)",
+              rh2c.returncode == 0 and "HTTP/2 200" in rh2c.stdout and '"framework":"asmvel"' in rh2c.stdout, rh2c.stdout[:300])
+        # Native RFC 9114 HTTP/3 + RFC 9204 QPACK over OpenSSL 3.5 QUIC
+        import ctypes
+        libssl = ctypes.CDLL("libssl.so.3")
+        vp = ctypes.c_void_p
+        for fn in ["OSSL_QUIC_client_method", "SSL_CTX_new", "SSL_new", "SSL_new_stream"]:
+            getattr(libssl, fn).restype = vp
+        libssl.SSL_CTX_new.argtypes = [vp]; libssl.SSL_new.argtypes = [vp]
+        libssl.SSL_set_fd.argtypes = [vp, ctypes.c_int]; libssl.SSL_set_alpn_protos.argtypes = [vp, ctypes.c_char_p, ctypes.c_uint]
+        libssl.SSL_connect.argtypes = [vp]; libssl.SSL_new_stream.argtypes = [vp, ctypes.c_uint64]
+        libssl.SSL_write.argtypes = [vp, ctypes.c_char_p, ctypes.c_int]; libssl.SSL_read.argtypes = [vp, ctypes.c_char_p, ctypes.c_int]
+        libssl.SSL_stream_conclude.argtypes = [vp, ctypes.c_uint64]
+        qctx = libssl.SSL_CTX_new(libssl.OSSL_QUIC_client_method())
+        qssl = libssl.SSL_new(vp(qctx))
+        libssl.SSL_set_alpn_protos(vp(qssl), b"\x02h3", 3)
+        qs = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        qs.settimeout(5)
+        qs.connect(("127.0.0.1", tport))
+        libssl.SSL_set_fd(vp(qssl), qs.fileno())
+        qok = False
+        if libssl.SSL_connect(vp(qssl)) == 1:
+            qstrm = libssl.SSL_new_stream(vp(qssl), 0)
+            qpack = bytes([0x00, 0x00, 0xd1, 0xd7, 0x51, 11]) + b"/api/health" + bytes([0x50, 9]) + b"127.0.0.1"
+            h3_req = bytes([0x01, len(qpack)]) + qpack
+            libssl.SSL_write(vp(qstrm), h3_req, len(h3_req))
+            libssl.SSL_stream_conclude(vp(qstrm), 0)
+            qresp = bytearray()
+            qbuf = ctypes.create_string_buffer(4096)
+            while True:
+                n = libssl.SSL_read(vp(qstrm), qbuf, 4096)
+                if n <= 0:
+                    break
+                qresp.extend(qbuf.raw[:n])
+            qok = b'"framework":"asmvel"' in qresp and len(qresp) > 40
+            libssl.SSL_free(vp(qstrm))
+        libssl.SSL_shutdown(vp(qssl)); libssl.SSL_free(vp(qssl)); libssl.SSL_CTX_free(vp(qctx)); qs.close()
+        check("RFC 9114 HTTP/3 + RFC 9204 QPACK over OpenSSL 3.5 QUIC", qok)
+        # AI-first Omarchy-style diagnostics & skills
+        rai = cli("ai:diagnose", "--json")
+        check("anvil ai:diagnose --json emits scrubbed bundle",
+              rai.returncode == 0 and '"framework":"Asmvel"' in rai.stdout and '"HTTP/3 QUIC/QPACK' in rai.stdout
+              and "[REDACTED]" in rai.stdout and ENV["APP_KEY"] not in rai.stdout, rai.stdout[:300])
+        rsk = subprocess.run([os.path.abspath(os.path.join(ROOT, "..", "..", "anvil")), "skill:list"],
+                             cwd=ROOT, capture_output=True, text=True, timeout=15)
+        check("anvil skill:list lists installable agent skills",
+              rsk.returncode == 0 and "asmvel-debug" in rsk.stdout and "asmvel-rpc" in rsk.stdout, rsk.stdout)
         r = get("/login", method="POST", body=b"x" * 5000, headers={"Content-Type": "application/x-www-form-urlencoded"})
         check("native TLS enforces MAX_BODY_SIZE", r.status == 413, str(r.status))
         conn = http.client.HTTPSConnection("localhost", tport, context=ctx, timeout=10)
@@ -1106,7 +1180,7 @@ def artisan_pkg_tests():
     if not os.path.exists(ARTISAN):
         return
     r = subprocess.run([ARTISAN, "package:list"], cwd=ROOT, capture_output=True, text=True, timeout=15)
-    check("compiled x86-64 artisan package:list",
+    check("compiled x86-64 anvil package:list",
           r.returncode == 0 and "core" in r.stdout and "tls" in r.stdout and "database" in r.stdout, r.stdout + r.stderr)
     r = subprocess.run([ARTISAN, "about"], cwd=ROOT, capture_output=True, text=True, timeout=15, env=ENV)
     check("AOT compiled views active in about", r.returncode == 0 and "CACHED (" in r.stdout, r.stdout)
@@ -1119,7 +1193,7 @@ def artisan_pkg_tests():
         with open(os.path.join(tmp, "routes", "api.s"), "w") as f:
             f.write('.include "asmvel.inc"\nroute "GET", "/ping", ping_h\ncontroller_fn ping_h\n    respond_text "pong"\nend_fn\n')
         rs = subprocess.run([ARTISAN, "package:sync"], cwd=tmp, capture_output=True, text=True, timeout=30)
-        check("artisan package:sync fetches framework via git",
+        check("anvil package:sync fetches framework via git",
               rs.returncode == 0 and os.path.isdir(os.path.join(tmp, ".asmvel", "framework", "packages", "core")),
               rs.stdout + rs.stderr)
         rb = subprocess.run([ARTISAN, "build"], cwd=tmp, capture_output=True, text=True, timeout=30)

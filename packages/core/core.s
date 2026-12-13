@@ -96,14 +96,36 @@ av_dup:
     ret
 
 # --------------------------------------------------------------- strings ---
+# SIMD SSE2 page-safe av_strlen (16 bytes/iter, preserves rcx and rdx)
 .globl av_strlen
 av_strlen:
+    mov r9, rcx
     mov rax, rdi
-1:  cmp byte ptr [rax], 0
-    je 2f
-    inc rax
+    mov ecx, edi
+    and ecx, 15
+    and rax, -16
+    pxor xmm0, xmm0
+    movdqa xmm1, [rax]
+    pcmpeqb xmm1, xmm0
+    pmovmskb r8d, xmm1
+    shr r8d, cl
+    mov rcx, r9
+    test r8d, r8d
+    jnz 2f
+    add rax, 16
+1:  movdqa xmm1, [rax]
+    pcmpeqb xmm1, xmm0
+    pmovmskb r8d, xmm1
+    test r8d, r8d
+    jnz 3f
+    add rax, 16
     jmp 1b
-2:  sub rax, rdi
+2:  bsf r8d, r8d
+    mov rax, r8
+    ret
+3:  bsf r8d, r8d
+    sub rax, rdi
+    add rax, r8
     ret
 
 # rax = 1 if rdx bytes at rdi and rsi are equal (fast ERMS repe cmpsb)
@@ -149,12 +171,46 @@ av_streq:
     jmp av_memeq
 1:  ret
 
-# case-insensitive (ASCII) version of av_streq
+# case-insensitive (ASCII) version of av_streq (SSE2 16-byte fast path)
 .globl av_streq_ci
 av_streq_ci:
     xor eax, eax
     cmp rsi, rcx
     jne 9f
+    test rsi, rsi
+    jz 8f
+    cmp rsi, 16
+    jb 1f
+    # SSE2 constants: 'A'-128 = -63 (0xc1), 25-128 = -103 (0x99), 0x20
+    movdqa xmm4, [rip + .Lsimd_A_bias]
+    movdqa xmm5, [rip + .Lsimd_25_bias]
+    movdqa xmm6, [rip + .Lsimd_0x20]
+    movdqa xmm7, [rip + .Lsimd_0x80]
+0:  movdqu xmm0, [rdi]
+    movdqu xmm1, [rdx]
+    # fold xmm0: mask = ((b - 'A') <=u 25) -> (b + (0x80 - 'A')) <=s (25 - 128)
+    movdqa xmm2, xmm0
+    paddb xmm2, xmm4
+    movdqa xmm3, xmm5
+    pcmpgtb xmm3, xmm2                # 0xff where byte in 'A'..'Z'
+    pand xmm3, xmm6
+    por xmm0, xmm3
+    # fold xmm1
+    movdqa xmm2, xmm1
+    paddb xmm2, xmm4
+    movdqa xmm3, xmm5
+    pcmpgtb xmm3, xmm2
+    pand xmm3, xmm6
+    por xmm1, xmm3
+    pcmpeqb xmm0, xmm1
+    pmovmskb r8d, xmm0
+    cmp r8d, 0xffff
+    jne 9f
+    add rdi, 16
+    add rdx, 16
+    sub rsi, 16
+    cmp rsi, 16
+    jae 0b
     test rsi, rsi
     jz 8f
 1:  movzx r8d, byte ptr [rdi]
@@ -175,6 +231,16 @@ av_streq_ci:
     jnz 1b
 8:  mov eax, 1
 9:  ret
+
+.pushsection .rodata
+.balign 16
+.Lsimd_A_bias:  .fill 16, 1, 0x3f     # 0x80 - 'A' = 0x3f
+.Lsimd_25_bias: .fill 16, 1, 0x9a     # 26 - 128 = -102 = 0x9a (pcmpgtb 0x9a > x means x <= 0x99 = 25-128)
+.Lsimd_0x20:    .fill 16, 1, 0x20
+.Lsimd_0x80:    .fill 16, 1, 0x80
+.Lsimd_quote:   .fill 16, 1, 0x22
+.Lsimd_bslash:  .fill 16, 1, 0x5c
+.popsection
 
 # rax = 1 if (rdi,rsi) equals C string rdx
 .globl av_streq_cstr
@@ -209,39 +275,91 @@ av_starts_with:
 1:  xor eax, eax
     ret
 
-# rax = index of needle (rdx,rcx) in haystack (rdi,rsi), or -1
+# rax = index of needle (rdx,rcx) in haystack (rdi,rsi), or -1 (SSE2 16-byte scan)
 .globl av_find
 av_find:
-    push rbx
-    push r12
-    push r13
-    push r14
-    push r15
-    mov rbx, rdi
-    mov r12, rsi
-    mov r13, rdx
-    mov r14, rcx
-    xor r15d, r15d
-1:  mov rax, r12
-    sub rax, r15
-    cmp rax, r14
-    jb 8f
-    lea rdi, [rbx + r15]
-    mov rsi, r13
-    mov rdx, r14
-    call av_memeq
+    test rcx, rcx
+    jz .Lf_zero
+    cmp rsi, rcx
+    jb .Lf_none
+    mov r8, rsi
+    sub r8, rcx                       # max start index (inclusive)
+    movzx r9d, byte ptr [rdx]         # first needle byte
+    # Broadcast first byte into xmm0 (SSE2 punpcklbw + pshufd)
+    movd xmm0, r9d
+    punpcklbw xmm0, xmm0
+    punpcklwd xmm0, xmm0
+    pshufd xmm0, xmm0, 0
+    xor r10d, r10d                    # offset
+    # Fast 16-byte SIMD loop while r10 + 16 <= r8 + 1
+.Lf_simd:
+    lea rax, [r10 + 16]
+    cmp rax, rsi
+    ja .Lf_scalar
+    cmp r10, r8
+    ja .Lf_none
+    movdqu xmm1, [rdi + r10]
+    pcmpeqb xmm1, xmm0
+    pmovmskb eax, xmm1
     test eax, eax
-    jnz 2f
-    inc r15
-    jmp 1b
-2:  mov rax, r15
-    jmp 9f
-8:  mov rax, -1
-9:  pop r15
-    pop r14
-    pop r13
-    pop r12
-    pop rbx
+    jz .Lf_next16
+.Lf_bit:
+    bsf r11d, eax
+    lea r11, [r10 + r11]
+    cmp r11, r8
+    ja .Lf_none
+    cmp rcx, 1
+    je .Lf_hit
+    # Inline compare remaining rcx-1 bytes at [rdi+r11+1] vs [rdx+1]
+    push rdi
+    push rsi
+    push rcx
+    lea rdi, [rdi + r11 + 1]
+    lea rsi, [rdx + 1]
+    dec rcx
+    repe cmpsb
+    pop rcx
+    pop rsi
+    pop rdi
+    je .Lf_hit
+    blsr eax, eax
+    test eax, eax
+    jnz .Lf_bit
+.Lf_next16:
+    add r10, 16
+    jmp .Lf_simd
+.Lf_scalar:
+    cmp r10, r8
+    ja .Lf_none
+    cmp byte ptr [rdi + r10], r9b
+    jne .Lf_snext
+    cmp rcx, 1
+    je .Lf_shit
+    push rdi
+    push rsi
+    push rcx
+    lea rdi, [rdi + r10 + 1]
+    lea rsi, [rdx + 1]
+    dec rcx
+    repe cmpsb
+    pop rcx
+    pop rsi
+    pop rdi
+    je .Lf_shit
+.Lf_snext:
+    inc r10
+    jmp .Lf_scalar
+.Lf_hit:
+    mov rax, r11
+    ret
+.Lf_shit:
+    mov rax, r10
+    ret
+.Lf_zero:
+    xor eax, eax
+    ret
+.Lf_none:
+    mov rax, -1
     ret
 
 # trim ASCII whitespace: (rdi,rsi) -> (rax,rdx)
@@ -724,8 +842,36 @@ av_out_json_str:
     call av_out_char
 1:  test r12, r12
     jz 9f
-    # scan maximal clean run (byte >= 0x20, not '"' and not '\\')
+    # scan maximal clean run (byte >= 0x20, not '"' and not '\\') using SSE2 16 bytes/iter
     xor ecx, ecx
+    movdqa xmm3, [rip + .Lsimd_0x20]
+    movdqa xmm4, [rip + .Lsimd_quote]
+    movdqa xmm5, [rip + .Lsimd_bslash]
+    movdqa xmm6, [rip + .Lsimd_0x80]
+    # signed bias: byte <u 0x20  <=>  (byte ^ 0x80) <s (0x20 ^ 0x80 = -96 = 0xa0)
+    movdqa xmm7, xmm3
+    pxor xmm7, xmm6                   # 0xa0
+100: lea rax, [rcx + 16]
+    cmp rax, r12
+    ja 10f
+    movdqu xmm0, [rbx + rcx]
+    movdqa xmm1, xmm0
+    pcmpeqb xmm1, xmm4                # == '"'
+    movdqa xmm2, xmm0
+    pcmpeqb xmm2, xmm5                # == '\\'
+    por xmm1, xmm2
+    pxor xmm0, xmm6                   # unsigned->signed
+    movdqa xmm2, xmm7
+    pcmpgtb xmm2, xmm0                # 0xa0 >s (b^0x80) <=> b <u 0x20
+    por xmm1, xmm2
+    pmovmskb eax, xmm1
+    test eax, eax
+    jnz 101f
+    add rcx, 16
+    jmp 100b
+101: bsf eax, eax
+    add rcx, rax
+    jmp 11f
 10: cmp rcx, r12
     jae 11f
     movzx eax, byte ptr [rbx + rcx]
