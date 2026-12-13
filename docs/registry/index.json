@@ -7,8 +7,8 @@
   "install_windows": "irm https://jordan-hall.github.io/asmvel/install.ps1 | iex",
   "total_packages": 20,
   "total_skills": 4,
-  "total_assembly_lines": 39651,
-  "total_documented_symbols": 598,
+  "total_assembly_lines": 40596,
+  "total_documented_symbols": 604,
   "packages": [
     {
       "name": "ai",
@@ -209,9 +209,9 @@
       "description": "Cross-platform Platform Abstraction Layer (Linux x86-64/ARM64/RISC-V, macOS, Windows, Embedded)",
       "depends": [],
       "libs": [],
-      "files": ["pal.inc", "targets/embedded/pal.s", "targets/linux-aarch64/pal.s", "targets/linux-riscv64/pal.s", "targets/linux-x86_64/pal.s", "targets/macos-arm64/pal.s", "targets/macos-x86_64/pal.s", "targets/windows-x86_64/pal.s"],
-      "lines": 938,
-      "symbol_count": 104,
+      "files": ["pal.inc", "targets/embedded/pal.s", "targets/embedded/runtime.s", "targets/linux-aarch64/pal.s", "targets/linux-aarch64/runtime.s", "targets/linux-riscv64/pal.s", "targets/linux-riscv64/runtime.s", "targets/linux-x86_64/pal.s", "targets/macos-arm64/pal.s", "targets/macos-arm64/runtime.s", "targets/macos-x86_64/pal.s", "targets/macos-x86_64/runtime.s", "targets/windows-x86_64/pal.s", "targets/windows-x86_64/runtime.s"],
+      "lines": 1883,
+      "symbol_count": 110,
       "macro_count": 0,
       "command_count": 0,
       "path": "packages/pal",

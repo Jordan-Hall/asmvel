@@ -106,10 +106,10 @@ See [benchmarks/README.md](benchmarks/README.md) and https://jordan-hall.github.
 
 | Target | ABI / Format | I/O Engine | Status |
 | --- | --- | --- | --- |
-| `linux-x86_64` | ELF64 / SysV | `epoll` + `sendfile` + Linux syscalls | Full runtime (**303/303 tests**) + pure-asm `anvil` |
-| `linux-aarch64` | ELF64 / AAPCS64 | `epoll` + `sendfile` + `svc #0` | PAL + pure-ARM64 `anvil` verified in CI |
-| `linux-riscv64` | ELF64 / LP64D | `epoll` + `sendfile` + `ecall` | PAL + pure-RISC-V `anvil` verified in CI |
-| `macos-arm64` | Mach-O / AAPCS64 | `kqueue` + `libSystem` | PAL + pure-ARM64 `anvil` verified in CI |
-| `macos-x86_64` | Mach-O / SysV | `kqueue` + `libSystem` | PAL + pure-x86-64 `anvil` verified in CI |
-| `windows-x86_64` | PE-COFF / Win64 | `WSAPoll` + Winsock2 + Win32 + BCrypt | PAL + pure-Win64 `anvil.exe` verified in CI |
-| `embedded` | Freestanding | lwIP / Zephyr / FreeRTOS weak HAL | **59.5 KiB** static SRAM (`AV_EMBEDDED=1`, verified in CI) |
+| `linux-x86_64` | ELF64 / SysV | `epoll` + `sendfile` + Linux syscalls | Full 20-package runtime (**303/303 tests**) + pure-asm `anvil` |
+| `linux-aarch64` | ELF64 / AAPCS64 | `epoll` + `sendfile` + `svc #0` | Pure-ARM64 HTTP runtime + `anvil` verified LIVE in CI (QEMU) |
+| `linux-riscv64` | ELF64 / LP64D | `epoll` + `sendfile` + `ecall` | Pure-RISC-V HTTP runtime + `anvil` verified LIVE in CI (QEMU) |
+| `macos-arm64` | Mach-O / AAPCS64 | `kqueue` + `libSystem` | Pure-ARM64 HTTP runtime + `anvil` verified LIVE on `macos-latest` |
+| `macos-x86_64` | Mach-O / SysV | `kqueue` + `libSystem` | Pure-x86-64 HTTP runtime + `anvil` verified on `macos-latest` |
+| `windows-x86_64` | PE-COFF / Win64 | `WSAPoll` + Winsock2 + Win32 + BCrypt | Pure-Win64 HTTP runtime + `anvil.exe` verified LIVE on `windows-latest` |
+| `embedded` | Freestanding | lwIP / Zephyr / FreeRTOS weak HAL | Pure freestanding HTTP runtime + **59.5 KiB** SRAM (`AV_EMBEDDED=1`) |
