@@ -44,28 +44,28 @@ jobs:
       - name: Install ARM64 & RISC-V64 cross toolchains + QEMU user runtime
         run: |
           sudo apt-get update
-          sudo apt-get install -y binutils-aarch64-linux-gnu gcc-aarch64-linux-gnu binutils-riscv64-linux-gnu gcc-riscv64-linux-gnu qemu-user-static curl
+          sudo apt-get install -y binutils-aarch64-linux-gnu gcc-aarch64-linux-gnu binutils-riscv64-linux-gnu gcc-riscv64-linux-gnu qemu-user curl
       - name: Build & run LIVE pure-assembly linux-aarch64 HTTP runtime + anvil
         run: |
           aarch64-linux-gnu-gcc -no-pie -Wl,-s tools/anvil/targets/linux-aarch64/anvil.s -o /tmp/anvil-aarch64
           aarch64-linux-gnu-gcc -static -no-pie -Wl,-s packages/pal/targets/linux-aarch64/pal.s packages/pal/targets/linux-aarch64/runtime.s -o /tmp/asmvel-aarch64
           file /tmp/anvil-aarch64 /tmp/asmvel-aarch64
-          PORT=18081 qemu-aarch64-static /tmp/asmvel-aarch64 &
+          PORT=18081 qemu-aarch64 /tmp/asmvel-aarch64 &
           PID=$!
           sleep 1
-          curl -fsS http://127.0.0.1:18081/up | grep -q '"target":"linux-aarch64"'
-          curl -fsS http://127.0.0.1:18081/api/health | grep -q '"arch":"aarch64"'
+          curl -fsS http://127.0.0.1:18081/up | tee /dev/stderr | grep -q '"target":"linux-aarch64"'
+          curl -fsS http://127.0.0.1:18081/api/health | tee /dev/stderr | grep -q '"arch":"aarch64"'
           kill "$PID" || true
       - name: Build & run LIVE pure-assembly linux-riscv64 HTTP runtime + anvil
         run: |
           riscv64-linux-gnu-gcc -no-pie -Wl,-s tools/anvil/targets/linux-riscv64/anvil.s -o /tmp/anvil-riscv64
           riscv64-linux-gnu-gcc -static -no-pie -Wl,-s packages/pal/targets/linux-riscv64/pal.s packages/pal/targets/linux-riscv64/runtime.s -o /tmp/asmvel-riscv64
           file /tmp/anvil-riscv64 /tmp/asmvel-riscv64
-          PORT=18082 qemu-riscv64-static /tmp/asmvel-riscv64 &
+          PORT=18082 qemu-riscv64 /tmp/asmvel-riscv64 &
           PID=$!
           sleep 1
-          curl -fsS http://127.0.0.1:18082/up | grep -q '"target":"linux-riscv64"'
-          curl -fsS http://127.0.0.1:18082/api/health | grep -q '"arch":"riscv64"'
+          curl -fsS http://127.0.0.1:18082/up | tee /dev/stderr | grep -q '"target":"linux-riscv64"'
+          curl -fsS http://127.0.0.1:18082/api/health | tee /dev/stderr | grep -q '"arch":"riscv64"'
           kill "$PID" || true
 
   macos:
@@ -92,8 +92,8 @@ jobs:
           PORT=18083 ./asmvel-macos-arm64 &
           PID=$!
           sleep 1
-          curl -fsS http://127.0.0.1:18083/up | grep -q '"target":"macos-arm64"'
-          curl -fsS http://127.0.0.1:18083/api/health | grep -q '"os":"macos"'
+          curl -fsS http://127.0.0.1:18083/up | tee /dev/stderr | grep -q '"target":"macos-arm64"'
+          curl -fsS http://127.0.0.1:18083/api/health | tee /dev/stderr | grep -q '"os":"macos"'
           kill "$PID" || true
 
   windows:

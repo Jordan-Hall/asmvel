@@ -11,6 +11,7 @@ s_env_port: .asciz "PORT"
 p_up:       .asciz "GET /up "
 p_health:   .asciz "GET /api/health "
 
+.section __TEXT,__const
 resp_up:
     .ascii "HTTP/1.1 200 OK\r\n"
     .ascii "Content-Type: application/json\r\n"
