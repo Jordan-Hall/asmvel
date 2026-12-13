@@ -1,0 +1,60 @@
+{
+  "name": "view",
+  "version": "0.1.0",
+  "category": "Auth & Views",
+  "description": "Asmvel AOT template engine compiled directly to native x86-64 machine code with layouts, sections, and directives",
+  "readme": "# `asmvel/view`\n\n**Asmvel Templates** — expressive HTML template engine with layouts (`@extends`, `@section`, `@yield`, `@include`), control flow (`@if`, `@elseif`, `@else`, `@unless`, `@isset`, `@empty`, `@foreach`, `@forelse`), auth/gate directives (`@auth`, `@guest`, `@can`, `@cannot`), CSRF/method helpers (`@csrf`, `@method`), expression evaluator (`??`, `?:`, ternary, `.`, arithmetic), and a **native x86-64 AOT compiler** (`anvil view:cache`).\n\n## Install\n\n```bash\nanvil package:add view\n```\n\n## Ahead-of-Time (AOT) Compilation\n\n`anvil view:cache` compiles all `resources/views/**/*.html` files directly into x86-64 machine code (`storage/framework/views/compiled_views.s`) with zero runtime template parsing overhead:\n\n```bash\nanvil view:cache   # compile templates to native x86-64 code\nanvil view:clear   # remove compiled templates\n```\n",
+  "depends": ["core", "database", "lang", "auth"],
+  "libs": [],
+  "files": ["view.s"],
+  "lines": 3562,
+  "symbol_count": 29,
+  "macro_count": 0,
+  "command_count": 0,
+  "path": "packages/view",
+  "docs_url": "registry/docs/view.json",
+  "install": "anvil package:add view",
+  "symbols": [
+    {"name": "av_view_with", "doc": "------------------------------------------------------------ public API -- av_view_with(rdi = key C string, rsi = value p, rdx = value len)", "file": "packages/view/view.s", "line": 77},
+    {"name": "av_view_collection", "doc": "av_view_collection(rdi = name, rsi = SQL, rdx = bind p (0 = none), rcx = bind len)", "file": "packages/view/view.s", "line": 124},
+    {"name": "av_view_collection_binds", "doc": "av_view_collection_binds(rdi = name, rsi = SQL, rdx = binds {p,l}[], rcx = count)", "file": "packages/view/view.s", "line": 142},
+    {"name": "av_view", "doc": "render view rdi (e.g. \"auth.login\") into the response; panics if missing", "file": "packages/view/view.s", "line": 151},
+    {"name": "av_compiled_view_count", "doc": "rax = number of AOT-compiled views linked into the binary", "file": "packages/view/view.s", "line": 223},
+    {"name": "av_view_try", "doc": "rax = 1 if view rdi existed and was rendered", "file": "packages/view/view.s", "line": 237},
+    {"name": "av_render", "doc": "(rax,rdx) = view rdi rendered to a string (view()->render()), e.g. for mail", "file": "packages/view/view.s", "line": 277},
+    {"name": "av_old", "doc": "old input / first error message for field (rdi,rsi)", "file": "packages/view/view.s", "line": 790},
+    {"name": "av_error_for", "doc": "", "file": "packages/view/view.s", "line": 795},
+    {"name": "av_auth_user_col", "doc": "(rax,rdx) = column (rdi,rsi) of the authenticated user  (auth()->user()->col)", "file": "packages/view/view.s", "line": 816},
+    {"name": "av_cv_echo", "doc": "=============================================== AOT compiled-view runtime ==", "file": "packages/view/view.s", "line": 3243},
+    {"name": "av_cv_raw", "doc": "", "file": "packages/view/view.s", "line": 3255},
+    {"name": "av_cv_truthy", "doc": "", "file": "packages/view/view.s", "line": 3267},
+    {"name": "av_cv_isset", "doc": "", "file": "packages/view/view.s", "line": 3277},
+    {"name": "av_cv_can", "doc": "av_cv_can(rdi = args p, rsi = args l) -> eax (0/1)", "file": "packages/view/view.s", "line": 3289},
+    {"name": "av_cv_error", "doc": "av_cv_error(rdi = field expr p, rsi = field expr l) -> eax (1 if error set)", "file": "packages/view/view.s", "line": 3304},
+    {"name": "av_cv_loop_begin", "doc": "av_cv_loop_begin(rdi = coll name p, rsi = coll name l) -> rax = stmt (or 0)", "file": "packages/view/view.s", "line": 3324},
+    {"name": "av_cv_loop_next", "doc": "av_cv_loop_next(rdi = stmt) -> eax (1 = row, 0 = done)", "file": "packages/view/view.s", "line": 3358},
+    {"name": "av_cv_loop_end", "doc": "av_cv_loop_end(rdi = stmt)", "file": "packages/view/view.s", "line": 3377},
+    {"name": "av_cv_section_fn", "doc": "av_cv_section_fn(rdi = name p, rsi = name l, rdx = fn ptr)", "file": "packages/view/view.s", "line": 3386},
+    {"name": "av_cv_section_expr", "doc": "av_cv_section_expr(rdi = name p, rsi = name l, rdx = expr p, rcx = expr l)", "file": "packages/view/view.s", "line": 3393},
+    {"name": "av_cv_yield", "doc": "av_cv_yield(rdi = args p, rsi = args l)", "file": "packages/view/view.s", "line": 3419},
+    {"name": "av_cv_include", "doc": "av_cv_include(rdi = expr p, rsi = expr l)", "file": "packages/view/view.s", "line": 3458},
+    {"name": "av_cv_extends", "doc": "av_cv_extends(rdi = expr p, rsi = expr l)", "file": "packages/view/view.s", "line": 3479},
+    {"name": "av_cv_csrf", "doc": "", "file": "packages/view/view.s", "line": 3483},
+    {"name": "av_cv_method", "doc": "", "file": "packages/view/view.s", "line": 3497},
+    {"name": "av_cv_lang", "doc": "", "file": "packages/view/view.s", "line": 3517},
+    {"name": "av_cv_json", "doc": "", "file": "packages/view/view.s", "line": 3532},
+    {"name": "av_cv_attr", "doc": "av_cv_attr(rdi = expr p, rsi = expr l, rdx = attr cstr)", "file": "packages/view/view.s", "line": 3549}
+  ],
+  "macros": [
+
+  ],
+  "commands": [
+
+  ],
+  "routes": [
+
+  ],
+  "middlewares": [
+
+  ]
+}

@@ -4,326 +4,86 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Asmvel — The Web Framework for Bare Metal</title>
-<meta name="description" content="Modular x86-64 assembly web framework with Laravel ergonomics, native HTTP/1.1, HTTP/2, HTTP/3 (QUIC), TLS 1.3 Post-Quantum, zstd/br/gzip, AI diagnostics, and the native anvil CLI.">
+<meta name="description" content="Independent 100% pure-assembly web framework with expressive DSL macros, native HTTP/1.1, HTTP/2, HTTP/3 (QUIC), TLS 1.3 Post-Quantum, zstd/br/gzip, S3/R2 storage, AOT views, Inertia.js, and AI-first diagnostics.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/site.css">
 <style>
-:root {
-  --bg: #ffffff;
-  --bg-subtle: #fafaf9;
-  --bg-code: #111113;
-  --fg: #09090b;
-  --fg-muted: #52525b;
-  --fg-faint: #71717a;
-  --border: #e4e4e7;
-  --border-strong: #d4d4d8;
-  --red: #ff2d20;
-  --red-hover: #e02418;
-  --red-soft: #fff1f0;
-  --red-border: #fecaca;
-  --green: #15803d;
-  --green-soft: #f0fdf4;
-  --sans: "Instrument Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-  --mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+.hero-sec { border-bottom: 1px solid var(--border); padding: 68px 0 60px; }
+.hero-grid { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr); gap: 48px; align-items: center; }
+.hero-h1 { margin: 14px 0 18px; font-size: clamp(2.5rem, 4.8vw, 3.85rem); font-weight: 700; line-height: 1.03; letter-spacing: -0.04em; }
+.hero-h1 span { color: var(--red); }
+.hero-p { margin: 0 0 28px; font-size: 17px; line-height: 1.6; color: var(--fg-muted); max-width: 56ch; }
+.hero-ctas { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 18px; }
+.hero-trust {
+  display: flex; flex-wrap: wrap; gap: 18px; margin-top: 22px;
+  font: 12px/1.4 var(--mono); color: var(--fg-faint);
 }
-html[data-theme="dark"] {
-  --bg: #0c0c0e;
-  --bg-subtle: #141417;
-  --bg-code: #08080a;
-  --fg: #fafafa;
-  --fg-muted: #a1a1aa;
-  --fg-faint: #71717a;
-  --border: #27272a;
-  --border-strong: #3f3f46;
-  --red: #ff3b2f;
-  --red-hover: #ff564b;
-  --red-soft: rgba(255, 45, 32, 0.12);
-  --red-border: rgba(255, 45, 32, 0.35);
-  --green: #4ade80;
-  --green-soft: rgba(74, 222, 128, 0.1);
-}
-*, *::before, *::after { box-sizing: border-box; }
-html { scroll-behavior: smooth; }
-body {
-  margin: 0;
-  background: var(--bg);
-  color: var(--fg);
-  font: 15px/1.65 var(--sans);
-  -webkit-font-smoothing: antialiased;
-}
-a { color: inherit; text-decoration: none; }
-code, pre { font-family: var(--mono); }
-
-/* Top Navigation (clean architectural hairline) */
-.topbar {
-  position: sticky; top: 0; z-index: 40;
-  background: color-mix(in srgb, var(--bg) 92%, transparent);
-  backdrop-filter: blur(8px);
-  border-bottom: 1px solid var(--border);
-}
-.topbar-inner {
-  max-width: 1360px; margin: 0 auto; padding: 0 24px;
-  height: 58px; display: flex; align-items: center; justify-content: space-between; gap: 24px;
-}
-.brand {
-  display: flex; align-items: center; gap: 10px;
-  font-weight: 700; font-size: 16px; letter-spacing: -0.025em;
-}
-.brand-mark {
-  width: 24px; height: 24px; display: grid; place-items: center;
-  background: var(--red); color: #fff; border-radius: 4px;
-}
-.brand-tag {
-  font: 500 11px/1 var(--mono); color: var(--fg-faint);
-  border: 1px solid var(--border); border-radius: 3px; padding: 3px 6px;
-}
-.topnav { display: flex; align-items: center; gap: 22px; font-size: 14px; font-weight: 500; color: var(--fg-muted); }
-.topnav a:hover { color: var(--fg); }
-.top-actions { display: flex; align-items: center; gap: 10px; }
-.btn-ghost {
-  background: transparent; color: var(--fg-muted); border: 1px solid var(--border);
-  border-radius: 4px; padding: 6px 10px; font: 500 13px/1 var(--sans); cursor: pointer;
-  display: inline-flex; align-items: center; gap: 6px;
-}
-.btn-ghost:hover { color: var(--fg); border-color: var(--border-strong); background: var(--bg-subtle); }
-.btn-primary {
-  background: var(--red); color: #fff; border: 1px solid var(--red);
-  border-radius: 4px; padding: 7px 14px; font: 600 13px/1 var(--sans); cursor: pointer;
-  display: inline-flex; align-items: center; gap: 6px;
-}
-.btn-primary:hover { background: var(--red-hover); border-color: var(--red-hover); }
-
-/* Hero (Laravel editorial structure + Bun inline benchmark proof) */
-.hero-wrap { border-bottom: 1px solid var(--border); background: var(--bg-subtle); }
-.hero {
-  max-width: 1360px; margin: 0 auto; padding: 56px 24px 52px;
-  display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr); gap: 48px; align-items: center;
-}
-.eyebrow {
-  display: inline-flex; align-items: center; gap: 8px;
-  font: 500 12px/1 var(--mono); color: var(--red);
-  margin-bottom: 16px; letter-spacing: 0.01em;
-}
-.eyebrow::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--red); }
-h1 {
-  margin: 0 0 16px; font-size: clamp(2.3rem, 4.4vw, 3.55rem);
-  font-weight: 700; line-height: 1.06; letter-spacing: -0.035em;
-}
-h1 span { color: var(--red); }
-.hero-sub {
-  margin: 0 0 26px; font-size: 16.5px; line-height: 1.6;
-  color: var(--fg-muted); max-width: 58ch;
-}
-
-/* Installer box */
-.install-box {
-  background: var(--bg); border: 1px solid var(--border-strong); border-radius: 6px;
-  overflow: hidden; max-width: 620px;
-}
-.install-tabs {
-  display: flex; border-bottom: 1px solid var(--border); background: var(--bg-subtle);
-}
-.install-tab {
-  background: none; border: 0; border-right: 1px solid var(--border);
-  padding: 8px 14px; font: 500 12.5px/1 var(--sans); color: var(--fg-muted); cursor: pointer;
-}
-.install-tab.active { background: var(--bg); color: var(--fg); box-shadow: inset 0 -2px 0 var(--red); }
-.install-cmd-row {
-  display: flex; align-items: center; justify-content: space-between; gap: 12px;
-  padding: 12px 14px; background: var(--bg-code); color: #f4f4f5;
-  font: 13px/1.4 var(--mono);
-}
-.install-cmd-row code { overflow-x: auto; white-space: nowrap; }
-.install-cmd-row .prompt { color: var(--red); user-select: none; margin-right: 8px; }
-.copy-btn {
-  flex: none; background: #27272a; color: #f4f4f5; border: 1px solid #3f3f46;
-  border-radius: 4px; padding: 5px 10px; font: 500 12px/1 var(--sans); cursor: pointer;
-}
-.copy-btn:hover { background: #3f3f46; }
-.copy-btn.copied { background: var(--green); border-color: var(--green); color: #fff; }
-.hero-meta {
-  display: flex; flex-wrap: wrap; gap: 18px; margin-top: 16px;
-  font: 12.5px/1.4 var(--mono); color: var(--fg-faint);
-}
-
-/* Bun-style live benchmark panel in Hero */
-.bench-panel {
-  background: var(--bg); border: 1px solid var(--border); border-radius: 6px; padding: 20px 22px;
-}
-.bench-panel-head {
-  display: flex; justify-content: space-between; align-items: baseline; gap: 12px;
-  padding-bottom: 12px; margin-bottom: 14px; border-bottom: 1px solid var(--border);
-}
-.bench-panel-head h2 { margin: 0; font-size: 14px; font-weight: 700; letter-spacing: -0.01em; }
-.bench-panel-head span { font: 11.5px/1 var(--mono); color: var(--fg-faint); }
-.metric-tabs { display: flex; gap: 6px; margin-bottom: 14px; }
+.metric-tabs { display: flex; gap: 6px; margin-bottom: 16px; flex-wrap: wrap; }
 .metric-tab {
   background: var(--bg-subtle); border: 1px solid var(--border); border-radius: 4px;
   padding: 5px 10px; font: 500 12px/1 var(--sans); color: var(--fg-muted); cursor: pointer;
 }
 .metric-tab.active { background: var(--fg); color: var(--bg); border-color: var(--fg); }
-.bar-row { margin-bottom: 11px; }
-.bar-row:last-child { margin-bottom: 0; }
-.bar-label {
-  display: flex; justify-content: space-between; font-size: 12.5px; margin-bottom: 4px;
-}
-.bar-label strong { font-weight: 600; }
-.bar-label .val { font-family: var(--mono); font-size: 12px; color: var(--fg-muted); }
-.bar-label.is-asmvel .val { color: var(--red); font-weight: 600; }
-.bar-track { height: 9px; background: var(--bg-subtle); border: 1px solid var(--border); border-radius: 2px; overflow: hidden; }
-.bar-fill { height: 100%; background: var(--border-strong); transition: width 0.25s ease; }
-.bar-fill.is-asmvel { background: var(--red); }
-.bench-footnote {
-  margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--border);
-  display: flex; justify-content: space-between; align-items: center; gap: 10px;
-  font: 12px/1.4 var(--mono); color: var(--fg-faint);
-}
-.bench-footnote a { color: var(--red); font-weight: 600; }
 
-/* 3-Column Documentation Layout */
-.layout {
-  max-width: 1360px; margin: 0 auto; padding: 0 24px;
-  display: grid; grid-template-columns: 230px minmax(0, 1fr); gap: 44px;
+/* Pipeline Strip */
+.pipeline-sec { border-bottom: 1px solid var(--border); background: var(--bg); padding: 28px 0; }
+.pipeline {
+  display: grid; grid-template-columns: repeat(5, minmax(0, 1fr));
+  border: 1px solid var(--border); border-radius: 6px; overflow: hidden;
 }
-.sidebar {
-  position: sticky; top: 58px; align-self: start;
-  padding: 28px 16px 40px 0; border-right: 1px solid var(--border);
+.pipe-step {
+  padding: 16px 18px; border-right: 1px solid var(--border); background: var(--bg);
+  position: relative;
 }
-.side-group { margin-bottom: 22px; }
-.side-title {
-  font: 600 11px/1 var(--mono); text-transform: uppercase; letter-spacing: 0.08em;
-  color: var(--fg-faint); margin: 0 0 8px 10px;
-}
-.side-link {
-  display: block; padding: 6px 10px; border-radius: 4px;
-  font-size: 13.5px; font-weight: 500; color: var(--fg-muted);
-  border-left: 2px solid transparent;
-}
-.side-link:hover { color: var(--fg); background: var(--bg-subtle); }
-.side-link.active { color: var(--red); background: var(--red-soft); border-left-color: var(--red); }
+.pipe-step:last-child { border-right: 0; }
+.pipe-num { font: 600 11px/1 var(--mono); color: var(--red); margin-bottom: 6px; }
+.pipe-title { font: 700 14px/1.25 var(--sans); margin-bottom: 4px; }
+.pipe-sub { font: 12px/1.45 var(--mono); color: var(--fg-faint); }
 
-/* Main Doc Content */
-.content { padding: 36px 0 88px; min-width: 0; }
-section.doc-sec { padding: 36px 0; border-bottom: 1px solid var(--border); scroll-margin-top: 72px; }
-section.doc-sec:first-child { padding-top: 0; }
-section.doc-sec:last-child { border-bottom: 0; }
-.sec-kicker { font: 600 11.5px/1 var(--mono); color: var(--red); text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 8px; }
-h2.sec-title { margin: 0 0 10px; font-size: 1.65rem; font-weight: 700; letter-spacing: -0.025em; }
-.sec-lead { margin: 0 0 22px; color: var(--fg-muted); max-width: 72ch; font-size: 15px; }
+/* Architectural Feature Matrix */
+.section-pad { padding: 72px 0; border-bottom: 1px solid var(--border); }
+.arch-grid {
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));
+  border: 1px solid var(--border); border-radius: 6px; overflow: hidden; background: var(--bg);
+}
+.arch-cell {
+  padding: 26px 26px 28px; border-right: 1px solid var(--border); border-bottom: 1px solid var(--border);
+}
+.arch-cell:nth-child(3n) { border-right: 0; }
+.arch-cell:nth-child(n+4) { border-bottom: 0; }
+.arch-tag { font: 600 11px/1 var(--mono); color: var(--red); text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 10px; }
+.arch-cell h3 { margin: 0 0 8px; font-size: 16.5px; font-weight: 700; letter-spacing: -0.02em; }
+.arch-cell p { margin: 0; font-size: 14px; color: var(--fg-muted); line-height: 1.55; }
 
-/* Stat Strip */
-.stat-strip {
-  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr));
-  border: 1px solid var(--border); border-radius: 6px; overflow: hidden; margin: 20px 0 24px;
-}
-.stat-cell { padding: 16px 18px; border-right: 1px solid var(--border); background: var(--bg); }
-.stat-cell:last-child { border-right: 0; }
-.stat-cell .k { font: 600 1.45rem/1.15 var(--mono); color: var(--fg); }
-.stat-cell .k.red { color: var(--red); }
-.stat-cell .l { font-size: 12.5px; color: var(--fg-muted); margin-top: 4px; }
+/* Code Side-by-Side Showcase */
+.split-2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 28px; align-items: start; }
 
-/* Code Blocks & Tabs */
-.code-window {
-  border: 1px solid var(--border); border-radius: 6px; overflow: hidden; margin: 16px 0;
-  background: var(--bg-code);
+/* Explore Cards */
+.explore-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
+.explore-card {
+  display: flex; flex-direction: column; justify-content: space-between; gap: 14px;
+  border: 1px solid var(--border); border-radius: 6px; padding: 22px;
+  background: var(--bg); transition: border-color 0.15s ease;
 }
-.code-tabs {
-  display: flex; align-items: center; justify-content: space-between;
-  background: #18181b; border-bottom: 1px solid #27272a; padding: 0 10px; overflow-x: auto;
-}
-.code-tab-list { display: flex; gap: 2px; }
-.code-tab {
-  background: none; border: 0; padding: 10px 12px; color: #a1a1aa;
-  font: 500 12.5px/1 var(--mono); cursor: pointer; white-space: nowrap;
-  border-bottom: 2px solid transparent;
-}
-.code-tab:hover { color: #fafafa; }
-.code-tab.active { color: #fff; border-bottom-color: var(--red); }
-.code-file-link { font: 12px/1 var(--mono); color: #a1a1aa; padding: 6px 8px; white-space: nowrap; }
-.code-file-link:hover { color: #fff; }
-pre.code-body {
-  margin: 0; padding: 18px 20px; overflow-x: auto;
-  font: 13px/1.6 var(--mono); color: #e4e4e7;
-}
-.code-pane { display: none; }
-.code-pane.active { display: block; }
+.explore-card:hover { border-color: var(--red); }
+.explore-card h3 { margin: 0 0 6px; font-size: 16px; font-weight: 700; }
+.explore-card p { margin: 0; font-size: 13.5px; color: var(--fg-muted); }
+.explore-arrow { font: 600 12.5px/1 var(--mono); color: var(--red); }
 
-/* Tables */
-.table-wrap { overflow-x: auto; border: 1px solid var(--border); border-radius: 6px; margin: 16px 0; }
-table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
-th, td { padding: 10px 14px; text-align: left; border-bottom: 1px solid var(--border); }
-tr:last-child td { border-bottom: 0; }
-th {
-  background: var(--bg-subtle); font: 600 11.5px/1 var(--mono);
-  text-transform: uppercase; letter-spacing: 0.04em; color: var(--fg-muted);
+@media (max-width: 1024px) {
+  .hero-grid, .split-2 { grid-template-columns: 1fr; }
+  .pipeline { grid-template-columns: 1fr; }
+  .pipe-step { border-right: 0; border-bottom: 1px solid var(--border); }
+  .pipe-step:last-child { border-bottom: 0; }
+  .arch-grid { grid-template-columns: 1fr; }
+  .arch-cell { border-right: 0 !important; border-bottom: 1px solid var(--border) !important; }
+  .arch-cell:last-child { border-bottom: 0 !important; }
+  .explore-grid { grid-template-columns: repeat(2, 1fr); }
 }
-td.num, th.num { text-align: right; font-family: var(--mono); font-variant-numeric: tabular-nums; }
-tr.hl td { background: var(--red-soft); }
-tr.hl td:first-child { font-weight: 700; color: var(--red); }
-.badge {
-  display: inline-block; padding: 2px 7px; border-radius: 3px;
-  font: 600 11px/1.3 var(--mono); border: 1px solid var(--border);
-  background: var(--bg-subtle); color: var(--fg-muted);
-}
-.badge.ok { background: var(--green-soft); color: var(--green); border-color: color-mix(in srgb, var(--green) 30%, transparent); }
-.badge.red { background: var(--red-soft); color: var(--red); border-color: var(--red-border); }
-
-/* Callout */
-.callout {
-  border: 1px solid var(--border); border-left: 3px solid var(--red);
-  background: var(--bg-subtle); border-radius: 4px; padding: 14px 16px; margin: 18px 0;
-  font-size: 14px; color: var(--fg-muted);
-}
-.callout strong { color: var(--fg); }
-
-/* Package Registry Grid */
-.reg-controls { display: flex; flex-wrap: wrap; gap: 10px; margin: 16px 0; align-items: center; }
-.reg-search {
-  flex: 1 1 260px; padding: 9px 12px; border: 1px solid var(--border-strong);
-  border-radius: 4px; background: var(--bg); color: var(--fg); font: 14px/1 var(--sans);
-}
-.reg-search:focus { outline: none; border-color: var(--red); }
-.reg-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
-.pkg-card {
-  border: 1px solid var(--border); border-radius: 6px; padding: 14px 16px;
-  background: var(--bg); display: flex; flex-direction: column; justify-content: space-between; gap: 10px;
-}
-.pkg-card:hover { border-color: var(--border-strong); }
-.pkg-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
-.pkg-name { font: 700 14.5px/1 var(--mono); color: var(--fg); }
-.pkg-desc { margin: 0; font-size: 13px; color: var(--fg-muted); line-height: 1.5; }
-.pkg-foot { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding-top: 8px; border-top: 1px solid var(--border); }
-.pkg-cmd {
-  font: 11.5px/1 var(--mono); color: var(--fg-muted);
-  background: var(--bg-subtle); border: 1px solid var(--border);
-  padding: 5px 8px; border-radius: 3px; cursor: pointer;
-}
-.pkg-cmd:hover { border-color: var(--red); color: var(--red); }
-
-/* Skills Grid */
-.skills-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 16px; }
-.skill-card { border: 1px solid var(--border); border-radius: 6px; padding: 16px; background: var(--bg); }
-.skill-card h3 { margin: 0 0 6px; font: 700 14.5px/1.2 var(--mono); }
-.skill-card p { margin: 0; font-size: 13.5px; color: var(--fg-muted); }
-
-footer {
-  border-top: 1px solid var(--border); background: var(--bg-subtle);
-  padding: 28px 24px; font-size: 13px; color: var(--fg-muted);
-}
-.footer-inner {
-  max-width: 1360px; margin: 0 auto; display: flex; justify-content: space-between; flex-wrap: wrap; gap: 12px;
-}
-
-@media (max-width: 980px) {
-  .hero { grid-template-columns: 1fr; gap: 28px; padding: 36px 20px; }
-  .layout { grid-template-columns: 1fr; gap: 0; }
-  .sidebar { position: static; max-height: none; border-right: 0; border-bottom: 1px solid var(--border); padding: 16px 0; display: flex; flex-wrap: wrap; gap: 8px; }
-  .side-group { margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
-  .side-title { display: none; }
-  .stat-strip { grid-template-columns: repeat(2, 1fr); }
-  .reg-grid, .skills-grid { grid-template-columns: 1fr; }
-  .topnav { display: none; }
+@media (max-width: 600px) {
+  .explore-grid { grid-template-columns: 1fr; }
 }
 </style>
 </head>
@@ -331,40 +91,39 @@ footer {
 
 <header class="topbar">
   <div class="topbar-inner">
-    <a class="brand" href="#">
+    <a class="brand" href="./">
       <span class="brand-mark" aria-hidden="true">
         <svg width="14" height="14" viewBox="0 0 16 16" fill="none">
           <path d="M2 5h12l-2 4H6l-1.5 3H13v2H3v-2l1.5-3L2 5z" fill="currentColor"/>
         </svg>
       </span>
       <span>Asmvel</span>
-      <span class="brand-tag">v0.1.0</span>
+      <span class="brand-ver">v0.1.0</span>
     </a>
     <nav class="topnav">
-      <a href="#quickstart">Docs</a>
-      <a href="#standards">HTTP/3 &amp; Specs</a>
-      <a href="#benchmarks">Benchmarks</a>
-      <a href="#compare">8-Framework Code</a>
-      <a href="#registry">Packages</a>
-      <a href="#ai">AI &amp; Skills</a>
+      <a class="active" href="./">Overview</a>
+      <a href="docs/">Docs</a>
+      <a href="benchmarks/">Benchmarks</a>
+      <a href="packages/">Packages</a>
+      <a href="skills/">AI &amp; Skills</a>
     </nav>
     <div class="top-actions">
-      <button class="btn-ghost" id="themeBtn" type="button" title="Toggle light/dark">Theme</button>
+      <button class="btn-ghost" id="themeBtn" type="button">Dark</button>
       <a class="btn-ghost" href="https://github.com/Jordan-Hall/asmvel" target="_blank" rel="noopener">GitHub</a>
-      <a class="btn-primary" href="#quickstart">Get Started</a>
+      <a class="btn-primary" href="docs/">Read Docs</a>
     </div>
   </div>
 </header>
 
-<div class="hero-wrap">
-  <div class="hero">
+<section class="hero-sec grid-bg">
+  <div class="wrap hero-grid">
     <div>
-      <div class="eyebrow">Pure x86-64 Assembly &middot; Zero Go &middot; Latest HTTP/3 &amp; TLS 1.3 PQ</div>
-      <h1>The Web Framework for <span>Bare Metal.</span></h1>
-      <p class="hero-sub">
-        Laravel ergonomics compiled directly to a <strong>109 KiB native binary</strong>.
-        Full RFC 9110–9114 HTTP/1.1, HTTP/2 &amp; HTTP/3 over QUIC, TLS 1.3 Post-Quantum,
-        <code>zstd</code>/<code>br</code>/<code>gzip</code>, Eloquent ORM, Blade AOT, AI-first diagnostics, and the native <code>anvil</code> CLI.
+      <div class="eyebrow">100% Pure Assembly &middot; Zero C / Python &middot; HTTP/3 QUIC &amp; TLS 1.3 PQ</div>
+      <h1 class="hero-h1">The Web Framework for <span>Bare Metal.</span></h1>
+      <p class="hero-p">
+        Expressive full-stack web ergonomics compiled directly into a <strong>109 KiB</strong> native executable in <strong>0.10 seconds</strong>.
+        Full RFC 9110–9114 HTTP/1.1, HTTP/2 &amp; HTTP/3 over QUIC, TLS 1.3 Post-Quantum, <code>zstd</code>/<code>br</code>/<code>gzip</code>,
+        S3/R2 storage, AOT machine-code views, Inertia.js, Asmvel ORM, and AI-first diagnostics.
       </p>
 
       <div class="install-box">
@@ -379,17 +138,22 @@ footer {
         </div>
       </div>
 
-      <div class="hero-meta">
-        <span>303/303 e2e &amp; spec tests</span>
+      <div class="hero-ctas">
+        <a class="btn-primary" href="docs/">Get Started with anvil &rarr;</a>
+        <a class="btn-outline" href="benchmarks/">Read the Full Benchmark Report</a>
+      </div>
+
+      <div class="hero-trust">
+        <span>303/303 spec &amp; e2e tests</span>
         <span>HttpArena validate.sh: 95/95</span>
+        <span>4/4 CI platforms green</span>
         <span>20 modular packages</span>
-        <span>4 installable AI skills</span>
       </div>
     </div>
 
-    <div class="bench-panel">
-      <div class="bench-panel-head">
-        <h2>Laravel 2026 Chirper Benchmark</h2>
+    <div class="chart-card" style="margin:0">
+      <div class="chart-head">
+        <h3>Chirper 2026 Head-to-Head</h3>
         <span>1 vCPU / 4 GiB &middot; MySQL 8.4</span>
       </div>
       <div class="metric-tabs">
@@ -399,394 +163,69 @@ footer {
         <button class="metric-tab" data-metric="ram" type="button">Peak RAM</button>
       </div>
       <div id="heroBars"></div>
-      <div class="bench-footnote">
-        <span>Measured with official k6 mix &amp; 10s zero-fail scorer</span>
-        <a href="#benchmarks">Full breakdown &rarr;</a>
+      <div style="margin-top:16px;padding-top:12px;border-top:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;font:12px/1.4 var(--mono);color:var(--fg-faint)">
+        <span>Same-host k6 ramp &middot; 0 HTTP failures</span>
+        <a href="benchmarks/" style="color:var(--red);font-weight:600">All 8 frameworks &rarr;</a>
       </div>
     </div>
   </div>
-</div>
+</section>
 
-<div class="layout">
-  <aside class="sidebar">
-    <div class="side-group">
-      <div class="side-title">Getting Started</div>
-      <a class="side-link active" href="#quickstart">Install &amp; Anvil CLI</a>
-      <a class="side-link" href="#dsl">Ergonomic DSL</a>
-    </div>
-    <div class="side-group">
-      <div class="side-title">Core &amp; Protocols</div>
-      <a class="side-link" href="#standards">HTTP/1.1, 2 &amp; 3 Specs</a>
-      <a class="side-link" href="#ai">AI Diagnostics &amp; Skills</a>
-      <a class="side-link" href="#targets">Cross-Platform PAL &amp; CI</a>
-    </div>
-    <div class="side-group">
-      <div class="side-title">Benchmarks</div>
-      <a class="side-link" href="#benchmarks">Chirper, Realistic &amp; Arena</a>
-      <a class="side-link" href="#compare">All 8 Frameworks Code</a>
-    </div>
-    <div class="side-group">
-      <div class="side-title">Ecosystem</div>
-      <a class="side-link" href="#registry">Package Registry (20)</a>
-    </div>
-  </aside>
-
-  <main class="content">
-
-    <!-- 1. Quick Start -->
-    <section class="doc-sec" id="quickstart">
-      <div class="sec-kicker">01 &middot; Quick Start</div>
-      <h2 class="sec-title">Install <code>anvil</code> and ship in seconds</h2>
-      <p class="sec-lead">
-        <code>anvil</code> is Asmvel's compiled 27 KiB native CLI, incremental assembler, package manager, scaffolder, and skill installer. Zero Go, zero JVM, zero 90-second compile waits.
-      </p>
-
-      <div class="stat-strip">
-        <div class="stat-cell"><div class="k red">0.10 s</div><div class="l">Clean build (23 ms incr)</div></div>
-        <div class="stat-cell"><div class="k">109 KiB</div><div class="l">Chirper binary (--gc-sections -s)</div></div>
-        <div class="stat-cell"><div class="k">27 KiB</div><div class="l">Native x86-64 anvil CLI</div></div>
-        <div class="stat-cell"><div class="k">59.5 KiB</div><div class="l">Embedded static SRAM</div></div>
+<!-- Live Request Pipeline Architecture -->
+<section class="pipeline-sec">
+  <div class="wrap">
+    <div class="pipeline">
+      <div class="pipe-step">
+        <div class="pipe-num">01 &middot; TRANSPORT</div>
+        <div class="pipe-title">HTTP/3, HTTP/2 &amp; H1</div>
+        <div class="pipe-sub">OpenSSL 3.5 QUICv1 + QPACK, ALPN h2, h2c, epoll prefork</div>
       </div>
-
-      <div class="code-window">
-        <div class="code-tabs">
-          <div class="code-tab-list">
-            <button class="code-tab active" data-group="qs" data-tab="run" type="button">Run Demo</button>
-            <button class="code-tab" data-group="qs" data-tab="pkg" type="button">Packages</button>
-            <button class="code-tab" data-group="qs" data-tab="gen" type="button">Generators</button>
-          </div>
-          <a class="code-file-link" href="https://github.com/Jordan-Hall/asmvel/blob/master/Makefile" target="_blank" rel="noopener">Makefile &nearr;</a>
-        </div>
-        <pre class="code-body code-pane active" data-group="qs" data-pane="run"># 1. Install anvil (Linux/macOS) or irm .../install.ps1 | iex (Windows)
-curl -fsSL https://jordan-hall.github.io/asmvel/install.sh | sh
-
-# 2. Boot the Breeze demo app with HTTP/1.1, HTTP/2, HTTP/3 (QUIC) &amp; TLS 1.3 PQ
-cd examples/demo &amp;&amp; cp .env.example .env
-anvil key:generate                 # writes APP_KEY=base64:...
-anvil view:cache                   # AOT compiles Blade templates -&gt; x86-64 machine code
-anvil migrate --seed               # demo login: test@example.com / password
-anvil serve                        # HTTP/1.1 + HTTP/2 (h2c) on :8000
-anvil serve:tls                    # TLS 1.3 PQ + HTTP/2 (h2) + co-hosted HTTP/3 (QUIC) on :8443
-anvil test                         # runs all 296 end-to-end checks</pre>
-        <pre class="code-body code-pane" data-group="qs" data-pane="pkg"># Declare only the packages your service needs in asmvel.packages:
-framework_git = https://github.com/Jordan-Hall/asmvel.git
-packages = pal core crypto tls http database ai console
-
-# Sync, inspect, add, remove, or install third-party git packages:
-anvil package:sync
-anvil package:list
-anvil package:add rpc
-anvil package:install https://github.com/you/asmvel-stripe.git
-anvil package:new billing</pre>
-        <pre class="code-body code-pane" data-group="qs" data-pane="gen"># Nested folder scaffolding supported on every generator:
-anvil make:controller Admin/UserController
-anvil make:model      Billing/Invoice
-anvil make:middleware Api/RequireTenant
-anvil make:migration  create_invoices_table
-anvil make:view       admin.invoices.index
-anvil make:job        SendInvoicePdf
-anvil make:event      InvoicePaid
-anvil make:listener   NotifyAccounting
-anvil make:command    SyncLedger</pre>
+      <div class="pipe-step">
+        <div class="pipe-num">02 &middot; SECURITY</div>
+        <div class="pipe-title">TLS 1.3 Post-Quantum</div>
+        <div class="pipe-sub">X25519MLKEM768 hybrid, ECDSA P-256, zero TLS &lt;1.3 legacy</div>
       </div>
-    </section>
+      <div class="pipe-step">
+        <div class="pipe-num">03 &middot; PARSER</div>
+        <div class="pipe-title">SIMD SSE2 Core</div>
+        <div class="pipe-sub">16B/cycle string/JSON scan, 1-cycle LUT tchar, RFC 8259 DOM</div>
+      </div>
+      <div class="pipe-step">
+        <div class="pipe-num">04 &middot; DATA &amp; VIEWS</div>
+        <div class="pipe-title">ORM, S3 &amp; Inertia</div>
+        <div class="pipe-sub">MySQL 8.4, Postgres, SQLite, Redis, AWS SigV4 S3, AOT Views</div>
+      </div>
+      <div class="pipe-step">
+        <div class="pipe-num">05 &middot; FOOTPRINT</div>
+        <div class="pipe-title">109 KiB Executable</div>
+        <div class="pipe-sub">0.10s clean build, 23ms incr, 16.8 MiB RAM under 8.3k RPS</div>
+      </div>
+    </div>
+  </div>
+</section>
 
-    <!-- 2. Ergonomic Assembly DSL -->
-    <section class="doc-sec" id="dsl">
-      <div class="sec-kicker">02 &middot; Ergonomic Assembly DSL</div>
-      <h2 class="sec-title">Write assembly that reads like Laravel</h2>
-      <p class="sec-lead">
-        <code>packages/core/asmvel.inc</code> abstracts SysV 16-byte stack alignment, nested route groups, JSON/form/multipart/raw request bodies, Eloquent eager loading, RFC 9457 Problem Details, and Server-Sent Events into clean, zero-overhead macros.
-      </p>
-
-      <div class="code-window">
+<!-- Expressive Macros, Bare-Metal Execution -->
+<section class="section-pad">
+  <div class="wrap">
+    <div class="sec-kicker">Developer Experience</div>
+    <h2 class="sec-title">Expressive macros. Bare-metal execution.</h2>
+    <p class="sec-lead">
+      Forget manual stack alignment and syscall boilerplate. Asmvel's <code>asmvel.inc</code> DSL gives you nested route groups, chainable ORM queries with batched eager loading, JSON/multipart validation, Inertia.js, and S3 storage in clean, readable macros.
+    </p>
+    <div class="split-2">
+      <div class="code-window" style="margin:0">
         <div class="code-tabs">
-          <div class="code-tab-list">
-            <button class="code-tab active" data-group="dsl" data-tab="routes" type="button">Routes &amp; Groups</button>
-            <button class="code-tab" data-group="dsl" data-tab="json" type="button">JSON &amp; Uploads</button>
-            <button class="code-tab" data-group="dsl" data-tab="orm" type="button">Eloquent ORM</button>
-            <button class="code-tab" data-group="dsl" data-tab="rpc" type="button">gRPC &amp; JSON-RPC</button>
-          </div>
-          <a class="code-file-link" href="https://github.com/Jordan-Hall/asmvel/blob/master/packages/core/asmvel.inc" target="_blank" rel="noopener">asmvel.inc &nearr;</a>
+          <div class="code-tab-list"><button class="code-tab active" type="button">Asmvel &middot; ChirpController.s</button></div>
+          <span class="code-file-link" style="color:var(--red)">109 KiB &middot; 8,328.8 RPS</span>
         </div>
-        <pre class="code-body code-pane active" data-group="dsl" data-pane="routes">.include "asmvel.inc"
+        <pre class="code-body">.include "asmvel.inc"
 
-# Nested route groups up to 6 levels deep (prefix + middleware inherit automatically)
 route_group "/api"
-    route_group "/v1", mw_api_throttle
-        route "GET",    "/chirps",         ChirpController_index, "chirps.index"
-        route "GET",    "/chirps/{chirp}", ChirpController_show,  "chirps.show"
-        route "POST",   "/uploads",        UploadController_store, "uploads.store"
-        route "GET",    "/events",         StreamController_sse,  "events.stream"
+    route_group "/v1"
+        route "GET", "/chirps",         ChirpController_index, "chirps.index"
+        route "GET", "/chirps/{chirp}", ChirpController_show,  "chirps.show"
     end_group
-end_group</pre>
-        <pre class="code-body code-pane" data-group="dsl" data-pane="json">.include "asmvel.inc"
-
-# Parses application/json, x-www-form-urlencoded, multipart/form-data &amp; raw bodies
-controller_fn PostController_store
-    validate "title:required|string|max:255;body:required|string", .Lbad
-    json_input "title"                 # works for JSON, form, and multipart seamlessly
-    mov        r12, rax
-    mov        r13, rdx
-    early_hints "&lt;/api/v1/posts&gt;; rel=preload; as=fetch"
-    respond_status 201
-    respond_json
-    cache_control "no-store"
-    json_obj
-        json_field_lit "status", "created"
-        json_field_str "title", r12, r13
-    json_end
-.Lbad:
-end_fn
-
-controller_fn StreamController_sse
-    sse_begin
-    sse_event "ready", "{\"protocol\":\"http/3\"}"
-end_fn</pre>
-        <pre class="code-body code-pane" data-group="dsl" data-pane="orm">.include "asmvel.inc"
-
-model Author, "authors", fillable="username"
-model Chirp,  "chirps",  fillable="text,author_id", per_page=50
-belongs_to Chirp, "author", Author, "author_id"
-
-controller_fn ChirpController_index
-    respond_json
-    query           Chirp
-    mov             rbx, rax
-    q_with          rbx, "author"      # batched IN (...) eager load (zero N+1)
-    q_order_by      rbx, "id", 1
-    q_paginate_json rbx, 50            # SQLite, MySQL 8.4, or PostgreSQL
-end_fn</pre>
-        <pre class="code-body code-pane" data-group="dsl" data-pane="rpc">.include "asmvel.inc"
-
-# JSON-RPC 2.0
-rpc_method "posts.get", rpc_posts_get
-
-# Native RFC 9113 HTTP/2 (h2c) gRPC + Protobuf v3
-grpc_method "/realistic.PostService/GetPost", grpc_get_post
-
-action_fn grpc_get_post, 32
-    # rdi = req_pb, rsi = req_len, rdx = resp_buf, rcx = resp_cap
-    # av_pb_next_field / av_pb_put_varint / av_pb_put_bytes -&gt; rax = resp_len
-end_fn</pre>
-      </div>
-    </section>
-
-    <!-- 3. Latest Standards (Zero Legacy) -->
-    <section class="doc-sec" id="standards">
-      <div class="sec-kicker">03 &middot; Modern Standards Only</div>
-      <h2 class="sec-title">Zero legacy. Every modern HTTP &amp; TLS spec implemented in full.</h2>
-      <p class="sec-lead">
-        Legacy TLS 1.0/1.1/1.2 and Go sidecars are gone. Asmvel speaks native HTTP/1.1, HTTP/2, and HTTP/3 over QUIC with SIMD SSE2 core parsing, hardware AES-NI/SHA-NI crypto, and modern codecs.
-      </p>
-
-      <div class="table-wrap">
-        <table>
-          <thead>
-            <tr><th>Standard / RFC</th><th>Implementation in Asmvel</th><th>Status</th></tr>
-          </thead>
-          <tbody>
-            <tr>
-              <td><strong>RFC 9114 &amp; RFC 9000 / 9204</strong><br><small style="color:var(--fg-faint)">HTTP/3 over QUICv1 + QPACK</small></td>
-              <td>Native OpenSSL 3.5 QUIC server (<code>packages/tls/http3.s</code>), QPACK 99-entry static table + Huffman, co-hosted on UDP <code>TLS_PORT</code> with automatic <code>Alt-Svc: h3</code>.</td>
-              <td><span class="badge ok">Verified</span></td>
-            </tr>
-            <tr>
-              <td><strong>RFC 9113 &amp; RFC 7541</strong><br><small style="color:var(--fg-faint)">HTTP/2 (h2 ALPN &amp; h2c) + HPACK</small></td>
-              <td>Full multiplexed HTTP/2 server (<code>packages/http/http2.s</code>) for ALL routes + gRPC, HPACK 61-entry static table + Appendix B Huffman trie, <code>WINDOW_UPDATE</code>, <code>PING</code>, <code>SETTINGS</code>.</td>
-              <td><span class="badge ok">Verified</span></td>
-            </tr>
-            <tr>
-              <td><strong>RFC 8446 &amp; FIPS 203</strong><br><small style="color:var(--fg-faint)">TLS 1.3 Only + Post-Quantum Hybrid</small></td>
-              <td>Strict TLS 1.3 minimum (legacy TLS 1.2 rejected), <code>X25519MLKEM768</code> PQ hybrid key exchange, ECDSA P-256 certs, ALPN <code>h2</code> / <code>http/1.1</code>, HSTS preload, native SMTPS/STARTTLS.</td>
-              <td><span class="badge ok">Verified</span></td>
-            </tr>
-            <tr>
-              <td><strong>RFC 8878 / 7932 / 1952</strong><br><small style="color:var(--fg-faint)">zstd, Brotli &amp; Gzip</small></td>
-              <td>Full RFC 9110 &sect;12.5.3 <code>Accept-Encoding</code> q-value negotiation preferring <code>zstd</code> &gt; <code>br</code> &gt; <code>gzip</code> with <code>Vary: Accept-Encoding</code> and BREACH HTML protection.</td>
-              <td><span class="badge ok">Verified</span></td>
-            </tr>
-            <tr>
-              <td><strong>RFC 9110 &amp; RFC 9112</strong><br><small style="color:var(--fg-faint)">HTTP/1.1 Semantics &amp; Wire</small></td>
-              <td><code>If-Match</code>/<code>If-Unmodified-Since</code> (412), weak/multi/<code>*</code> <code>If-None-Match</code> &amp; 3-format <code>If-Modified-Since</code> (304), <code>If-Range</code>, suffix <code>Range</code> (206/416), smuggling defense, <code>Expect: 100-continue</code>/417, <code>OPTIONS *</code>, <code>TRACE</code>/<code>CONNECT</code>.</td>
-              <td><span class="badge ok">Verified</span></td>
-            </tr>
-            <tr>
-              <td><strong>RFC 9457 / 9530 / 8297</strong><br><small style="color:var(--fg-faint)">Problem Details, Repr-Digest, Early Hints</small></td>
-              <td>Automatic <code>application/problem+json</code> errors, hardware SHA-NI <code>Repr-Digest: sha-256=:...:</code> on <code>Want-Repr-Digest</code>, <code>103 Early Hints</code>, COOP/CORP security headers, SSE.</td>
-              <td><span class="badge ok">Verified</span></td>
-            </tr>
-            <tr>
-              <td><strong>RFC 8259 &amp; JSONTestSuite</strong><br><small style="color:var(--fg-faint)">Strict JSON DOM &amp; SIMD Escaping</small></td>
-              <td>Passes official HttpArena <code>validate-json.py</code> <strong>24/24</strong> (all 188 invalid <code>n_*</code> rejected, 73 <code>y_*</code> round-tripped, 35 <code>i_*</code> survived, 1 MiB payloads, embedded NULs).</td>
-              <td><span class="badge ok">24/24 Pass</span></td>
-            </tr>
-            <tr>
-              <td><strong>AWS SigV4 S3 &amp; Multi-Disk Storage</strong><br><small style="color:var(--fg-faint)">S3, Cloudflare R2, MinIO, Local, Memory</small></td>
-              <td>Native x86-64 AWS4-HMAC-SHA256 S3 client (<code>packages/storage/s3.s</code>) + multi-disk filesystem abstraction (<code>FILESYSTEM_DISK=public|local|s3|memory</code>, <code>FILESYSTEM_ROOT</code>).</td>
-              <td><span class="badge ok">Verified</span></td>
-            </tr>
-            <tr>
-              <td><strong>Inertia.js v1/v2 &amp; Blade AOT</strong><br><small style="color:var(--fg-faint)">SPA Protocol + Machine-Code Templates</small></td>
-              <td>Full Inertia protocol (<code>packages/inertia/inertia.s</code>: <code>data-page</code> HTML shell, <code>X-Inertia</code> JSON, <code>Vary</code>, <code>409</code> version reload, <code>303</code> PUT/PATCH/DELETE, partial reloads) + AOT Blade compiler.</td>
-              <td><span class="badge ok">Verified</span></td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-    </section>
-
-    <!-- 4. Benchmarks -->
-    <section class="doc-sec" id="benchmarks">
-      <div class="sec-kicker">04 &middot; Public Benchmarks</div>
-      <h2 class="sec-title">Transparent, zero-cheat benchmarks across 3 suites</h2>
-      <p class="sec-lead">
-        Every k6 workload, 10-second zero-failure scorer (<code>analyze_k6.py</code>), Dockerfile, and all 8 Chirper framework implementations are published in <a href="https://github.com/Jordan-Hall/asmvel/tree/master/benchmarks" style="color:var(--red);font-weight:600">benchmarks/</a>.
-      </p>
-
-      <h3 style="margin:22px 0 8px;font-size:15px">A. Official Laravel 2026 Chirper Benchmark (1 vCPU / 4 GiB, Dedicated MySQL 8.4)</h3>
-      <div class="table-wrap">
-        <table>
-          <thead>
-            <tr>
-              <th>Framework</th>
-              <th class="num">Peak Zero-Fail RPS</th>
-              <th class="num">Peak p50 / p95 / p99</th>
-              <th class="num">Peak RAM</th>
-              <th class="num">Binary</th>
-              <th class="num">Clean Build</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr class="hl">
-              <td>Asmvel (edge gzip)</td>
-              <td class="num"><strong>8,328.8 RPS</strong> (4.08&times; Go, 2.25&times; Rust)</td>
-              <td class="num">2.16 / 8.92 / 16.50 ms</td>
-              <td class="num">16.8 MiB</td>
-              <td class="num">109 KiB</td>
-              <td class="num">0.10 s</td>
-            </tr>
-            <tr class="hl">
-              <td>Asmvel (native gzip, no proxy)</td>
-              <td class="num"><strong>5,016.6+ RPS</strong> (78% CPU)</td>
-              <td class="num">3.15 / 29.28 / 42.75 ms</td>
-              <td class="num">11.8 MiB</td>
-              <td class="num">109 KiB</td>
-              <td class="num">0.10 s</td>
-            </tr>
-            <tr>
-              <td>Laravel Rust 0.1.0 (local 1 vCPU)</td>
-              <td class="num">3,706.2 RPS</td>
-              <td class="num">2.17 / 18.75 / 42.31 ms</td>
-              <td class="num">161.9 MiB</td>
-              <td class="num">32.1 MiB</td>
-              <td class="num">92.2 s</td>
-            </tr>
-            <tr>
-              <td>Laravel Go 0.1.1 (local 1 vCPU)</td>
-              <td class="num">2,040.2 RPS</td>
-              <td class="num">637.3 / 1,564 / 2,103 ms</td>
-              <td class="num">171.7 MiB</td>
-              <td class="num">31.7 MiB</td>
-              <td class="num">10.3 s</td>
-            </tr>
-            <tr>
-              <td>Laravel PHP 13 + Octane/FrankenPHP*</td>
-              <td class="num">97 RPS (blog 1 vCPU Cloud ref)</td>
-              <td class="num">1,995 ms median</td>
-              <td class="num">&mdash;</td>
-              <td class="num">PHP runtime</td>
-              <td class="num">&mdash;</td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-
-      <h3 style="margin:26px 0 8px;font-size:15px">B. Realistic Full-Stack (GET/POST/PUT/DELETE + 4 KiB Uploads + JSON-RPC 2.0 + HTTP/2 gRPC)</h3>
-      <div class="table-wrap">
-        <table>
-          <thead>
-            <tr>
-              <th>Workload (Asmvel, 1 vCPU / 4 GiB, MySQL 8.4)</th>
-              <th class="num">Peak Zero-Fail RPS</th>
-              <th class="num">p50 / p95 / p99</th>
-              <th class="num">Checks Passed</th>
-              <th class="num">Peak RAM</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr class="hl">
-              <td>REST CRUD + 4 KiB Uploads (SHA-NI) + JSON-RPC 2.0</td>
-              <td class="num"><strong>5,887.5 RPS</strong></td>
-              <td class="num">0.94 / 3.50 / 5.75 ms</td>
-              <td class="num">237,890 / 237,890 (100%)</td>
-              <td class="num">11.6 MiB</td>
-            </tr>
-            <tr class="hl">
-              <td>Native HTTP/2 (h2c) gRPC + Protobuf (MySQL JOIN)</td>
-              <td class="num"><strong>7,823.8 RPS</strong></td>
-              <td class="num">0.23 / 0.51 / 0.92 ms</td>
-              <td class="num">458,300 / 458,300 (100%)</td>
-              <td class="num">35.3 MiB</td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-
-      <h3 style="margin:26px 0 8px;font-size:15px">C. Official HttpArena Suite (<code>./scripts/validate.sh asmvel</code>: 95 passed, 0 failed)</h3>
-      <div class="table-wrap">
-        <table>
-          <thead>
-            <tr>
-              <th>HttpArena Profile (1 vCPU / 4 GiB, k6)</th>
-              <th class="num">Throughput</th>
-              <th class="num">Median</th>
-              <th class="num">p95</th>
-              <th class="num">Checks</th>
-              <th class="num">RAM</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr class="hl"><td><code>baseline11</code> (query integer sum)</td><td class="num"><strong>78,415 RPS</strong></td><td class="num">0.30 ms</td><td class="num">1.35 ms</td><td class="num">786,357 (100%)</td><td class="num">4.86 MiB</td></tr>
-            <tr><td><code>json</code> (strict RFC 8259 DOM + recursive reorder)</td><td class="num"><strong>57,502 RPS</strong></td><td class="num">0.38 ms</td><td class="num">1.98 ms</td><td class="num">575,031 (100%)</td><td class="num">4.86 MiB</td></tr>
-            <tr><td><code>echo-10k</code> (10 KiB verbatim binary)</td><td class="num"><strong>32,714 RPS</strong></td><td class="num">0.56 ms</td><td class="num">3.55 ms</td><td class="num">328,117 (100%)</td><td class="num">4.86 MiB</td></tr>
-            <tr><td><code>unary-grpc</code> (HTTP/2 h2c + Protobuf)</td><td class="num"><strong>18,308 RPS</strong></td><td class="num">0.29 ms</td><td class="num">1.49 ms</td><td class="num">183,090 (100%)</td><td class="num">11.71 MiB</td></tr>
-            <tr><td><code>json-comp</code> (50 items + dynamic totals + gzip)</td><td class="num"><strong>5,853 RPS</strong></td><td class="num">2.19 ms</td><td class="num">74.72 ms</td><td class="num">58,703 (100%)</td><td class="num">4.86 MiB</td></tr>
-            <tr><td><code>static</code> (12 KiB fresh disk read + gzip)</td><td class="num"><strong>4,230 RPS</strong></td><td class="num">2.45 ms</td><td class="num">84.98 ms</td><td class="num">42,622 (100%)</td><td class="num">4.86 MiB</td></tr>
-          </tbody>
-        </table>
-      </div>
-
-      <div class="callout">
-        <strong>Why is HttpArena <code>baseline11</code> 78,415 RPS while Chirper is 8,329 RPS?</strong>
-        Physics and I/O. <code>baseline11</code> performs zero database queries, zero disk I/O, and zero compression (~12 &micro;s per request on 1 vCPU). Chirper executes <strong>3 live MySQL 8.4 TCP round-trips</strong> per paginated feed (<code>COUNT</code> + <code>SELECT 50</code> + eager <code>IN (...)</code>), serializes ~10 KiB of nested JSON, and runs through nginx gzip (~120 &micro;s). Realistic CRUD adds InnoDB write transactions and disk uploads. Every number reflects real end-to-end work with zero shortcuts.
-      </div>
-    </section>
-
-    <!-- 5. All 8 Frameworks Side-by-Side Code Viewer -->
-    <section class="doc-sec" id="compare">
-      <div class="sec-kicker">05 &middot; Full Public Source Code</div>
-      <h2 class="sec-title">All 8 Chirper benchmark implementations, side by side</h2>
-      <p class="sec-lead">
-        Inspect the exact controller code for Asmvel alongside all 7 frameworks from <a href="https://laravel.com/blog/laravel-rust-benchmark" target="_blank" rel="noopener" style="color:var(--red);font-weight:600">laravel.com/blog/laravel-rust-benchmark</a>. Full runnable projects live in <code>benchmarks/chirper/implementations/</code>.
-      </p>
-
-      <div class="code-window">
-        <div class="code-tabs">
-          <div class="code-tab-list">
-            <button class="code-tab active" data-group="cmp" data-tab="asmvel" type="button">Asmvel (ASM)</button>
-            <button class="code-tab" data-group="cmp" data-tab="lrust" type="button">Laravel Rust</button>
-            <button class="code-tab" data-group="cmp" data-tab="lgo" type="button">Laravel Go</button>
-            <button class="code-tab" data-group="cmp" data-tab="lphp" type="button">Laravel PHP</button>
-            <button class="code-tab" data-group="cmp" data-tab="rocket" type="button">Rocket (Rust)</button>
-            <button class="code-tab" data-group="cmp" data-tab="beego" type="button">Beego (Go)</button>
-            <button class="code-tab" data-group="cmp" data-tab="django" type="button">Django DRF</button>
-            <button class="code-tab" data-group="cmp" data-tab="rails" type="button">Rails 8.1</button>
-          </div>
-          <a class="code-file-link" href="https://github.com/Jordan-Hall/asmvel/tree/master/benchmarks/chirper" target="_blank" rel="noopener">View all files &nearr;</a>
-        </div>
-        <pre class="code-body code-pane active" data-group="cmp" data-pane="asmvel"># benchmarks/chirper/app/Http/Controllers/ChirpController.s  (109 KiB binary · 8,328.8 RPS)
-.include "asmvel.inc"
+end_group
 
 controller_fn ChirpController_index
     respond_json
@@ -795,81 +234,25 @@ controller_fn ChirpController_index
     q_with          rbx, "author"      # batched IN (...) eager load
     q_order_by      rbx, "id", 1
     q_paginate_json rbx, 50
-end_fn
-
-controller_fn ChirpController_show
-    respond_json
-    param           "chirp"
-    mov             r12, rax
-    mov             r13, rdx
-    test            r13, r13
-    jz              .Lnot_found
-    query           Chirp
-    mov             rbx, rax
-    q_with          rbx, "author"
-    q_where_eq      rbx, "id", r12, r13
-    q_first_json    rbx
-    test            eax, eax
-    jnz             .Ldone
-.Lnot_found:
-    abort_code      404
-.Ldone:
 end_fn</pre>
-        <pre class="code-body code-pane" data-group="cmp" data-pane="lrust">// benchmarks/chirper/implementations/laravel-rust/src/http/handlers/chirps.rs  (32.1 MiB · 3,706.2 RPS)
-use laravel::pagination::Paginator;
-use laravel::prelude::*;
-use crate::models::Chirp;
-
-pub async fn index() -&gt; laravel::Result&lt;Json&lt;Paginator&lt;Chirp&gt;&gt;&gt; {
-    let chirps = Chirp::query()
-        .with(Chirp::author)
-        .order_by(Chirp::id.desc())
-        .paginate(50)
-        .await?;
-
-    Ok(Json(chirps))
-}
-
-pub async fn show(mut chirp: Chirp) -&gt; laravel::Result&lt;Json&lt;Chirp&gt;&gt; {
-    chirp.load(Chirp::author).await?;
-    Ok(Json(chirp))
-}</pre>
-        <pre class="code-body code-pane" data-group="cmp" data-pane="lgo">// benchmarks/chirper/implementations/laravel-go/handlers/chirps/chirps.go  (31.7 MiB · 2,040.2 RPS)
-package chirps
-
-import (
-    "go.laravel.com/model"
-    "go.laravel.com/web"
-    "chirper/models"
-)
-
-func Index(r *web.Request) *web.Response {
-    page, err := model.Query[models.Chirp]().With("author").Latest("id").Paginate(r, r.Page(50))
-    if err != nil {
-        return web.Fail(err)
-    }
-    return web.JSON(page)
-}
-
-func Show(r *web.Request) *web.Response {
-    chirp, err := model.Query[models.Chirp]().With("author").FromRoute(r, "chirp")
-    if err != nil {
-        return web.Fail(err)
-    }
-    return web.JSON(chirp)
-}</pre>
-        <pre class="code-body code-pane" data-group="cmp" data-pane="lphp">&lt;?php
-// benchmarks/chirper/implementations/laravel-php/app/Http/Controllers/ChirpController.php
-namespace App\Http\Controllers;
-
-use App\Models\Chirp;
-use Illuminate\Contracts\Pagination\LengthAwarePaginator;
-
+      </div>
+      <div class="code-window" style="margin:0">
+        <div class="code-tabs">
+          <div class="code-tab-list">
+            <button class="code-tab active" data-group="homecmp" data-tab="php" type="button">Laravel PHP</button>
+            <button class="code-tab" data-group="homecmp" data-tab="rust" type="button">Laravel Rust</button>
+            <button class="code-tab" data-group="homecmp" data-tab="go" type="button">Laravel Go</button>
+          </div>
+          <a class="code-file-link" href="benchmarks/#code">Compare all 8 &rarr;</a>
+        </div>
+        <pre class="code-body code-pane active" data-group="homecmp" data-pane="php">&lt;?php
 class ChirpController extends Controller
 {
     public function index(): LengthAwarePaginator
     {
-        return Chirp::with('author')-&gt;orderByDesc('id')-&gt;paginate(50);
+        return Chirp::with('author')
+            -&gt;orderByDesc('id')
+            -&gt;paginate(50);
     }
 
     public function show(Chirp $chirp): Chirp
@@ -877,200 +260,170 @@ class ChirpController extends Controller
         return $chirp-&gt;load('author');
     }
 }</pre>
-        <pre class="code-body code-pane" data-group="cmp" data-pane="rocket">// benchmarks/chirper/implementations/rocket/src/chirps.rs  (Rocket 0.5 + SeaORM)
-#[get("/chirps?&lt;query..&gt;")]
-pub async fn list(db: &amp;State&lt;DatabaseConnection&gt;, query: PageQuery) -&gt; Result&lt;Json&lt;Page&gt;, ApiError&gt; {
-    let paginator = chirp::Entity::find()
-        .find_also_related(author::Entity)
-        .order_by_desc(chirp::Column::Id)
-        .paginate(db.inner(), PAGE_SIZE);
-    let count = paginator.num_items().await?;
-    let rows = paginator.fetch_page(query.page - 1).await?;
-    // Maps rows into Page { count, next, previous, results }
-}</pre>
-        <pre class="code-body code-pane" data-group="cmp" data-pane="beego">// benchmarks/chirper/implementations/beego-go/controllers/chirps.go  (Beego 2 + Beego ORM)
-func (c *ChirpController) List() {
-    page, err := strconv.Atoi(c.GetString("page", "1"))
-    ctx, cancel := context.WithTimeout(c.Ctx.Request.Context(), 3*time.Second)
-    defer cancel()
-    count, err := models.CountChirps(ctx)
-    chirps, err := models.ListChirps(ctx, page, 50)
-    c.respond(http.StatusOK, chirpPage{Count: count, Results: chirps})
-}</pre>
-        <pre class="code-body code-pane" data-group="cmp" data-pane="django"># benchmarks/chirper/implementations/django-drf/chirps/views.py  (Django 5.2 + DRF)
-from rest_framework.generics import ListAPIView, RetrieveAPIView
-from .models import Chirp
-from .pagination import ChirpPagination
-from .serializers import ChirpSerializer
+        <pre class="code-body code-pane" data-group="homecmp" data-pane="rust">pub async fn index() -&gt; laravel::Result&lt;Json&lt;Paginator&lt;Chirp&gt;&gt;&gt; {
+    let chirps = Chirp::query()
+        .with(Chirp::author)
+        .order_by(Chirp::id.desc())
+        .paginate(50)
+        .await?;
 
-class ChirpList(ListAPIView):
-    queryset = Chirp.objects.select_related("author").order_by("-id")
-    serializer_class = ChirpSerializer
-    pagination_class = ChirpPagination
-
-class ChirpDetail(RetrieveAPIView):
-    queryset = Chirp.objects.select_related("author")
-    serializer_class = ChirpSerializer</pre>
-        <pre class="code-body code-pane" data-group="cmp" data-pane="rails"># benchmarks/chirper/implementations/rails/app/controllers/api/v1/chirps_controller.rb  (Rails 8.1)
-class Api::V1::ChirpsController &lt; ApplicationController
-  def index
-    chirps = Chirp.includes(:author).order(id: :desc).page(params[:page]).per(50)
-    render json: {
-      data: chirps.as_json(include: :author),
-      current_page: chirps.current_page,
-      total_pages: chirps.total_pages,
-      total_count: chirps.total_count
+    Ok(Json(chirps))
+}</pre>
+        <pre class="code-body code-pane" data-group="homecmp" data-pane="go">func Index(r *web.Request) *web.Response {
+    page, err := model.Query[models.Chirp]()
+        .With("author")
+        .Latest("id")
+        .Paginate(r, r.Page(50))
+    if err != nil {
+        return web.Fail(err)
     }
-  end
-
-  def show
-    render json: Chirp.includes(:author).find(params[:id]), include: :author
-  end
-end</pre>
+    return web.JSON(page)
+}</pre>
       </div>
-    </section>
+    </div>
+  </div>
+</section>
 
-    <!-- 6. AI-First Core & Skills -->
-    <section class="doc-sec" id="ai">
-      <div class="sec-kicker">06 &middot; AI-First Core (Omarchy-Style Diagnostics) &amp; Skills</div>
-      <h2 class="sec-title">Built to talk to AI agents out of the box</h2>
-      <p class="sec-lead">
-        Inspired by Omarchy's one-command AI diagnostic workflow, <code>packages/ai</code> collects a secret-scrubbed bundle of routes, protocols, crash snapshots, DB status, and logs—and ships 4 installable Agent Skills so any coding agent knows Asmvel cold.
-      </p>
+<!-- 6 Architectural Pillars -->
+<section class="section-pad" style="background:var(--bg-subtle)">
+  <div class="wrap">
+    <div class="sec-kicker">Full-Stack Architecture</div>
+    <h2 class="sec-title">Everything a modern framework needs. Zero legacy weight.</h2>
+    <p class="sec-lead">Split into 20 opt-in assembly packages managed by <code>anvil</code> so your binary only links the exact bytes your app uses.</p>
 
-      <div class="code-window">
-        <div class="code-tabs">
-          <div class="code-tab-list"><button class="code-tab active" type="button">AI Diagnostics &amp; Skills</button></div>
-          <a class="code-file-link" href="https://github.com/Jordan-Hall/asmvel/tree/master/skills" target="_blank" rel="noopener">skills/ &nearr;</a>
+    <div class="arch-grid">
+      <div class="arch-cell">
+        <div class="arch-tag">HTTP/3 + HTTP/2 + TLS 1.3 PQ</div>
+        <h3>Modern Protocols Only</h3>
+        <p>Native OpenSSL 3.5 QUICv1 HTTP/3 + QPACK, multiplexed RFC 9113 HTTP/2 (<code>h2</code>/<code>h2c</code>), strict TLS 1.3 with <code>X25519MLKEM768</code>, <code>zstd</code>/<code>br</code>/<code>gzip</code>, RFC 9457 Problem Details, and SHA-NI RFC 9530 <code>Repr-Digest</code>.</p>
+      </div>
+      <div class="arch-cell">
+        <div class="arch-tag">Multi-DB + S3/R2 Storage</div>
+        <h3>Pure-Asm Drivers &amp; SigV4</h3>
+        <p>Pure-asm MySQL 8.4 (<code>caching_sha2_password</code> + RSA-OAEP), PostgreSQL (SCRAM-SHA-256), SQLite, Redis RESP2, plus a built-in AWS SigV4 S3 / Cloudflare R2 / MinIO client and multi-disk local/memory storage.</p>
+      </div>
+      <div class="arch-cell">
+        <div class="arch-tag">AOT Templates + Inertia.js v1/v2</div>
+        <h3>Server-Rendered or SPA</h3>
+        <p>Compile HTML templates ahead-of-time into native machine code with <code>anvil view:cache</code> (pure x86-64 AOT compiler), or drive React/Vue/Svelte SPAs natively with full Inertia.js protocol support (<code>data-page</code>, <code>409</code>, <code>303</code>, partial reloads).</p>
+      </div>
+      <div class="arch-cell">
+        <div class="arch-tag">AI-First Diagnostics &amp; Skills</div>
+        <h3>Built-In AI Workflow</h3>
+        <p>Run <code>anvil ai:diagnose --json --send</code> for a secret-scrubbed bundle sent over native TLS 1.3—plus <code>anvil skill:install</code> for 4 official AI coding agent skills.</p>
+      </div>
+      <div class="arch-cell">
+        <div class="arch-tag">JSON-RPC 2.0 + HTTP/2 gRPC</div>
+        <h3>Multi-Protocol Services</h3>
+        <p>First-class Protobuf v3 wire codec, RFC 7541 HPACK/Huffman, and native HTTP/2 gRPC (<code>7,824 RPS</code> MySQL JOINs at 0.23 ms p50) alongside JSON-RPC 2.0 and REST CRUD.</p>
+      </div>
+      <div class="arch-cell">
+        <div class="arch-tag">Cross-Platform PAL + Embedded</div>
+        <h3>7 Targets &amp; Prebuilt Installers</h3>
+        <p>Verified in GitHub Actions across Linux (x86-64, ARM64, RISC-V64), macOS (Apple Silicon &amp; Intel), Windows x86-64, and freestanding Embedded (<strong>59.5 KiB</strong> static SRAM), with one-line installers.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- Explore Subpages -->
+<section class="section-pad">
+  <div class="wrap">
+    <div class="sec-kicker">Explore Asmvel</div>
+    <h2 class="sec-title">Jump straight into what you need</h2>
+    <div class="explore-grid" style="margin-top:24px">
+      <a class="explore-card" href="docs/">
+        <div>
+          <h3>Documentation</h3>
+          <p>Installation, <code>anvil</code> CLI, Assembly DSL, routing, Asmvel ORM, AOT views, Inertia.js, S3 storage, and HTTP/3 specs.</p>
         </div>
-        <pre class="code-body"># Collect a secret-scrubbed diagnostic bundle (APP_KEY/PASS/TOKEN auto-redacted):
-anvil ai:diagnose                  # prompt-ready Markdown + JSON
-anvil ai:diagnose --json           # pure machine-readable JSON
-anvil ai:diagnose --send           # POST directly to AI_API_URL (OpenAI / Ollama / Anthropic)
-
-# Localhost-only live diagnostic endpoint when APP_DEBUG=true:
-curl http://127.0.0.1:8000/_ai/context
-
-# Install all 4 official Asmvel Agent Skills into .agents/skills (or .claude/skills):
-anvil skill:list
-anvil skill:install .agents/skills</pre>
-      </div>
-
-      <div class="skills-grid" id="skillsGrid"></div>
-    </section>
-
-    <!-- 7. Cross-Platform PAL & CI/CD -->
-    <section class="doc-sec" id="targets">
-      <div class="sec-kicker">07 &middot; Cross-Platform PAL, Embedded &amp; CI/CD</div>
-      <h2 class="sec-title">Linux, macOS, Windows, ARM64, RISC-V &amp; Embedded</h2>
-      <p class="sec-lead">
-        Every OS and ISA target is verified automatically in GitHub Actions (<a href="https://github.com/Jordan-Hall/asmvel/blob/master/.github/workflows/ci.yml" style="color:var(--red);font-weight:600">ci.yml</a> &amp; <a href="https://github.com/Jordan-Hall/asmvel/blob/master/.github/workflows/release.yml" style="color:var(--red);font-weight:600">release.yml</a>), with native <code>anvil</code> release binaries and zero-clone platform installers.
-      </p>
-
-      <div class="table-wrap">
-        <table>
-          <thead>
-            <tr><th>Target Triple</th><th>ABI / Format</th><th>I/O Engine</th><th>CI &amp; Runtime Status</th></tr>
-          </thead>
-          <tbody>
-            <tr class="hl"><td><code>linux-x86_64</code></td><td>ELF64 / SysV</td><td><code>epoll</code> + Linux syscalls</td><td><span class="badge ok">Full runtime (296 tests)</span></td></tr>
-            <tr><td><code>linux-aarch64</code></td><td>ELF64 / AAPCS64</td><td><code>epoll</code> + <code>svc #0</code></td><td><span class="badge">PAL + native anvil in CI</span></td></tr>
-            <tr><td><code>linux-riscv64</code></td><td>ELF64 / LP64D</td><td><code>epoll</code> + <code>ecall</code></td><td><span class="badge">PAL + native anvil in CI</span></td></tr>
-            <tr><td><code>macos-arm64</code></td><td>Mach-O / AAPCS64</td><td><code>kqueue</code> + <code>libSystem</code></td><td><span class="badge">PAL + native anvil in CI</span></td></tr>
-            <tr><td><code>macos-x86_64</code></td><td>Mach-O / SysV</td><td><code>kqueue</code> + <code>libSystem</code></td><td><span class="badge">PAL + native anvil in CI</span></td></tr>
-            <tr><td><code>windows-x86_64</code></td><td>PE-COFF / Win64</td><td><code>WSAPoll</code> + Winsock2 + BCrypt</td><td><span class="badge">PAL + native anvil.exe in CI</span></td></tr>
-            <tr><td><code>embedded</code></td><td>Freestanding</td><td>lwIP / Zephyr / FreeRTOS weak HAL</td><td><span class="badge ok">59.5 KiB static SRAM (&lt;64 KiB)</span></td></tr>
-          </tbody>
-        </table>
-      </div>
-    </section>
-
-    <!-- 8. Package Registry -->
-    <section class="doc-sec" id="registry">
-      <div class="sec-kicker">08 &middot; Official Package Registry</div>
-      <h2 class="sec-title">20 modular assembly packages</h2>
-      <p class="sec-lead">
-        Powered live by <a href="registry/index.json" style="color:var(--red);font-weight:600"><code>registry/index.json</code></a>. Click any package command to copy it straight to your clipboard.
-      </p>
-
-      <div class="reg-controls">
-        <input class="reg-search" id="pkgSearch" type="search" placeholder="Filter packages by name, protocol, or library (e.g. http, tls, ai, redis, rpc)...">
-        <span class="badge" id="pkgCount">Loading...</span>
-      </div>
-      <div class="reg-grid" id="pkgGrid"></div>
-    </section>
-
-  </main>
-</div>
+        <span class="explore-arrow">docs/ &rarr;</span>
+      </a>
+      <a class="explore-card" href="benchmarks/">
+        <div>
+          <h3>Benchmark Report</h3>
+          <p>Full breakdown of all 8 Chirper frameworks, Realistic CRUD/gRPC, HttpArena 95/95, and verbatim side-by-side source code.</p>
+        </div>
+        <span class="explore-arrow">benchmarks/ &rarr;</span>
+      </a>
+      <a class="explore-card" href="packages/">
+        <div>
+          <h3>Package Registry &amp; Docs</h3>
+          <p>Browse all 20 packages with READMEs, self-generated <code>docs.rs</code>-style symbol docs, and direct GitHub imports.</p>
+        </div>
+        <span class="explore-arrow">packages/ &rarr;</span>
+      </a>
+      <a class="explore-card" href="skills/">
+        <div>
+          <h3>AI &amp; Agent Skills</h3>
+          <p>Secret-scrubbed native diagnostics (<code>ai:diagnose</code>) and 4 installable skills for Antigravity, Claude Code, Codex &amp; Cursor.</p>
+        </div>
+        <span class="explore-arrow">skills/ &rarr;</span>
+      </a>
+    </div>
+  </div>
+</section>
 
 <footer>
-  <div class="footer-inner">
-    <div><strong>Asmvel</strong> &mdash; Pure x86-64 assembly web framework &middot; Zero Go &middot; MIT License</div>
-    <div style="display:flex;gap:18px">
-      <a href="registry/index.json">registry/index.json</a>
-      <a href="install.sh">install.sh</a>
-      <a href="install.ps1">install.ps1</a>
-      <a href="https://github.com/Jordan-Hall/asmvel" target="_blank" rel="noopener">GitHub</a>
+  <div class="footer-grid">
+    <div>
+      <div class="brand" style="margin-bottom:10px">
+        <span class="brand-mark"><svg width="14" height="14" viewBox="0 0 16 16" fill="none"><path d="M2 5h12l-2 4H6l-1.5 3H13v2H3v-2l1.5-3L2 5z" fill="currentColor"/></svg></span>
+        <span>Asmvel</span>
+        <span class="brand-ver">v0.1.0</span>
+      </div>
+      <p style="margin:0;max-width:34ch;font-size:13px">Independent 100% pure-assembly web framework with expressive DSL macros, latest HTTP/3 &amp; TLS 1.3 PQ standards, and zero legacy weight.</p>
     </div>
+    <div class="footer-col">
+      <h4>Pages</h4>
+      <a href="docs/">Documentation</a>
+      <a href="benchmarks/">Benchmark Report</a>
+      <a href="packages/">Package Registry</a>
+      <a href="skills/">AI &amp; Agent Skills</a>
+    </div>
+    <div class="footer-col">
+      <h4>Installers &amp; Data</h4>
+      <a href="install.sh">install.sh (Linux / macOS)</a>
+      <a href="install.ps1">install.ps1 (Windows)</a>
+      <a href="registry/index.json">registry/index.json</a>
+    </div>
+    <div class="footer-col">
+      <h4>Repository</h4>
+      <a href="https://github.com/Jordan-Hall/asmvel" target="_blank" rel="noopener">GitHub Source</a>
+      <a href="https://github.com/Jordan-Hall/asmvel/releases/tag/v0.1.0" target="_blank" rel="noopener">v0.1.0 Releases</a>
+      <a href="https://github.com/Jordan-Hall/asmvel/actions" target="_blank" rel="noopener">Multi-Platform CI</a>
+    </div>
+  </div>
+  <div class="footer-bottom">
+    <span>MIT License &middot; Pure x86-64 Assembly</span>
+    <span>303/303 spec tests &middot; HttpArena 95/95 &middot; 4/4 CI platforms green</span>
   </div>
 </footer>
 
+<script src="assets/site.js"></script>
 <script>
-// Theme toggle
-const themeBtn = document.getElementById('themeBtn');
-const savedTheme = localStorage.getItem('asmvel-theme');
-if (savedTheme) document.documentElement.setAttribute('data-theme', savedTheme);
-themeBtn.onclick = () => {
-  const next = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
-  document.documentElement.setAttribute('data-theme', next);
-  localStorage.setItem('asmvel-theme', next);
-};
-
-// Installer tabs
-const installCmds = {
-  unix: 'curl -fsSL https://jordan-hall.github.io/asmvel/install.sh | sh',
-  win:  'irm https://jordan-hall.github.io/asmvel/install.ps1 | iex',
-  emb:  'curl -fsSL https://jordan-hall.github.io/asmvel/install.sh | sh -s -- --target=embedded'
-};
-const cmdEl = document.getElementById('installCmd');
-document.querySelectorAll('.install-tab').forEach(btn => {
-  btn.onclick = () => {
-    document.querySelectorAll('.install-tab').forEach(b => b.classList.remove('active'));
-    btn.classList.add('active');
-    cmdEl.textContent = installCmds[btn.dataset.os];
-  };
-});
-document.getElementById('copyInstall').onclick = (e) => {
-  navigator.clipboard?.writeText(cmdEl.textContent);
-  e.target.textContent = 'Copied';
-  e.target.classList.add('copied');
-  setTimeout(() => { e.target.textContent = 'Copy'; e.target.classList.remove('copied'); }, 1400);
-};
-
-// Hero Bun-style interactive benchmark bars
 const heroData = {
   rps: [
-    { name: 'Asmvel (edge gzip)', val: 8328.8, label: '8,328.8 RPS', asm: true },
-    { name: 'Asmvel (native gzip)', val: 5016.6, label: '5,016.6+ RPS', asm: true },
-    { name: 'Laravel Rust 0.1.0', val: 3706.2, label: '3,706.2 RPS' },
-    { name: 'Laravel Go 0.1.1', val: 2040.2, label: '2,040.2 RPS' },
-    { name: 'Laravel PHP 13 (Octane)', val: 97, label: '97 RPS' }
+    { name: 'Asmvel (edge gzip)', sub: '1 vCPU Docker', val: 8328.8, label: '8,328.8 RPS', cls: 'is-asmvel' },
+    { name: 'Asmvel (native gzip)', sub: 'no proxy, 78% CPU', val: 5016.6, label: '5,016.6+ RPS', cls: 'is-asmvel' },
+    { name: 'Laravel Rust 0.1.0', sub: 'same host 1 vCPU', val: 3706.2, label: '3,706.2 RPS', cls: 'is-rust' },
+    { name: 'Laravel Go 0.1.1', sub: 'same host 1 vCPU', val: 2040.2, label: '2,040.2 RPS', cls: 'is-go' }
   ],
   bin: [
-    { name: 'Asmvel (Chirper)', val: 0.109, label: '109 KiB (300x smaller)', asm: true },
-    { name: 'Laravel Go 0.1.1', val: 31.7, label: '31.7 MiB' },
-    { name: 'Laravel Rust 0.1.0', val: 32.1, label: '32.1 MiB' }
+    { name: 'Asmvel (Chirper)', sub: '--gc-sections -s', val: 0.109, label: '109 KiB (300x smaller)', cls: 'is-asmvel' },
+    { name: 'Laravel Go 0.1.1', sub: '-ldflags="-s -w"', val: 31.7, label: '31.7 MiB', cls: 'is-go' },
+    { name: 'Laravel Rust 0.1.0', sub: 'cargo --release', val: 32.1, label: '32.1 MiB', cls: 'is-rust' }
   ],
   build: [
-    { name: 'Asmvel (clean / incr)', val: 0.10, label: '0.10 s (23 ms incr)', asm: true },
-    { name: 'Laravel Go 0.1.1', val: 10.3, label: '10.3 s' },
-    { name: 'Laravel Rust 0.1.0', val: 92.2, label: '92.2 s' }
+    { name: 'Asmvel (clean / incr)', sub: '23 ms +GET /foo', val: 0.10, label: '0.10 s', cls: 'is-asmvel' },
+    { name: 'Laravel Go 0.1.1', sub: 'go build', val: 10.3, label: '10.3 s', cls: 'is-go' },
+    { name: 'Laravel Rust 0.1.0', sub: 'cargo --release', val: 92.2, label: '92.2 s', cls: 'is-rust' }
   ],
   ram: [
-    { name: 'Asmvel (native gzip)', val: 11.8, label: '11.8 MiB', asm: true },
-    { name: 'Asmvel (edge gzip)', val: 16.8, label: '16.8 MiB', asm: true },
-    { name: 'Laravel Rust 0.1.0', val: 161.9, label: '161.9 MiB' },
-    { name: 'Laravel Go 0.1.1', val: 171.7, label: '171.7 MiB' }
+    { name: 'Asmvel (native gzip)', sub: 'peak under load', val: 11.8, label: '11.8 MiB', cls: 'is-asmvel' },
+    { name: 'Asmvel (edge gzip)', sub: 'peak under load', val: 16.8, label: '16.8 MiB', cls: 'is-asmvel' },
+    { name: 'Laravel Rust 0.1.0', sub: 'peak under load', val: 161.9, label: '161.9 MiB', cls: 'is-rust' },
+    { name: 'Laravel Go 0.1.1', sub: 'peak under load', val: 171.7, label: '171.7 MiB', cls: 'is-go' }
   ]
 };
 function renderHeroBars(key) {
@@ -1079,8 +432,11 @@ function renderHeroBars(key) {
   document.getElementById('heroBars').innerHTML = rows.map(r => {
     const pct = Math.max(2.5, (r.val / max) * 100).toFixed(1);
     return `<div class="bar-row">
-      <div class="bar-label ${r.asm ? 'is-asmvel' : ''}"><strong>${r.name}</strong><span class="val">${r.label}</span></div>
-      <div class="bar-track"><div class="bar-fill ${r.asm ? 'is-asmvel' : ''}" style="width:${pct}%"></div></div>
+      <div class="bar-label ${r.cls === 'is-asmvel' ? 'is-asmvel' : ''}">
+        <div><strong>${r.name}</strong><span class="sub">${r.sub}</span></div>
+        <span class="val">${r.label}</span>
+      </div>
+      <div class="bar-track"><div class="bar-fill ${r.cls}" style="width:${pct}%"></div></div>
     </div>`;
   }).join('');
 }
@@ -1092,73 +448,6 @@ document.querySelectorAll('.metric-tab').forEach(btn => {
     renderHeroBars(btn.dataset.metric);
   };
 });
-
-// Code window tabs
-document.querySelectorAll('.code-tab[data-group]').forEach(btn => {
-  btn.onclick = () => {
-    const g = btn.dataset.group, t = btn.dataset.tab;
-    document.querySelectorAll(`.code-tab[data-group="${g}"]`).forEach(b => b.classList.toggle('active', b === btn));
-    document.querySelectorAll(`.code-pane[data-group="${g}"]`).forEach(p => p.classList.toggle('active', p.dataset.pane === t));
-  };
-});
-
-// Sidebar scroll-spy
-const sections = [...document.querySelectorAll('section.doc-sec')];
-const sideLinks = [...document.querySelectorAll('.side-link')];
-const obs = new IntersectionObserver(entries => {
-  entries.forEach(en => {
-    if (en.isIntersecting) {
-      sideLinks.forEach(a => a.classList.toggle('active', a.getAttribute('href') === '#' + en.target.id));
-    }
-  });
-}, { rootMargin: '-15% 0px -70% 0px' });
-sections.forEach(s => obs.observe(s));
-
-// Live Package Registry & Skills loader
-let allPkgs = [];
-function renderPkgs(q) {
-  const term = (q || '').trim().toLowerCase();
-  const list = allPkgs.filter(p => !term || (p.name + ' ' + p.description + ' ' + (p.libs||[]).join(' ')).toLowerCase().includes(term));
-  document.getElementById('pkgCount').textContent = `${list.length} / ${allPkgs.length} packages`;
-  document.getElementById('pkgGrid').innerHTML = list.map(p => `
-    <div class="pkg-card">
-      <div>
-        <div class="pkg-head">
-          <span class="pkg-name">${p.name}</span>
-          <span class="badge">${p.lines.toLocaleString()} LOC</span>
-        </div>
-        <p class="pkg-desc" style="margin-top:8px">${p.description}</p>
-      </div>
-      <div class="pkg-foot">
-        <span style="font:11.5px/1 var(--mono);color:var(--fg-faint)">${(p.libs && p.libs.length) ? p.libs.join(' ') : 'zero external libs'}</span>
-        <button class="pkg-cmd" type="button" onclick="copyCmd(this,'${p.install}')">$ ${p.install}</button>
-      </div>
-    </div>
-  `).join('');
-}
-window.copyCmd = (el, txt) => {
-  navigator.clipboard?.writeText(txt);
-  const orig = el.textContent;
-  el.textContent = 'Copied!';
-  setTimeout(() => { el.textContent = orig; }, 1100);
-};
-
-fetch('registry/index.json')
-  .then(r => r.json())
-  .then(reg => {
-    allPkgs = reg.packages || [];
-    renderPkgs('');
-    document.getElementById('skillsGrid').innerHTML = (reg.skills || []).map(s => `
-      <div class="skill-card">
-        <h3>${s.name}</h3>
-        <p>${s.description}</p>
-      </div>
-    `).join('');
-  })
-  .catch(() => {
-    document.getElementById('pkgCount').textContent = 'Load via HTTP to browse registry/index.json';
-  });
-document.getElementById('pkgSearch').addEventListener('input', e => renderPkgs(e.target.value));
 </script>
 </body>
 </html>

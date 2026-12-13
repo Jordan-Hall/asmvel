@@ -1,0 +1,41 @@
+{
+  "name": "tls",
+  "version": "0.1.0",
+  "category": "HTTP & TLS",
+  "description": "TLS 1.3 (RFC 8446) PQ X25519MLKEM768, HTTP/2 (h2 ALPN), HTTP/3 QUIC/QPACK (RFC 9114/9204), and native TLS client",
+  "readme": "# `asmvel/tls`\n\nNative **TLS 1.3 (RFC 8446)** with Post-Quantum hybrid key exchange (`X25519MLKEM768`), **HTTP/2 (`h2` ALPN)**, **HTTP/3 + QPACK over QUICv1 (RFC 9000 / 9114 / 9204)**, and an outbound TLS 1.3 client for HTTPS, S3, AI APIs, and SMTPS/STARTTLS.\n\n## Install\n\n```bash\nanvil package:add tls\n```\n\nRequires OpenSSL 3.5+ (`libssl`, `libcrypto`).\n\n## Commands & Environment\n\n- `anvil serve:tls` — Co-hosts HTTPS (TLS 1.3 + `h2` ALPN + HTTP/1.1) on TCP and HTTP/3 (QUICv1) on UDP with `Alt-Svc: h3` and HSTS preload.\n- `anvil serve:h3` — Standalone HTTP/3 QUIC server.\n- Env: `TLS_PORT` (`8443`), `TLS_CERT`, `TLS_KEY`, `TLS_ALPN`, `TLS_PQ_GROUPS` (`X25519MLKEM768:X25519`).\n\n## Outbound TLS Client Symbols\n\n- `av_tls_client_wrap(fd, sni_host, verify_peer)` -> `SSL*`\n- `av_tls_write_all(ssl, buf, len)` / `av_tls_read(ssl, buf, len)` / `av_tls_close(ssl)`\n",
+  "depends": ["core"],
+  "libs": ["ssl", "crypto"],
+  "files": ["http3.s", "tls.s"],
+  "lines": 1756,
+  "symbol_count": 9,
+  "macro_count": 0,
+  "command_count": 2,
+  "path": "packages/tls",
+  "docs_url": "registry/docs/tls.json",
+  "install": "anvil package:add tls",
+  "symbols": [
+    {"name": "av_h3_port", "doc": "", "file": "packages/tls/http3.s", "line": 25},
+    {"name": "av_h3_start_background", "doc": "Called by serve:tls to co-host HTTP/3 over UDP on the same TLS_PORT (sets av_h3_port for Alt-Svc)", "file": "packages/tls/http3.s", "line": 997},
+    {"name": "av_serve_h3", "doc": "", "file": "packages/tls/http3.s", "line": 1026},
+    {"name": "av_active_ssl", "doc": "", "file": "packages/tls/tls.s", "line": 27},
+    {"name": "av_tls_read", "doc": "============================================================== TLS I/O === av_tls_read(rdi = ssl, rsi = buf, edx = len) -> eax (bytes read or <=0)", "file": "packages/tls/tls.s", "line": 49},
+    {"name": "av_tls_write_all", "doc": "av_tls_write_all(rdi = ssl, rsi = buf, rdx = len) -> rax = 0 ok, -1 err", "file": "packages/tls/tls.s", "line": 54},
+    {"name": "av_tls_close", "doc": "av_tls_close(rdi = ssl)", "file": "packages/tls/tls.s", "line": 86},
+    {"name": "av_tls_client_wrap", "doc": "============================================================= Client TLS == av_tls_client_wrap(rdi = fd, rsi = sni_host C string or 0, edx = verify (0/1)) -> rax = SSL* or 0 on handshake failure", "file": "packages/tls/tls.s", "line": 101},
+    {"name": "av_serve_tls", "doc": "", "file": "packages/tls/tls.s", "line": 471}
+  ],
+  "macros": [
+
+  ],
+  "commands": [
+    {"name": "serve:h3", "handler": "av_serve_h3", "desc": "Serve HTTP/3 over QUIC natively via OpenSSL 3.5 (TLS_HOST, TLS_PORT)", "file": "packages/tls/http3.s", "line": 1025},
+    {"name": "serve:tls", "handler": "av_serve_tls", "desc": "Serve HTTPS natively via OpenSSL (TLS_HOST, TLS_PORT, TLS_CERT, TLS_KEY)", "file": "packages/tls/tls.s", "line": 470}
+  ],
+  "routes": [
+
+  ],
+  "middlewares": [
+
+  ]
+}

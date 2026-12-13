@@ -3,7 +3,7 @@
 .text
 # ============================================================== usage / main
 afn print_usage
-    lit rdi, "\nAsmvel anvil (compiled native CLI & package manager)\n\n  build                         Assemble enabled packages & app into build/app\n  serve                         Build, then serve HTTP/1.1 & HTTP/2 h2c (prefork + epoll)\n  serve:tls                     Build, then serve TLS 1.3 PQ + HTTP/2 (h2) + HTTP/3 (QUIC)\n  serve:h3                      Build, then serve standalone HTTP/3 over QUIC (RFC 9114)\n  serve:grpc                    Build, then serve HTTP/2 (h2c) gRPC + Protobuf\n  view:cache                    Compile all Blade templates AOT to x86-64 machine code\n  view:clear                    Remove AOT compiled views\n  test                          Run the end-to-end test suite\n\n  AI-First Diagnostics & Agent Skills (Omarchy-style):\n  ai:diagnose [--json|--send]   Collect/send secret-scrubbed AI diagnostic bundle\n  skill:list                    List built-in AI coding agent skills\n  skill:install [dir]           Install Asmvel skills (default: .agents/skills)\n\n  Targets (cross-platform PAL — set ASMVEL_TARGET=<triple>):\n  target:list                   List OS/ISA targets (Linux, macOS, Windows, Embedded)\n\n  Packages (git-backed):\n  package:list                  List active packages, deps, and libraries\n  package:sync                  Fetch/update framework packages via git (asmvel.packages)\n  package:install <url> [name]  Install a package from a git repository\n  package:add <name>            Enable a package in asmvel.packages\n  package:remove <name>         Disable a package in asmvel.packages\n  package:new <name>            Scaffold a new package under packages/<name>\n\n  Generators (support nested paths like Admin/UserController):\n  make:controller Name          make:middleware Name      make:model Name\n  make:migration name           make:view dotted.name     make:job Name\n  make:event Name               make:listener Name        make:mail Name\n  make:command Name             make:seeder Name\n\n  Any other command builds and runs build/app <command>:\n"
+    lit rdi, "\nAsmvel anvil v0.1.0 (pure assembly native CLI & package manager)\n\n  build                         Assemble enabled packages & app into build/app\n  serve                         Build, then serve HTTP/1.1 & HTTP/2 h2c (prefork + epoll)\n  serve:tls                     Build, then serve TLS 1.3 PQ + HTTP/2 (h2) + HTTP/3 (QUIC)\n  serve:h3                      Build, then serve standalone HTTP/3 over QUIC (RFC 9114)\n  serve:grpc                    Build, then serve HTTP/2 (h2c) gRPC + Protobuf\n  view:cache                    Compile templates AOT to x86-64 machine code (native)\n  view:clear                    Remove AOT compiled views\n  doc [package]                 Build or view Rustdoc-style code & README docs (native)\n  registry:build                Generate package registry & docs.rs symbol index (native)\n  test                          Run the end-to-end test suite\n\n  AI-First Diagnostics & Agent Skills:\n  ai:diagnose [--json|--send]   Collect/send secret-scrubbed AI diagnostic bundle\n  skill:list                    List built-in AI coding agent skills\n  skill:install [dir]           Install Asmvel skills (default: .agents/skills)\n\n  Targets (cross-platform PAL — set ASMVEL_TARGET=<triple>):\n  target:list                   List OS/ISA targets (Linux, macOS, Windows, Embedded)\n\n  Packages (git & direct github.com/owner/repo[@ref]):\n  package:list                  List active packages, deps, and libraries\n  package:sync                  Fetch/update framework packages via git (asmvel.packages)\n  package:install <spec> [name] Install from github.com/owner/repo[@ref] or git URL\n  package:add <name>            Enable a package in asmvel.packages\n  package:remove <name>         Disable a package in asmvel.packages\n  package:new <name>            Scaffold a new package under packages/<name>\n\n  Generators (support nested paths like Admin/UserController):\n  make:controller Name          make:middleware Name      make:model Name\n  make:migration name           make:view dotted.name     make:job Name\n  make:event Name               make:listener Name        make:mail Name\n  make:command Name             make:seeder Name\n\n  Any other command builds and runs build/app <command>:\n"
     xor eax, eax
     call printf@PLT
     lit rdi, "build/app"
@@ -71,7 +71,7 @@ afn main, 64
     call strcmp@PLT
     test eax, eax
     jnz 301f
-    lit rdi, "\n  SKILL             DESCRIPTION\n  -----------------------------------------------------------------------------\n  asmvel            Core framework, macros, routing, Eloquent ORM, Blade AOT, anvil\n  asmvel-debug      Omarchy-style AI diagnostics (ai:diagnose), crash & RIP triage\n  asmvel-packages   Modular assembly packages (package:new/add/install/sync)\n  asmvel-rpc        JSON-RPC 2.0, Protobuf v3, HTTP/2 gRPC, HTTP/3 QUIC\n\n  Install into your project or agent: anvil skill:install [.agents/skills]\n\n"
+    lit rdi, "\n  SKILL             DESCRIPTION\n  -----------------------------------------------------------------------------\n  asmvel            Core framework, macros, routing, Asmvel ORM, AOT views, anvil\n  asmvel-debug      AI-first diagnostics (ai:diagnose), crash & RIP triage\n  asmvel-packages   Modular assembly packages & direct github.com/owner/repo imports\n  asmvel-rpc        JSON-RPC 2.0, Protobuf v3, HTTP/2 gRPC, HTTP/3 QUIC\n\n  Install into your project or agent: anvil skill:install [.agents/skills]\n\n"
     xor eax, eax
     call printf@PLT
     xor eax, eax
@@ -206,8 +206,22 @@ afn main, 64
     lit rsi, "view:clear"
     call strcmp@PLT
     test eax, eax
-    jnz 5f
+    jnz 42f
     call cmd_view_clear
+    aret
+42: mov rdi, rbx
+    lit rsi, "registry:build"
+    call strcmp@PLT
+    test eax, eax
+    jnz 43f
+    call cmd_registry_build
+    aret
+43: mov rdi, rbx
+    lit rsi, "doc"
+    call strcmp@PLT
+    test eax, eax
+    jnz 5f
+    call cmd_doc
     aret
 5:  # test
     mov rdi, rbx

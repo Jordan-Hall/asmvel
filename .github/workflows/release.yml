@@ -31,9 +31,9 @@ jobs:
             if [ "$target" = "linux-x86_64" ]; then
               cp anvil "$STAGE/bin/anvil"
             elif [ "$target" = "linux-aarch64" ]; then
-              aarch64-linux-gnu-gcc -O2 -s tools/anvil/anvil_portable.c -o "$STAGE/bin/anvil"
+              aarch64-linux-gnu-gcc -no-pie -Wl,-s tools/anvil/targets/linux-aarch64/anvil.s -o "$STAGE/bin/anvil"
             else
-              riscv64-linux-gnu-gcc -O2 -s tools/anvil/anvil_portable.c -o "$STAGE/bin/anvil"
+              riscv64-linux-gnu-gcc -no-pie -Wl,-s tools/anvil/targets/linux-riscv64/anvil.s -o "$STAGE/bin/anvil"
             fi
             cp -r packages skills "$STAGE/"
             tar -czf "dist/anvil-${target}.tar.gz" -C "$STAGE" .
@@ -53,7 +53,7 @@ jobs:
           for arch in arm64 x86_64; do
             STAGE="stage-macos-$arch"
             mkdir -p "$STAGE/bin"
-            clang -arch "$arch" -O2 tools/anvil/anvil_portable.c -o "$STAGE/bin/anvil"
+            clang -arch "$arch" "tools/anvil/targets/macos-${arch}/anvil.s" -o "$STAGE/bin/anvil"
             strip "$STAGE/bin/anvil"
             cp -r packages skills "$STAGE/"
             tar -czf "dist/anvil-macos-${arch}.tar.gz" -C "$STAGE" .
@@ -71,7 +71,7 @@ jobs:
         shell: bash
         run: |
           mkdir -p dist stage-win/bin
-          gcc -O2 -s tools/anvil/anvil_portable.c -o stage-win/bin/anvil.exe
+          gcc -Wl,-s tools/anvil/targets/windows-x86_64/anvil.s -o stage-win/bin/anvil.exe
           cp -r packages skills stage-win/
           powershell -NoProfile -Command "Compress-Archive -Path stage-win/* -DestinationPath dist/anvil-windows-x86_64.zip -Force"
       - uses: actions/upload-artifact@v4

@@ -1,0 +1,585 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Benchmarks — Asmvel vs Laravel Rust, Laravel Go, Laravel PHP, Rocket, Beego, Django &amp; Rails</title>
+<meta name="description" content="Laravel-blog-style 2026 benchmark breakdown comparing Asmvel (x86-64 assembly) against Laravel Rust, Laravel Go, Laravel PHP, Rocket, Beego, Django, Rails, plus Realistic Full-Stack and Official HttpArena.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/site.css">
+<style>
+.article-hero { border-bottom: 1px solid var(--border); padding: 52px 0 42px; }
+.article-hero h1 { margin: 12px 0 14px; font-size: clamp(2rem, 3.8vw, 3.1rem); font-weight: 700; line-height: 1.08; letter-spacing: -0.035em; max-width: 24ch; }
+.article-hero p { margin: 0; font-size: 16.5px; color: var(--fg-muted); max-width: 68ch; }
+.article-meta { display: flex; flex-wrap: wrap; gap: 18px; margin-top: 20px; font: 12.5px/1.4 var(--mono); color: var(--fg-faint); }
+.article-body { padding: 44px 0 84px; }
+.article-sec { padding: 38px 0; border-bottom: 1px solid var(--border); scroll-margin-top: 72px; }
+.article-sec:first-child { padding-top: 0; }
+.article-sec:last-child { border-bottom: 0; }
+.article-sec h2 { margin: 0 0 10px; font-size: 1.65rem; font-weight: 700; letter-spacing: -0.025em; }
+.article-sec h3 { margin: 24px 0 8px; font-size: 1.05rem; font-weight: 700; }
+.article-sec p { margin: 0 0 14px; color: var(--fg-muted); max-width: 76ch; }
+.toc-bar {
+  display: flex; flex-wrap: wrap; gap: 8px; padding: 14px 0; border-bottom: 1px solid var(--border);
+  background: var(--bg);
+}
+.toc-pill {
+  padding: 5px 11px; border: 1px solid var(--border); border-radius: 4px;
+  font: 500 12.5px/1.2 var(--mono); color: var(--fg-muted); background: var(--bg-subtle);
+}
+.toc-pill:hover { border-color: var(--red); color: var(--red); }
+.chart-grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
+.legend { display: flex; flex-wrap: wrap; gap: 14px; font: 12px/1 var(--mono); color: var(--fg-muted); margin-bottom: 14px; }
+.legend-dot { display: inline-block; width: 9px; height: 9px; border-radius: 2px; margin-right: 5px; vertical-align: middle; }
+@media (max-width: 900px) { .chart-grid-2 { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="topbar-inner">
+    <a class="brand" href="../">
+      <span class="brand-mark"><svg width="14" height="14" viewBox="0 0 16 16" fill="none"><path d="M2 5h12l-2 4H6l-1.5 3H13v2H3v-2l1.5-3L2 5z" fill="currentColor"/></svg></span>
+      <span>Asmvel</span>
+      <span class="brand-ver">v0.1.0</span>
+    </a>
+    <nav class="topnav">
+      <a href="../">Overview</a>
+      <a href="../docs/">Docs</a>
+      <a class="active" href="./">Benchmarks</a>
+      <a href="../packages/">Packages</a>
+      <a href="../skills/">AI &amp; Skills</a>
+    </nav>
+    <div class="top-actions">
+      <button class="btn-ghost" id="themeBtn" type="button">Dark</button>
+      <a class="btn-ghost" href="https://github.com/Jordan-Hall/asmvel/tree/master/benchmarks" target="_blank" rel="noopener">Benchmark Repo</a>
+    </div>
+  </div>
+</header>
+
+<section class="article-hero grid-bg">
+  <div class="wrap-narrow">
+    <div class="eyebrow">2026 Public Benchmark Report</div>
+    <h1>Asmvel: 2.25&times; Laravel Rust &amp; 4.08&times; Laravel Go on 1 vCPU.</h1>
+    <p>
+      Structured directly after <a href="https://laravel.com/blog/laravel-rust-benchmark" target="_blank" rel="noopener" style="color:var(--red);font-weight:600">laravel.com/blog/laravel-rust-benchmark</a>.
+      Every harness script, <code>k6</code> workload, 10-second zero-failure scorer, Dockerfile, and all 8 Chirper implementations (Asmvel, Laravel Rust, Laravel Go, Laravel PHP, Rocket, Beego, Django, and Rails) are public and reproducible.
+    </p>
+    <div class="article-meta">
+      <span>Suite 1: Laravel 2026 Chirper (MySQL 8.4)</span>
+      <span>Suite 2: Realistic CRUD + Uploads + RPC/gRPC</span>
+      <span>Suite 3: Official HttpArena (validate.sh 95/95)</span>
+    </div>
+  </div>
+</section>
+
+<div class="toc-bar">
+  <div class="wrap-narrow" style="display:flex;flex-wrap:wrap;gap:8px">
+    <a class="toc-pill" href="#methodology">1. Methodology</a>
+    <a class="toc-pill" href="#peak">2. Peak Throughput (Ramp)</a>
+    <a class="toc-pill" href="#steady">3. Steady Load (50 RPS)</a>
+    <a class="toc-pill" href="#builds">4. Build Times &amp; Footprint</a>
+    <a class="toc-pill" href="#realistic">5. Realistic CRUD + gRPC</a>
+    <a class="toc-pill" href="#httparena">6. Official HttpArena (95/95)</a>
+    <a class="toc-pill" href="#code">7. All 8 Frameworks Code</a>
+  </div>
+</div>
+
+<main class="wrap-narrow article-body">
+
+  <div class="stat-strip">
+    <div class="stat-cell"><div class="k red">8,328.8 RPS</div><div class="l">Peak zero-fail Chirper (1 vCPU)</div></div>
+    <div class="stat-cell"><div class="k">109 KiB</div><div class="l">Chirper binary (300&times; smaller than Rust)</div></div>
+    <div class="stat-cell"><div class="k">0.10 s</div><div class="l">Clean build (23 ms incremental)</div></div>
+    <div class="stat-cell"><div class="k">78,415 RPS</div><div class="l">HttpArena baseline11 (4.86 MiB RAM)</div></div>
+  </div>
+
+  <!-- 1. Methodology -->
+  <section class="article-sec" id="methodology">
+    <div class="sec-kicker">01 &middot; Test Environment &amp; Rules</div>
+    <h2>Exact Laravel 2026 Chirper Methodology</h2>
+    <p>
+      To match <a href="https://laravel.com/blog/laravel-rust-benchmark" target="_blank" rel="noopener" style="color:var(--red);font-weight:600">Laravel's December 2026 benchmark</a> without shortcuts, every app runs the identical Chirper JSON API backed by a dedicated MySQL 8.4 database seeded with <strong>10 authors and 200 chirps</strong>.
+    </p>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Component</th><th>Configuration</th></tr></thead>
+        <tbody>
+          <tr><td><strong>App Container Limit</strong></td><td><code>--cpus=1 --memory=4g</code> (matches Laravel Cloud <code>pro.m-1vcpu-4gb</code>)</td></tr>
+          <tr><td><strong>Database</strong></td><td>Dedicated <code>mysql:8.4</code> container (<code>--cpus=4 --memory=4g</code>, <code>--max-connections=500</code>, <code>--innodb-buffer-pool-size=512M</code>)</td></tr>
+          <tr><td><strong>Traffic Mix (k6)</strong></td><td><strong>50%</strong> latest feed (<code>GET /api/v1/chirps</code>), <strong>20%</strong> next page, <strong>10%</strong> previous page, <strong>20%</strong> single chirp (<code>GET /api/v1/chirps/{id}</code>, 80/20 hot-ID skew)</td></tr>
+          <tr><td><strong>Scoring Rule</strong></td><td>Non-overlapping 10-second windows scored via <a href="https://github.com/Jordan-Hall/asmvel/blob/master/benchmarks/scripts/analyze_k6.py" style="color:var(--red)"><code>analyze_k6.py</code></a>; winning ramp window must have <strong>0 HTTP failures</strong>; percentiles interpolated at <code>(n - 1) &times; p / 100</code>.</td></tr>
+          <tr><td><strong>Edge Compression</strong></td><td>Neither Laravel Rust nor Laravel Go gzips natively (Cloud relies on edge gzip). For apples-to-apples comparison, all three ran behind the same <code>nginx</code> gzip proxy; Asmvel was also measured <strong>standalone with native RFC 1952 gzip and zero proxy</strong>.</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- 2. Peak Throughput -->
+  <section class="article-sec" id="peak">
+    <div class="sec-kicker">02 &middot; Ramp to Saturation</div>
+    <h2>Peak Zero-Failure Throughput (Best 10-Second Window)</h2>
+    <p>
+      We report <strong>both</strong> our direct same-host 1-vCPU Docker head-to-head runs (Asmvel vs Laravel Rust 0.1.0 vs Laravel Go 0.1.1) and the full 7-framework official Laravel Cloud baseline from the blog post so you can see the entire landscape honestly without mixing environments.
+    </p>
+
+    <div class="chart-card">
+      <div class="chart-head">
+        <h3>A. Direct Same-Host 1-vCPU Head-to-Head (Local Docker + MySQL 8.4)</h3>
+        <span>Higher is better &middot; 0 HTTP failures</span>
+      </div>
+      <div class="legend">
+        <span><i class="legend-dot" style="background:var(--red)"></i>Asmvel (x86-64 ASM)</span>
+        <span><i class="legend-dot" style="background:#ea580c"></i>Rust</span>
+        <span><i class="legend-dot" style="background:#0284c7"></i>Go</span>
+      </div>
+      <div id="chartPeakLocal"></div>
+    </div>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Framework (Same Host, 1 vCPU / 4 GiB)</th>
+            <th class="num">Peak Zero-Fail RPS</th>
+            <th class="num">vs Go</th>
+            <th class="num">p50</th>
+            <th class="num">p95</th>
+            <th class="num">p99</th>
+            <th class="num">Peak RAM</th>
+            <th class="num">Peak CPU</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr class="hl">
+            <td>Asmvel (edge gzip)</td>
+            <td class="num"><strong>8,328.8</strong></td>
+            <td class="num"><strong>4.08&times;</strong></td>
+            <td class="num">2.16 ms</td>
+            <td class="num">8.92 ms</td>
+            <td class="num">16.50 ms</td>
+            <td class="num">16.8 MiB</td>
+            <td class="num">88.9%</td>
+          </tr>
+          <tr class="hl">
+            <td>Asmvel (native gzip, no proxy)</td>
+            <td class="num"><strong>5,016.6+</strong></td>
+            <td class="num"><strong>2.46&times;</strong></td>
+            <td class="num">3.15 ms</td>
+            <td class="num">29.28 ms</td>
+            <td class="num">42.75 ms</td>
+            <td class="num">11.8 MiB</td>
+            <td class="num">78.0%</td>
+          </tr>
+          <tr>
+            <td>Laravel Rust 0.1.0</td>
+            <td class="num">3,706.2</td>
+            <td class="num">1.82&times;</td>
+            <td class="num">2.17 ms</td>
+            <td class="num">18.75 ms</td>
+            <td class="num">42.31 ms</td>
+            <td class="num">161.9 MiB</td>
+            <td class="num">98.7%</td>
+          </tr>
+          <tr>
+            <td>Laravel Go 0.1.1</td>
+            <td class="num">2,040.2</td>
+            <td class="num">1.00&times;</td>
+            <td class="num">637.32 ms</td>
+            <td class="num">1,563.79 ms</td>
+            <td class="num">2,102.56 ms</td>
+            <td class="num">171.7 MiB</td>
+            <td class="num">102.4%</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="chart-card" style="margin-top:24px">
+      <div class="chart-head">
+        <h3>B. Official Laravel Cloud 7-Framework Baseline (laravel.com/blog/laravel-rust-benchmark)</h3>
+        <span>1 vCPU / 4 GiB Cloud replica &middot; 1&ndash;2,000 RPS ramp</span>
+      </div>
+      <div class="legend">
+        <span><i class="legend-dot" style="background:#ea580c"></i>Rust (Laravel Rust, Rocket)</span>
+        <span><i class="legend-dot" style="background:#0284c7"></i>Go (Beego, Laravel Go)</span>
+        <span><i class="legend-dot" style="background:#71717a"></i>Dynamic (Rails, Django, Laravel PHP)</span>
+      </div>
+      <div id="chartPeakCloud"></div>
+    </div>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Framework (Official Laravel Cloud Dec 2026)</th>
+            <th>Stack</th>
+            <th class="num">Peak RPS</th>
+            <th class="num">p50</th>
+            <th class="num">p95</th>
+            <th class="num">p99</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr><td><strong>Laravel Rust</strong></td><td>Rust 1.99 + Axum/Tokio</td><td class="num"><strong>1,774</strong></td><td class="num">65 ms</td><td class="num">112 ms</td><td class="num">137 ms</td></tr>
+          <tr><td><strong>Rocket</strong></td><td>Rust + Rocket 0.5 + SeaORM</td><td class="num">1,623</td><td class="num">110 ms</td><td class="num">173 ms</td><td class="num">213 ms</td></tr>
+          <tr><td><strong>Beego</strong></td><td>Go + Beego 2 + Beego ORM</td><td class="num">1,596</td><td class="num">275 ms</td><td class="num">685 ms</td><td class="num">940 ms</td></tr>
+          <tr><td><strong>Laravel Go</strong></td><td>Go 1.27 + Laravel Go 0.1.1</td><td class="num">1,294</td><td class="num">120 ms</td><td class="num">220 ms</td><td class="num">299 ms</td></tr>
+          <tr><td><strong>Rails</strong></td><td>Ruby + Rails 8.1 + Puma</td><td class="num">253</td><td class="num">121 ms</td><td class="num">264 ms</td><td class="num">283 ms</td></tr>
+          <tr><td><strong>Django</strong></td><td>Python + Django 5.2 + DRF + Gunicorn</td><td class="num">183</td><td class="num">689 ms</td><td class="num">946 ms</td><td class="num">987 ms</td></tr>
+          <tr><td><strong>Laravel PHP</strong></td><td>PHP 8.5 + Octane / FrankenPHP</td><td class="num">97</td><td class="num">1,995 ms</td><td class="num">2,634 ms</td><td class="num">2,707 ms</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="callout">
+      <strong>Reading the two tables together:</strong> Our local Docker environment uses a loopback MySQL 8.4 container (lower network RTT than Laravel Cloud's remote MySQL cluster), which is why Laravel Rust hits <code>3,706 RPS</code> locally vs <code>1,774 RPS</code> on Cloud. On identical local hardware, Asmvel delivers <strong>2.25&times; Laravel Rust's throughput</strong> at <strong>1/10th the memory</strong>.
+    </div>
+  </section>
+
+  <!-- 3. Steady State -->
+  <section class="article-sec" id="steady">
+    <div class="sec-kicker">03 &middot; Steady Load (50 RPS)</div>
+    <h2>Tail Latency &amp; Resource Efficiency Under Everyday Traffic</h2>
+    <p>
+      Under sustained 50 RPS, every compiled framework stays responsive—the gap shows up in tail latency (p99), CPU burn, and memory footprint. Asmvel serves 50 RPS at <strong>2.4% CPU</strong> and <strong>7.7 MiB RAM</strong>.
+    </p>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Framework (50 RPS Steady, 1 vCPU)</th>
+            <th class="num">Delivered RPS</th>
+            <th class="num">p50</th>
+            <th class="num">p95</th>
+            <th class="num">p99</th>
+            <th class="num">Peak RAM</th>
+            <th class="num">Peak CPU</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr class="hl"><td>Asmvel (native gzip, no proxy)</td><td class="num">50.1</td><td class="num"><strong>1.88 ms</strong></td><td class="num">3.31 ms</td><td class="num">4.43 ms</td><td class="num">9.8 MiB</td><td class="num">2.8%</td></tr>
+          <tr class="hl"><td>Asmvel (edge gzip)</td><td class="num">50.0</td><td class="num">2.33 ms</td><td class="num"><strong>3.05 ms</strong></td><td class="num"><strong>3.79 ms</strong></td><td class="num"><strong>7.7 MiB</strong></td><td class="num"><strong>2.4%</strong></td></tr>
+          <tr><td>Laravel Rust 0.1.0</td><td class="num">50.0</td><td class="num">3.49 ms</td><td class="num">4.74 ms</td><td class="num">5.34 ms</td><td class="num">9.4 MiB</td><td class="num">6.1%</td></tr>
+          <tr><td>Laravel Go 0.1.1</td><td class="num">50.1</td><td class="num">3.39 ms</td><td class="num">5.97 ms</td><td class="num">10.55 ms</td><td class="num">11.7 MiB</td><td class="num">6.6%</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- 4. Build Times & Footprint -->
+  <section class="article-sec" id="builds">
+    <div class="sec-kicker">04 &middot; Build Speed &amp; Footprint</div>
+    <h2>Clean Builds, Incremental Rebuilds, Binary Size &amp; Memory</h2>
+    <p>
+      Laravel's blog highlighted Rust's slow cold compilation as its primary trade-off. Because GNU <code>as</code> assembles directly to ELF64 machine code with zero LLVM optimization pipeline, Asmvel builds a full Chirper app from scratch in <strong>96.9 ms</strong>—<strong>950&times; faster than Cargo release</strong>—and rebuilds an incremental <code>+GET /foo</code> route in <strong>23.2 ms</strong>.
+    </p>
+    <div class="chart-grid-2">
+      <div class="chart-card" style="margin:0">
+        <div class="chart-head"><h3>Clean Release Build Time</h3><span>Lower is better (seconds)</span></div>
+        <div id="chartBuild"></div>
+      </div>
+      <div class="chart-card" style="margin:0">
+        <div class="chart-head"><h3>Stripped Binary Size</h3><span>Lower is better (MiB)</span></div>
+        <div id="chartBinary"></div>
+      </div>
+    </div>
+    <div class="table-wrap" style="margin-top:18px">
+      <table>
+        <thead><tr><th>Metric</th><th class="num">Asmvel</th><th class="num">Laravel Go 0.1.1</th><th class="num">Laravel Rust 0.1.0</th></tr></thead>
+        <tbody>
+          <tr class="hl"><td>Clean release build</td><td class="num"><strong>0.10 s</strong> (96.9 ms)</td><td class="num">10.3 s</td><td class="num">92.2 s</td></tr>
+          <tr class="hl"><td>Incremental build (<code>+GET /foo</code>)</td><td class="num"><strong>23.2 ms</strong></td><td class="num">&mdash;</td><td class="num">&mdash;</td></tr>
+          <tr class="hl"><td>Stripped binary size</td><td class="num"><strong>109 KiB</strong></td><td class="num">31.7 MiB</td><td class="num">32.1 MiB</td></tr>
+          <tr class="hl"><td>Peak RAM under Chirper ramp</td><td class="num"><strong>16.8 MiB</strong></td><td class="num">171.7 MiB</td><td class="num">161.9 MiB</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- 5. Realistic Full-Stack -->
+  <section class="article-sec" id="realistic">
+    <div class="sec-kicker">05 &middot; Realistic Full-Stack Workload</div>
+    <h2>Write-Heavy CRUD + File Uploads + JSON-RPC 2.0 + HTTP/2 gRPC</h2>
+    <p>
+      Real production apps do far more than read-only GETs. Our public <a href="https://github.com/Jordan-Hall/asmvel/tree/master/benchmarks/realistic" style="color:var(--red);font-weight:600">benchmarks/realistic/</a> suite hammers MySQL 8.4 on <code>1 vCPU / 4 GiB</code> with validated <code>POST &rarr; PUT &rarr; DELETE</code> write lifecycles, 4 KiB multipart binary uploads hashed with hardware SHA-NI SHA-256 and persisted to disk, JSON-RPC 2.0, and native HTTP/2 (<code>h2c</code>) gRPC + Protobuf v3 queries.
+    </p>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Workload (Asmvel, 1 vCPU / 4 GiB, MySQL 8.4)</th>
+            <th class="num">Peak Zero-Fail RPS</th>
+            <th class="num">p50 / p95 / p99</th>
+            <th class="num">Checks Passed</th>
+            <th class="num">Peak RAM</th>
+            <th class="num">Binary</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr class="hl">
+            <td>REST CRUD (GET/POST/PUT/DELETE) + 4 KiB Uploads + JSON-RPC 2.0</td>
+            <td class="num"><strong>5,887.5 RPS</strong></td>
+            <td class="num">0.94 / 3.50 / 5.75 ms</td>
+            <td class="num">237,890 / 237,890 (100%)</td>
+            <td class="num">11.6 MiB</td>
+            <td class="num">150 KiB</td>
+          </tr>
+          <tr class="hl">
+            <td>Native HTTP/2 (h2c) gRPC + Protobuf (MySQL JOIN)</td>
+            <td class="num"><strong>7,823.8 RPS</strong></td>
+            <td class="num">0.23 / 0.51 / 0.92 ms</td>
+            <td class="num">458,300 / 458,300 (100%)</td>
+            <td class="num">35.3 MiB</td>
+            <td class="num">150 KiB</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- 6. Official HttpArena -->
+  <section class="article-sec" id="httparena">
+    <div class="sec-kicker">06 &middot; Official HttpArena Harness</div>
+    <h2>Validated Directly by HttpArena's <code>./scripts/validate.sh asmvel</code> (95/95 Pass)</h2>
+    <p>
+      Zero hardcoding, zero response caching cheats. Asmvel implements the full <a href="https://http-arena.com/" target="_blank" rel="noopener" style="color:var(--red);font-weight:600">HttpArena</a> OpenAPI 2.0 spec + <code>benchmark.proto</code> and passes HttpArena's official validation harness across all 12 declared profiles—including <code>validate-json.py</code> <strong>24/24</strong> (188 invalid <code>n_*</code> rejected, 73 <code>y_*</code> round-tripped with recursive array reorder, 35 <code>i_*</code> survived), OpenSSL 3.5 TLS 1.3 (<code>TLS_AES_256_GCM_SHA384</code>), live PostgreSQL <code>async-db</code>, and live disk-following <code>static-tls</code>.
+    </p>
+    <div class="chart-card">
+      <div class="chart-head"><h3>HttpArena 1-vCPU Throughput Profiles (k6, 100% checks passed)</h3><span>4.86 MiB RAM (11.71 MiB gRPC)</span></div>
+      <div id="chartArena"></div>
+    </div>
+    <div class="callout">
+      <strong>Why is <code>baseline11</code> 78,415 RPS while Chirper is 8,329 RPS?</strong>
+      <code>baseline11</code> performs zero DB queries, zero disk I/O, and zero compression (~12 &micro;s per request on 1 vCPU). Chirper executes <strong>3 real MySQL 8.4 TCP round-trips</strong> per paginated feed + ~10 KiB JSON + nginx gzip (~120 &micro;s). Realistic CRUD adds InnoDB write commits and disk uploads. Every suite accurately reflects its real I/O cost.
+    </div>
+  </section>
+
+  <!-- 7. All 8 Frameworks Verbatim Source Code -->
+  <section class="article-sec" id="code">
+    <div class="sec-kicker">07 &middot; Full Public Source Code</div>
+    <h2>All 8 Chirper Implementations Side by Side</h2>
+    <p>
+      Inspect the verbatim controller code for Asmvel alongside all 7 official frameworks from <code>laravel/laravel-framework-benchmarking-2026</code>, mirrored in <a href="https://github.com/Jordan-Hall/asmvel/tree/master/benchmarks/chirper/implementations" target="_blank" rel="noopener" style="color:var(--red);font-weight:600">benchmarks/chirper/implementations/</a>.
+    </p>
+    <div class="code-window">
+      <div class="code-tabs">
+        <div class="code-tab-list">
+          <button class="code-tab active" data-group="cmp" data-tab="asmvel" type="button">Asmvel</button>
+          <button class="code-tab" data-group="cmp" data-tab="lrust" type="button">Laravel Rust</button>
+          <button class="code-tab" data-group="cmp" data-tab="lgo" type="button">Laravel Go</button>
+          <button class="code-tab" data-group="cmp" data-tab="lphp" type="button">Laravel PHP</button>
+          <button class="code-tab" data-group="cmp" data-tab="rocket" type="button">Rocket</button>
+          <button class="code-tab" data-group="cmp" data-tab="beego" type="button">Beego</button>
+          <button class="code-tab" data-group="cmp" data-tab="django" type="button">Django</button>
+          <button class="code-tab" data-group="cmp" data-tab="rails" type="button">Rails</button>
+        </div>
+        <a class="code-file-link" href="https://github.com/Jordan-Hall/asmvel/tree/master/benchmarks/chirper" target="_blank" rel="noopener">Browse repo &nearr;</a>
+      </div>
+      <pre class="code-body code-pane active" data-group="cmp" data-pane="asmvel"># benchmarks/chirper/app/Http/Controllers/ChirpController.s  (109 KiB · 8,328.8 RPS)
+.include "asmvel.inc"
+
+controller_fn ChirpController_index
+    respond_json
+    query           Chirp
+    mov             rbx, rax
+    q_with          rbx, "author"      # batched IN (...) eager load
+    q_order_by      rbx, "id", 1
+    q_paginate_json rbx, 50
+end_fn
+
+controller_fn ChirpController_show
+    respond_json
+    param           "chirp"
+    mov             r12, rax
+    mov             r13, rdx
+    test            r13, r13
+    jz              .Lnot_found
+    query           Chirp
+    mov             rbx, rax
+    q_with          rbx, "author"
+    q_where_eq      rbx, "id", r12, r13
+    q_first_json    rbx
+    test            eax, eax
+    jnz             .Ldone
+.Lnot_found:
+    abort_code      404
+.Ldone:
+end_fn</pre>
+      <pre class="code-body code-pane" data-group="cmp" data-pane="lrust">// benchmarks/chirper/implementations/laravel-rust/src/http/handlers/chirps.rs
+use laravel::pagination::Paginator;
+use laravel::prelude::*;
+use crate::models::Chirp;
+
+pub async fn index() -&gt; laravel::Result&lt;Json&lt;Paginator&lt;Chirp&gt;&gt;&gt; {
+    let chirps = Chirp::query()
+        .with(Chirp::author)
+        .order_by(Chirp::id.desc())
+        .paginate(50)
+        .await?;
+
+    Ok(Json(chirps))
+}
+
+pub async fn show(mut chirp: Chirp) -&gt; laravel::Result&lt;Json&lt;Chirp&gt;&gt; {
+    chirp.load(Chirp::author).await?;
+    Ok(Json(chirp))
+}</pre>
+      <pre class="code-body code-pane" data-group="cmp" data-pane="lgo">// benchmarks/chirper/implementations/laravel-go/handlers/chirps/chirps.go
+package chirps
+
+import (
+    "go.laravel.com/model"
+    "go.laravel.com/web"
+    "chirper/models"
+)
+
+func Index(r *web.Request) *web.Response {
+    page, err := model.Query[models.Chirp]().With("author").Latest("id").Paginate(r, r.Page(50))
+    if err != nil { return web.Fail(err) }
+    return web.JSON(page)
+}
+
+func Show(r *web.Request) *web.Response {
+    chirp, err := model.Query[models.Chirp]().With("author").FromRoute(r, "chirp")
+    if err != nil { return web.Fail(err) }
+    return web.JSON(chirp)
+}</pre>
+      <pre class="code-body code-pane" data-group="cmp" data-pane="lphp">&lt;?php
+// benchmarks/chirper/implementations/laravel-php/app/Http/Controllers/ChirpController.php
+namespace App\Http\Controllers;
+
+use App\Models\Chirp;
+use Illuminate\Contracts\Pagination\LengthAwarePaginator;
+
+class ChirpController extends Controller
+{
+    public function index(): LengthAwarePaginator
+    {
+        return Chirp::with('author')-&gt;orderByDesc('id')-&gt;paginate(50);
+    }
+
+    public function show(Chirp $chirp): Chirp
+    {
+        return $chirp-&gt;load('author');
+    }
+}</pre>
+      <pre class="code-body code-pane" data-group="cmp" data-pane="rocket">// benchmarks/chirper/implementations/rocket/src/chirps.rs  (Rocket 0.5 + SeaORM)
+#[get("/chirps?&lt;query..&gt;")]
+pub async fn list(db: &amp;State&lt;DatabaseConnection&gt;, query: PageQuery) -&gt; Result&lt;Json&lt;Page&gt;, ApiError&gt; {
+    let paginator = chirp::Entity::find()
+        .find_also_related(author::Entity)
+        .order_by_desc(chirp::Column::Id)
+        .paginate(db.inner(), PAGE_SIZE);
+    let count = paginator.num_items().await?;
+    let rows = paginator.fetch_page(query.page - 1).await?;
+    // Maps rows into Page { count, next, previous, results }
+}</pre>
+      <pre class="code-body code-pane" data-group="cmp" data-pane="beego">// benchmarks/chirper/implementations/beego-go/controllers/chirps.go  (Beego 2)
+func (c *ChirpController) List() {
+    page, err := strconv.Atoi(c.GetString("page", "1"))
+    ctx, cancel := context.WithTimeout(c.Ctx.Request.Context(), 3*time.Second)
+    defer cancel()
+    count, err := models.CountChirps(ctx)
+    chirps, err := models.ListChirps(ctx, page, 50)
+    c.respond(http.StatusOK, chirpPage{Count: count, Results: chirps})
+}</pre>
+      <pre class="code-body code-pane" data-group="cmp" data-pane="django"># benchmarks/chirper/implementations/django-drf/chirps/views.py  (Django 5.2 + DRF)
+from rest_framework.generics import ListAPIView, RetrieveAPIView
+from .models import Chirp
+from .pagination import ChirpPagination
+from .serializers import ChirpSerializer
+
+class ChirpList(ListAPIView):
+    queryset = Chirp.objects.select_related("author").order_by("-id")
+    serializer_class = ChirpSerializer
+    pagination_class = ChirpPagination
+
+class ChirpDetail(RetrieveAPIView):
+    queryset = Chirp.objects.select_related("author")
+    serializer_class = ChirpSerializer</pre>
+      <pre class="code-body code-pane" data-group="cmp" data-pane="rails"># benchmarks/chirper/implementations/rails/app/controllers/api/v1/chirps_controller.rb
+class Api::V1::ChirpsController &lt; ApplicationController
+  def index
+    chirps = Chirp.includes(:author).order(id: :desc).page(params[:page]).per(50)
+    render json: {
+      data: chirps.as_json(include: :author),
+      current_page: chirps.current_page,
+      total_pages: chirps.total_pages,
+      total_count: chirps.total_count
+    }
+  end
+
+  def show
+    render json: Chirp.includes(:author).find(params[:id]), include: :author
+  end
+end</pre>
+    </div>
+  </section>
+
+</main>
+
+<footer>
+  <div class="footer-bottom" style="margin-top:0;padding-top:0;border-top:0">
+    <span><strong>Asmvel v0.1.0</strong> &middot; Public Benchmarks &middot; Zero Cheating</span>
+    <span style="display:flex;gap:16px"><a href="../">Overview</a><a href="../docs/">Docs</a><a href="../packages/">Packages</a><a href="../skills/">AI &amp; Skills</a></span>
+  </div>
+</footer>
+
+<script src="../assets/site.js"></script>
+<script>
+function drawBars(id, rows) {
+  const max = Math.max(...rows.map(r => r.val));
+  document.getElementById(id).innerHTML = rows.map(r => {
+    const pct = Math.max(2, (r.val / max) * 100).toFixed(1);
+    return `<div class="bar-row">
+      <div class="bar-label ${r.cls === 'is-asmvel' ? 'is-asmvel' : ''}">
+        <div><strong>${r.name}</strong>${r.sub ? `<span class="sub">${r.sub}</span>` : ''}</div>
+        <span class="val">${r.label}</span>
+      </div>
+      <div class="bar-track"><div class="bar-fill ${r.cls}" style="width:${pct}%"></div></div>
+    </div>`;
+  }).join('');
+}
+
+drawBars('chartPeakLocal', [
+  { name: 'Asmvel (edge gzip)', sub: '2.16 ms p50 · 16.8 MiB RAM', val: 8328.8, label: '8,328.8 RPS (4.08x Go)', cls: 'is-asmvel' },
+  { name: 'Asmvel (native gzip)', sub: 'no proxy · 78% CPU · 11.8 MiB RAM', val: 5016.6, label: '5,016.6+ RPS (2.46x Go)', cls: 'is-asmvel' },
+  { name: 'Laravel Rust 0.1.0', sub: '2.17 ms p50 · 161.9 MiB RAM', val: 3706.2, label: '3,706.2 RPS (1.82x Go)', cls: 'is-rust' },
+  { name: 'Laravel Go 0.1.1', sub: '637 ms p50 · 171.7 MiB RAM', val: 2040.2, label: '2,040.2 RPS (1.00x)', cls: 'is-go' }
+]);
+
+drawBars('chartPeakCloud', [
+  { name: 'Laravel Rust', sub: 'p50 65 ms · p99 137 ms', val: 1774, label: '1,774 RPS (18.3x PHP)', cls: 'is-rust' },
+  { name: 'Rocket (Rust)', sub: 'p50 110 ms · p99 213 ms', val: 1623, label: '1,623 RPS', cls: 'is-rust' },
+  { name: 'Beego (Go)', sub: 'p50 275 ms · p99 940 ms', val: 1596, label: '1,596 RPS', cls: 'is-go' },
+  { name: 'Laravel Go', sub: 'p50 120 ms · p99 299 ms', val: 1294, label: '1,294 RPS', cls: 'is-go' },
+  { name: 'Rails 8.1 (Ruby)', sub: 'p50 121 ms · p99 283 ms', val: 253, label: '253 RPS', cls: 'is-dyn' },
+  { name: 'Django 5.2 (Python)', sub: 'p50 689 ms · p99 987 ms', val: 183, label: '183 RPS', cls: 'is-dyn' },
+  { name: 'Laravel PHP 13 (Octane)', sub: 'p50 1,995 ms · p99 2,707 ms', val: 97, label: '97 RPS', cls: 'is-dyn' }
+]);
+
+drawBars('chartBuild', [
+  { name: 'Asmvel (clean)', sub: '23 ms incremental', val: 0.10, label: '0.10 s', cls: 'is-asmvel' },
+  { name: 'Laravel Go 0.1.1', val: 10.3, label: '10.3 s', cls: 'is-go' },
+  { name: 'Laravel Rust 0.1.0', val: 92.2, label: '92.2 s', cls: 'is-rust' }
+]);
+
+drawBars('chartBinary', [
+  { name: 'Asmvel (Chirper)', sub: '--gc-sections -s', val: 0.109, label: '109 KiB', cls: 'is-asmvel' },
+  { name: 'Laravel Go 0.1.1', val: 31.7, label: '31.7 MiB', cls: 'is-go' },
+  { name: 'Laravel Rust 0.1.0', val: 32.1, label: '32.1 MiB', cls: 'is-rust' }
+]);
+
+drawBars('chartArena', [
+  { name: 'baseline11', sub: '0.30 ms p50 · 4.86 MiB RAM', val: 78415, label: '78,415 RPS', cls: 'is-asmvel' },
+  { name: 'json (RFC 8259 DOM + k)', sub: '0.38 ms p50 · validate-json 24/24', val: 57502, label: '57,502 RPS', cls: 'is-asmvel' },
+  { name: 'echo-10k', sub: '0.56 ms p50 · 10 KiB binary', val: 32714, label: '32,714 RPS', cls: 'is-asmvel' },
+  { name: 'unary-grpc (HTTP/2 h2c)', sub: '0.29 ms p50 · 11.71 MiB RAM', val: 18308, label: '18,308 RPS', cls: 'is-asmvel' },
+  { name: 'json-comp (50 + gzip)', sub: '2.19 ms p50 · dynamic totals', val: 5853, label: '5,853 RPS', cls: 'is-asmvel' },
+  { name: 'static (12 KiB disk + gz)', sub: '2.45 ms p50 · live disk read', val: 4230, label: '4,230 RPS', cls: 'is-asmvel' }
+]);
+</script>
+</body>
+</html>

@@ -5,10 +5,11 @@
 .pushsection .note.GNU-stack,"",@progbits
 .popsection
 
-.equ MAX_PKGS,   64
-.equ MAX_LIBS,   32
-.equ MAX_SRCS,   512
-.equ PATH_MAX,   512
+.equ MAX_PKGS,     64
+.equ PKG_NAME_MAX, 256
+.equ MAX_LIBS,     32
+.equ MAX_SRCS,     512
+.equ PATH_MAX,     512
 
 .set _art_frame, 8
 .macro afn name, locals=0

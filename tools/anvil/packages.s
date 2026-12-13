@@ -1,11 +1,175 @@
 .include "common.inc"
 
 .text
+# Helper: is_remote_spec(rdi = str) -> eax = 1 if contains '/' and not starting with '/' or '.' or 'http' or 'git@'
+afn is_remote_spec
+    mov rbx, rdi
+    cmp byte ptr [rbx], '/'
+    je 8f
+    cmp byte ptr [rbx], '.'
+    je 8f
+    mov rdi, rbx
+    lit rsi, "http://"
+    mov edx, 7
+    call strncmp@PLT
+    test eax, eax
+    jz 8f
+    mov rdi, rbx
+    lit rsi, "https://"
+    mov edx, 8
+    call strncmp@PLT
+    test eax, eax
+    jz 8f
+    mov rdi, rbx
+    lit rsi, "git@"
+    mov edx, 4
+    call strncmp@PLT
+    test eax, eax
+    jz 8f
+    mov rdi, rbx
+    mov esi, '/'
+    call strchr@PLT
+    test rax, rax
+    jz 8f
+    mov eax, 1
+    aret
+8:  xor eax, eax
+    aret
+
+# Clone direct host/owner/repo[@ref] into .asmvel/pkg/<host/owner/repo> -> eax = 0 ok / 1 err
+# clone_direct_pkg(rdi = spec, rsi = out_dir[PATH_MAX])
+afn clone_direct_pkg, 1664
+    # [0..511] base_spec, [512..767] ref_buf, [768..1279] git_url, [1280..1535] parent_dir, [1536..1631] argv
+    mov rbx, rdi                      # spec
+    mov r12, rsi                      # out_dir
+    mov rdi, rsp
+    mov rsi, rbx
+    mov edx, 510
+    call strncpy@PLT
+    mov byte ptr [rsp + 510], 0
+    mov byte ptr [rsp + 512], 0       # ref = ""
+    # Split on '@' if present
+    mov rdi, rsp
+    mov esi, '@'
+    call strchr@PLT
+    test rax, rax
+    jz 1f
+    mov byte ptr [rax], 0
+    lea rdi, [rsp + 512]
+    lea rsi, [rax + 1]
+    mov edx, 250
+    call strncpy@PLT
+    mov byte ptr [rsp + 762], 0
+1:  # out_dir = ".asmvel/pkg/<base_spec>"
+    mov rdi, r12
+    mov esi, PATH_MAX
+    lit rdx, ".asmvel/pkg/%s"
+    mov rcx, rsp
+    xor eax, eax
+    call snprintf@PLT
+    mov rdi, r12
+    call is_dir
+    test eax, eax
+    jnz 7f                            # already cached!
+    # Create parent directory of out_dir
+    lea rdi, [rsp + 1280]
+    mov rsi, r12
+    call strcpy@PLT
+    lea rdi, [rsp + 1280]
+    mov esi, '/'
+    call strrchr@PLT
+    test rax, rax
+    jz 2f
+    mov byte ptr [rax], 0
+    lea rdi, [rsp + 1280]
+    call mkdir_p
+2:  # Build git URL: https://<base_spec>.git (unless .git already present)
+    mov rdi, rsp
+    call strlen@PLT
+    cmp rax, 4
+    jbe 21f
+    lea rdi, [rsp + rax - 4]
+    lit rsi, ".git"
+    call strcmp@PLT
+    test eax, eax
+    jnz 21f
+    lea rdi, [rsp + 768]
+    mov esi, PATH_MAX
+    lit rdx, "https://%s"
+    mov rcx, rsp
+    xor eax, eax
+    call snprintf@PLT
+    jmp 22f
+21: lea rdi, [rsp + 768]
+    mov esi, PATH_MAX
+    lit rdx, "https://%s.git"
+    mov rcx, rsp
+    xor eax, eax
+    call snprintf@PLT
+22: # git clone --depth 1 [-b <ref>] <url> <out_dir>
+    lea r13, [rsp + 1536]
+    lit rax, "git"
+    mov [r13 + 0], rax
+    lit rax, "clone"
+    mov [r13 + 8], rax
+    lit rax, "--depth"
+    mov [r13 + 16], rax
+    lit rax, "1"
+    mov [r13 + 24], rax
+    mov r14d, 4
+    cmp byte ptr [rsp + 512], 0
+    je 23f
+    lit rax, "-b"
+    mov [r13 + r14*8], rax
+    inc r14
+    lea rax, [rsp + 512]
+    mov [r13 + r14*8], rax
+    inc r14
+23: lea rax, [rsp + 768]
+    mov [r13 + r14*8], rax
+    inc r14
+    mov [r13 + r14*8], r12
+    inc r14
+    mov qword ptr [r13 + r14*8], 0
+    mov rdi, r13
+    call run_proc
+    test eax, eax
+    jnz 8f
+7:  xor eax, eax
+    aret
+8:  mov eax, 1
+    aret
+
 # find_pkg_dir(rdi = pkg_name, rsi = out_dir[PATH_MAX]) -> eax = 1 found / 0 missing
 afn find_pkg_dir
     mov rbx, rdi                      # pkg_name
     mov r12, rsi                      # out_dir
-    # 1) ./packages/<name>
+    # 0) Direct remote package spec: github.com/owner/repo[@ref] (auto-cached in .asmvel/pkg/...)
+    mov rdi, rbx
+    call is_remote_spec
+    test eax, eax
+    jz 10f
+    mov rdi, rbx
+    mov rsi, r12
+    call clone_direct_pkg
+    test eax, eax
+    jz 7f
+    xor eax, eax
+    aret
+10: # 0b) Direct local path (starts with '/' or '.')
+    cmp byte ptr [rbx], '/'
+    je 11f
+    cmp byte ptr [rbx], '.'
+    jne 12f
+11: mov rdi, rbx
+    call is_dir
+    test eax, eax
+    jz 12f
+    mov rdi, r12
+    mov rsi, rbx
+    call strcpy@PLT
+    jmp 7f
+12: # 1) ./packages/<name>
     mov rdi, r12
     mov esi, PATH_MAX
     lit rdx, "packages/%s"
@@ -110,7 +274,7 @@ afn has_pkg
     xor r12d, r12d
 1:  cmp r12, [rip + pkg_count]
     jae 8f
-    imul rax, r12, 64
+    imul rax, r12, PKG_NAME_MAX
     lea rdi, [rip + pkg_names]
     add rdi, rax
     mov rsi, rbx
@@ -204,11 +368,13 @@ afn add_pkg_recursive, 1600
     mov r12, [rip + pkg_count]
     cmp r12, MAX_PKGS
     jae 9f
-    imul rax, r12, 64
+    imul rax, r12, PKG_NAME_MAX
     lea rdi, [rip + pkg_names]
     add rdi, rax
     mov rsi, rbx
-    call strcpy@PLT
+    mov edx, PKG_NAME_MAX - 1
+    call strncpy@PLT
+    mov byte ptr [rax + PKG_NAME_MAX - 1], 0
     imul rax, r12, PATH_MAX
     lea rdi, [rip + pkg_dirs]
     add rdi, rax
@@ -265,8 +431,13 @@ afn add_pkg_recursive, 1600
     lit rsi, "deps"
     call strcmp@PLT
     test eax, eax
+    jz 301f
+    mov rdi, r14
+    lit rsi, "depends"
+    call strcmp@PLT
+    test eax, eax
     jnz 31f
-    mov rdi, r15
+301: mov rdi, r15
     lea rsi, [rip + add_pkg_recursive]
     call split_and_call
     jmp 3b
@@ -355,7 +526,7 @@ afn resolve_manifest, 528
 # collect_s_dir(rdi = dir_path)
 
 # ======================================================== package commands ==
-afn cmd_package_list, 1056
+afn cmd_package_list, 1184
     call resolve_manifest
     lit rdi, "\n  PACKAGE        VERSION   LIBS              DESCRIPTION\n"
     xor eax, eax
@@ -366,15 +537,16 @@ afn cmd_package_list, 1056
     xor r12d, r12d
 1:  cmp r12, [rip + pkg_count]
     jae 9f
-    imul rbx, r12, 64
+    imul rbx, r12, PKG_NAME_MAX
     lea rax, [rip + pkg_names]
     add rbx, rax
     imul r13, r12, PATH_MAX
     lea rax, [rip + pkg_dirs]
     add r13, rax
-    # defaults: ver="1.0.0", libs="-", desc=""
-    lit r14, "1.0.0"
-    lit r15, "-"
+    # defaults: ver="0.1.0", libs="-", desc=""
+    lea rdi, [rsp + 1024]
+    lit rsi, "0.1.0"
+    call strcpy@PLT
     mov byte ptr [rsp + 512], 0       # desc
     mov byte ptr [rsp + 768], 0       # libs
     mov rdi, rsp
@@ -434,8 +606,25 @@ afn cmd_package_list, 1056
     jmp 2b
 21: sub rsp, 16
     mov [rsp], rdx
+    mov [rsp + 8], rcx
     mov rdi, rcx
     lit rsi, "libs"
+    call strcmp@PLT
+    mov rdx, [rsp]
+    mov rcx, [rsp + 8]
+    add rsp, 16
+    test eax, eax
+    jnz 22f
+    cmp byte ptr [rdx], 0
+    je 2b
+    lea rdi, [rsp + 768]
+    mov rsi, rdx
+    call strcpy@PLT
+    jmp 2b
+22: sub rsp, 16
+    mov [rsp], rdx
+    mov rdi, rcx
+    lit rsi, "version"
     call strcmp@PLT
     mov rdx, [rsp]
     add rsp, 16
@@ -443,7 +632,7 @@ afn cmd_package_list, 1056
     jnz 2b
     cmp byte ptr [rdx], 0
     je 2b
-    lea rdi, [rsp + 768]
+    lea rdi, [rsp + 1024]
     mov rsi, rdx
     call strcpy@PLT
     jmp 2b
@@ -455,7 +644,7 @@ afn cmd_package_list, 1056
     lit r8, "-"
 5:  lit rdi, "  %-14s %-9s %-17s %s\n"
     mov rsi, rbx
-    lit rdx, "1.0.0"
+    lea rdx, [rsp + 1024]
     mov rcx, r8
     lea r8, [rsp + 512]
     xor eax, eax
@@ -578,7 +767,7 @@ afn manifest_toggle, 4096
     xor r15d, r15d                    # already seen rbx?
 1:  cmp r14, [rip + pkg_count]
     jae 2f
-    imul rax, r14, 64
+    imul rax, r14, PKG_NAME_MAX
     lea rcx, [rip + pkg_names]
     add rcx, rax
     mov rdi, rcx
@@ -620,18 +809,38 @@ afn manifest_toggle, 4096
 8:  mov eax, 1
     aret
 
-# `anvil package:install <git-url> [name]`
-afn cmd_package_install, 640
+# `anvil package:install <github.com/owner/repo[@ref] | git-url> [name]`
+afn cmd_package_install, 1152
     cmp qword ptr [rip + g_argc], 3
     jge 1f
-    lit rdi, "Usage: anvil package:install <git-url> [name]"
+    lit rdi, "Usage: anvil package:install <github.com/owner/repo[@ref] | git-url> [name]"
     call err_msg
     mov eax, 1
     aret
 1:  mov rax, [rip + g_argv]
-    mov rbx, [rax + 16]               # git url
+    mov rbx, [rax + 16]               # spec or git url
+    # Direct host/owner/repo[@ref] mode (no explicit name): clone into .asmvel/pkg/<path> & record spec verbatim!
     cmp qword ptr [rip + g_argc], 4
+    jge 15f
+    mov rdi, rbx
+    call is_remote_spec
+    test eax, eax
+    jz 15f
+    mov rdi, rbx
+    mov rsi, rsp                      # out_dir[PATH_MAX]
+    call clone_direct_pkg
+    test eax, eax
+    jnz 8f
+    mov rdi, rbx
+    mov esi, 1
+    call manifest_toggle
+    lit rdi, "Installed direct Git package into .asmvel/pkg/ and added to asmvel.packages."
+    call info_msg
+    xor eax, eax
+    aret
+15: cmp qword ptr [rip + g_argc], 4
     jl 2f
+    mov rax, [rip + g_argv]
     mov r12, [rax + 24]               # explicit name
     jmp 3f
 2:  # derive name from basename of git URL (strip .git)
@@ -748,15 +957,40 @@ afn cmd_package_new, 640
     jz 8f
     mov r12, rax
     mov rdi, r12
-    lit rsi, "# packages/%s/%s.s\n.include \"asmvel.inc\"\n\naction_fn %s_init\n    xor eax, eax\nend_fn\n"
+    lit rsi, "# packages/%s/%s.s\n.include \"asmvel.inc\"\n\n### Initialize the %s package.\n.globl %s_init\naction_fn %s_init\n    xor eax, eax\nend_fn\n"
     mov rdx, rbx
     mov rcx, rbx
     mov r8, rbx
+    mov r9, rbx
+    sub rsp, 16
+    mov [rsp], rbx
+    xor eax, eax
+    call fprintf@PLT
+    add rsp, 16
+    mov rdi, r12
+    call fclose@PLT
+    # Generate packages/<name>/README.md automatically for self-documentation
+    lea rdi, [rsp + 256]
+    mov esi, 256
+    lit rdx, "packages/%s/README.md"
+    mov rcx, rbx
+    xor eax, eax
+    call snprintf@PLT
+    lea rdi, [rsp + 256]
+    lit rsi, "w"
+    call fopen@PLT
+    test rax, rax
+    jz 79f
+    mov r12, rax
+    mov rdi, r12
+    lit rsi, "# `%s`\n\nCustom Asmvel package.\n\n## Install\n\n```bash\nanvil package:add %s\n```\n\n## Documentation\n\nAdd `###` doc-comments above `.globl` symbols and `.macro` definitions, then run `anvil doc`.\n"
+    mov rdx, rbx
+    mov rcx, rbx
     xor eax, eax
     call fprintf@PLT
     mov rdi, r12
     call fclose@PLT
-    lit rdi, "Created new package under packages/."
+79: lit rdi, "Created new package with README.md under packages/."
     call info_msg
     xor eax, eax
     aret

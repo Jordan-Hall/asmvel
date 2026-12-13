@@ -1,0 +1,58 @@
+{
+  "name": "crypto",
+  "version": "0.1.0",
+  "category": "Security & AI",
+  "description": "SHA-256 (SHA-NI), AES-256-CBC/HMAC encryption, Argon2id, bcrypt, PBKDF2",
+  "readme": "# `asmvel/crypto`\n\nHardware-accelerated cryptography in pure assembly: SHA-256 (Intel SHA-NI with portable fallback), HMAC-SHA256, AES-256-CBC (AES-NI) authenticated encryption, Argon2id/i/d (RFC 9106), bcrypt (`$2y$`), PBKDF2-HMAC-SHA256, Base64/Base64url, and signed URLs.\n\n## Install\n\n```bash\nanvil package:add crypto\n```\n\n## Key Capabilities\n\n- **Password hashing (`HASH_DRIVER=argon2id|argon|bcrypt|pbkdf2`):** RFC 9106 verified Argon2id default (`m=65536, t=4, p=1`), OpenBSD-vector verified bcrypt, automatic transparent rehash (`av_hash_needs_rehash`).\n- **Authenticated Encryption:** AES-256-CBC + HMAC-SHA256 using `APP_KEY` (`base64:...`), strict trailing-byte rejection, `anvil key:generate`, `anvil encrypt`, `anvil decrypt`.\n- **Signed URLs:** `av_signed_url` and `av_verify_signed_url` with expiration checking and constant-time MAC verification (`av_memeq_ct`).\n",
+  "depends": ["core"],
+  "libs": [],
+  "files": ["argon2.s", "bcrypt.s", "crypt.s", "crypto.s"],
+  "lines": 3711,
+  "symbol_count": 26,
+  "macro_count": 0,
+  "command_count": 2,
+  "path": "packages/crypto",
+  "docs_url": "registry/docs/crypto.json",
+  "install": "anvil package:add crypto",
+  "symbols": [
+    {"name": "av_blake2b", "doc": "av_blake2b(rdi = out, rsi = outlen 1..64, rdx = in, rcx = inlen)", "file": "packages/crypto/argon2.s", "line": 259},
+    {"name": "av_argon2", "doc": "================================================================= Argon2 == av_argon2(rdi = params) -> eax = 0 ok, 1 bad parameters, 2 out of memory", "file": "packages/crypto/argon2.s", "line": 628},
+    {"name": "av_argon2_hash", "doc": "av_argon2_hash(rdi = pw, rsi = len, edx = type 1 argon2i | 2 argon2id) -> (rax, rdx) PHC string (arena)", "file": "packages/crypto/argon2.s", "line": 886},
+    {"name": "av_argon2_verify", "doc": "av_argon2_verify(rdi = pw, rsi = len, rdx = phc, rcx = len) -> eax = 1 on match", "file": "packages/crypto/argon2.s", "line": 1127},
+    {"name": "av_argon2_params_match", "doc": "av_argon2_params_match(rdi = phc, rsi = len, edx = type) -> eax = 1 when the hash was made with the current type and ARGON_* settings (else: rehash)", "file": "packages/crypto/argon2.s", "line": 1177},
+    {"name": "av_bcrypt_hash", "doc": "av_bcrypt_hash(rdi = pw, rsi = len) -> (rax, rdx) \"$2y$NN$...\" (arena)", "file": "packages/crypto/bcrypt.s", "line": 312},
+    {"name": "av_bcrypt_verify", "doc": "av_bcrypt_verify(rdi = pw, rsi = len, rdx = hash, rcx = len) -> eax = 1 on match", "file": "packages/crypto/bcrypt.s", "line": 397},
+    {"name": "av_bcrypt_rounds_match", "doc": "av_bcrypt_rounds_match(rdi = hash, rsi = len) -> eax = 1 if \"$2y$\" with BCRYPT_ROUNDS", "file": "packages/crypto/bcrypt.s", "line": 447},
+    {"name": "av_b64_encode", "doc": "============================================================== base64 ===== av_b64_encode(rdi = p, rsi = len, edx = 0 standard+padding | 1 URL-safe, no padding) -> (rax,rdx) NUL-terminated arena string", "file": "packages/crypto/crypt.s", "line": 26},
+    {"name": "av_b64_decode", "doc": "av_b64_decode(rdi = p, rsi = len) -> (rax,rdx) arena bytes (NUL-terminated), or (0,0) if invalid. Accepts both alphabets, padding optional.", "file": "packages/crypto/crypt.s", "line": 130},
+    {"name": "av_app_key", "doc": "============================================================= APP_KEY ===== rax = pointer to the 32-byte application key (panics when missing)", "file": "packages/crypto/crypt.s", "line": 212},
+    {"name": "av_generate_key", "doc": "rax = new \"base64:...\" key string (arena)", "file": "packages/crypto/crypt.s", "line": 256},
+    {"name": "av_encrypt", "doc": "============================================================ encrypt ====== av_encrypt(rdi = p, rsi = len) -> (rax,rdx) Laravel encryptString payload", "file": "packages/crypto/crypt.s", "line": 479},
+    {"name": "av_decrypt", "doc": "av_decrypt(rdi = payload, rsi = len) -> (rax,rdx) plaintext, (0,0) if the payload is malformed or the MAC does not match", "file": "packages/crypto/crypt.s", "line": 580},
+    {"name": "av_hmac_hex", "doc": "========================================================== signed URLs ==== (rax,rdx) = hex HMAC-SHA256(APP_KEY, (rdi,rsi))", "file": "packages/crypto/crypt.s", "line": 698},
+    {"name": "av_signed_url", "doc": "av_signed_url(rdi = url p, rsi = len, rdx = lifetime seconds (0 = forever)) -> (rax,rdx) \"url?expires=T&signature=HEX\"  (relative URL signature)", "file": "packages/crypto/crypt.s", "line": 731},
+    {"name": "av_has_valid_signature", "doc": "rax = 1 if the current request carries a valid (unexpired) signature", "file": "packages/crypto/crypt.s", "line": 795},
+    {"name": "av_mw_signed", "doc": "`signed` middleware: 403 \"Invalid signature.\" unless the URL is signed", "file": "packages/crypto/crypt.s", "line": 882},
+    {"name": "av_sha256_uses_ni", "doc": "rax = 1 when the SHA-NI path is in use", "file": "packages/crypto/crypto.s", "line": 57},
+    {"name": "av_sha256", "doc": "av_sha256(rdi = data, rsi = len, rdx = out[32])", "file": "packages/crypto/crypto.s", "line": 232},
+    {"name": "av_sha256_hex", "doc": "rax = 64-char hex SHA-256 of (rdi,rsi) in the arena, rdx = 64", "file": "packages/crypto/crypto.s", "line": 297},
+    {"name": "av_hmac_sha256", "doc": "av_hmac_sha256(rdi = key, rsi = keylen, rdx = msg, rcx = msglen, r8 = out[32]) (messages over 192 bytes are hashed from an arena copy)", "file": "packages/crypto/crypto.s", "line": 319},
+    {"name": "av_pbkdf2", "doc": "PBKDF2-HMAC-SHA256, 32-byte output av_pbkdf2(rdi = pw, rsi = pwlen, rdx = salt, rcx = saltlen (<= 64), r8 = iterations, r9 = out[32]) frame: msg[68] @0 | U @72 | T @104 | istate @136 | ostate @168 | block @200 | st @264", "file": "packages/crypto/crypto.s", "line": 466},
+    {"name": "av_hash_password", "doc": "Hash::make - av_hash_password(rdi = pw, rsi = len) -> (rax, rdx) arena string", "file": "packages/crypto/crypto.s", "line": 606},
+    {"name": "av_verify_password", "doc": "Hash::check - rax = 1 if password (rdi,rsi) matches stored hash (rdx,rcx); accepts every supported format whatever HASH_DRIVER says", "file": "packages/crypto/crypto.s", "line": 628},
+    {"name": "av_needs_rehash", "doc": "Hash::needsRehash - rax = 1 if hash (rdi,rsi) was made with another driver or other settings than today's", "file": "packages/crypto/crypto.s", "line": 667}
+  ],
+  "macros": [
+
+  ],
+  "commands": [
+    {"name": "argon2", "handler": "cmd_argon2", "desc": "Raw Argon2 tag: argon2 <d|i|id> <t> <m KiB> <p> <taglen> <pw hex> <salt hex> [secret hex] [ad hex]", "file": "packages/crypto/argon2.s", "line": 1254},
+    {"name": "bcrypt", "handler": "cmd_bcrypt", "desc": "Raw bcrypt: bcrypt <pw> <full hash to reuse salt + cost>", "file": "packages/crypto/bcrypt.s", "line": 470}
+  ],
+  "routes": [
+
+  ],
+  "middlewares": [
+
+  ]
+}

@@ -1,4 +1,4 @@
-# Asmvel framework & native CLI build (100% x86-64 assembly — zero Go).
+# Asmvel framework & native CLI build (100% pure assembly across all targets).
 AS           := as
 CC           := gcc
 ASFLAGS      := -I tools/anvil --fatal-warnings

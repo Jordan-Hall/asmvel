@@ -278,48 +278,8 @@ afn cmd_build, 640
     aret
 
 
-# ====================================================== view:cache / clear ==
-afn cmd_view_cache, 576
-    # Find blade_compiler.py in <self_dir>/tools or .asmvel/framework/tools
-    mov rdi, rsp
-    mov esi, PATH_MAX
-    lit rdx, "%s/tools/blade_compiler.py"
-    lea rcx, [rip + self_dir]
-    xor eax, eax
-    call snprintf@PLT
-    mov rdi, rsp
-    call file_exists
-    test eax, eax
-    jnz 1f
-    mov rdi, rsp
-    lit rsi, ".asmvel/framework/tools/blade_compiler.py"
-    call strcpy@PLT
-    mov rdi, rsp
-    call file_exists
-    test eax, eax
-    jz 8f
-1:  lit rax, "python3"
-    mov [rsp + 512], rax
-    mov [rsp + 520], rsp
-    lit rax, "."
-    mov [rsp + 528], rax
-    mov qword ptr [rsp + 536], 0
-    lea rdi, [rsp + 512]
-    call run_proc
-    test eax, eax
-    jnz 8f
-    call cmd_build
-    test eax, eax
-    jnz 8f
-    lit rdi, "Compiled Blade templates ahead of time into build/app."
-    call info_msg
-    xor eax, eax
-    aret
-8:  lit rdi, "view:cache failed."
-    call err_msg
-    mov eax, 1
-    aret
-
+# ====================================================== view:clear ==
+# (cmd_view_cache lives in tools/anvil/viewc.s - pure x86-64 AOT compiler)
 afn cmd_view_clear
     lit rdi, "storage/framework/views/compiled_views.s"
     call unlink@PLT

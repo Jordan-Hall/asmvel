@@ -1,0 +1,32 @@
+{
+  "name": "events",
+  "version": "0.1.0",
+  "category": "Async & Mail",
+  "description": "Synchronous and queued (ShouldQueue) event dispatcher",
+  "readme": "# `asmvel/events`\n\nCompile-time linker-section event bus supporting both synchronous listeners and queued (`ShouldQueue`) background listeners with zero runtime reflection overhead.\n\n## Install\n\n```bash\nanvil package:add events\n```\n\n## Declaring & Dispatching Events\n\n```asm\nlistener \"user.registered\", on_user_registered\nqueued_listener \"user.registered\", send_welcome_job\n\n# Dispatch from any controller:\ncstr rdi, \"user.registered\"\nmov rsi, payload_ptr\nmov rdx, payload_len\ncall av_event_dispatch\n```\n\nCLI: `anvil event:list`\n",
+  "depends": ["core", "queue"],
+  "libs": [],
+  "files": ["events.s"],
+  "lines": 130,
+  "symbol_count": 1,
+  "macro_count": 0,
+  "command_count": 1,
+  "path": "packages/events",
+  "docs_url": "registry/docs/events.json",
+  "install": "anvil package:add events",
+  "symbols": [
+    {"name": "av_event", "doc": "", "file": "packages/events/events.s", "line": 22}
+  ],
+  "macros": [
+
+  ],
+  "commands": [
+    {"name": "event:list", "handler": "cmd_event_list", "desc": "List the application's events and listeners", "file": "packages/events/events.s", "line": 67}
+  ],
+  "routes": [
+
+  ],
+  "middlewares": [
+
+  ]
+}

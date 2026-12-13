@@ -1,0 +1,40 @@
+{
+  "name": "validation",
+  "version": "0.1.0",
+  "category": "Auth & Views",
+  "description": "37 declarative validation rules with custom rules, nested paths, and localization",
+  "readme": "# `asmvel/validation`\n\nDeclarative request validation engine with **37 built-in rules**, localized error messages (`lang/*.json`), JSON `422 Unprocessable Content` responses, web redirect-with-errors + old-input flashing, and custom rule registration.\n\n## Install\n\n```bash\nanvil package:add validation\n```\n\n## Built-in Rules\n\n`required`, `nullable`, `string`, `integer`, `numeric`, `boolean`, `email`, `url`, `alpha`, `alpha_num`, `alpha_dash`, `min`, `max`, `between`, `size`, `in`, `not_in`, `confirmed`, `same`, `different`, `unique`, `exists`, `regex`, `starts_with`, `ends_with`, `date`, `before`, `after`, `ip`, `ipv4`, `uuid`, `json`, `file`, `image`, `mimes`, `gt`, `lt`.\n\n## Usage\n\n```asm\ncstr rdi, \"email:required|email|unique:users,email;password:required|string|min:8|confirmed\"\ncall av_validate\n```\n",
+  "depends": ["core", "http", "database", "auth", "lang"],
+  "libs": [],
+  "files": ["validation.s"],
+  "lines": 2518,
+  "symbol_count": 9,
+  "macro_count": 0,
+  "command_count": 0,
+  "path": "packages/validation",
+  "docs_url": "registry/docs/validation.json",
+  "install": "anvil package:add validation",
+  "symbols": [
+    {"name": "av_validation_sub", "doc": "--------------------------------------------------------------- messages -- add_sub(rdi = placeholder name C string, rsi,rdx = value)", "file": "packages/validation/validation.s", "line": 164},
+    {"name": "av_validation_fail_msg", "doc": "Record a failure of the current rule with message template rdi (C string).", "file": "packages/validation/validation.s", "line": 219},
+    {"name": "av_is_numeric", "doc": "", "file": "packages/validation/validation.s", "line": 369},
+    {"name": "av_to_double", "doc": "", "file": "packages/validation/validation.s", "line": 484},
+    {"name": "av_guess_extension", "doc": "rax = C string extension detected from the file's leading bytes, or 0 (UploadedFile::guessExtension(): from the content, never the client's name)", "file": "packages/validation/validation.s", "line": 661},
+    {"name": "av_validation_value", "doc": "---------------------------------------------------------------- driver --- (rax,rdx) = the value being validated (for app-defined rules)", "file": "packages/validation/validation.s", "line": 1987},
+    {"name": "av_validate", "doc": "rax = 1 when the request passes; otherwise the error response is made and rax = 0.   av_validate(rdi = rules C string)", "file": "packages/validation/validation.s", "line": 2181},
+    {"name": "av_validation_fail", "doc": "Fail with a single message for field rdi (C string), message (rsi,rdx), like ValidationException::withMessages(). Old input of the last av_validate call is kept. rax = 0", "file": "packages/validation/validation.s", "line": 2246},
+    {"name": "av_sb_json_str", "doc": "JSON-escaped string (rdi,rsi) into the string builder, with quotes", "file": "packages/validation/validation.s", "line": 2305}
+  ],
+  "macros": [
+
+  ],
+  "commands": [
+
+  ],
+  "routes": [
+
+  ],
+  "middlewares": [
+
+  ]
+}

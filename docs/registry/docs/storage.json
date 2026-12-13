@@ -1,0 +1,38 @@
+{
+  "name": "storage",
+  "version": "0.1.0",
+  "category": "Data & Storage",
+  "description": "Multi-disk filesystem & built-in AWS S3 / Cloudflare R2 / MinIO client (pure assembly AWS SigV4 + TLS 1.3)",
+  "readme": "# `asmvel/storage`\n\nMulti-disk file storage (`public`, `local`, `memory`, `s3`) with content-sniffed safe extensions, directory traversal protection, and a **built-in pure-assembly AWS S3 / Cloudflare R2 / MinIO client** using AWS Signature Version 4 (`AWS4-HMAC-SHA256`) over native TLS 1.3.\n\n## Install\n\n```bash\nanvil package:add storage\n```\n\n## Configuration\n\n```env\nFILESYSTEM_DISK=s3       # public | local | memory | s3\nFILESYSTEM_ROOT=storage/app\nAWS_ACCESS_KEY_ID=...\nAWS_SECRET_ACCESS_KEY=...\nAWS_DEFAULT_REGION=auto\nAWS_BUCKET=my-bucket\nAWS_ENDPOINT=https://<account>.r2.cloudflarestorage.com\n```\n\n## Key Symbols\n\n- `av_storage_put(rel_p, rel_l, data_p, data_l)` / `av_storage_get` / `av_storage_delete` / `av_storage_exists`\n- Direct S3 symbols: `av_s3_put`, `av_s3_get`, `av_s3_exists`, `av_s3_delete`\n",
+  "depends": ["core", "crypto", "tls"],
+  "libs": [],
+  "files": ["s3.s"],
+  "lines": 776,
+  "symbol_count": 5,
+  "macro_count": 0,
+  "command_count": 3,
+  "path": "packages/storage",
+  "docs_url": "registry/docs/storage.json",
+  "install": "anvil package:add storage",
+  "symbols": [
+    {"name": "av_s3_put", "doc": "=============================================== Public S3 Disk Hooks ======= av_s3_put(rdi=rel_p, rsi=rel_l, rdx=data_p, rcx=data_l) -> rax = 0 ok / -1 err", "file": "packages/storage/s3.s", "line": 555},
+    {"name": "av_s3_get", "doc": "av_s3_get(rdi=rel_p, rsi=rel_l) -> (rax=arena_copy, rdx=len) or (0, 0)", "file": "packages/storage/s3.s", "line": 575},
+    {"name": "av_s3_exists", "doc": "av_s3_exists(rdi=rel_p, rsi=rel_l) -> rax = 1 if exists, 0 otherwise", "file": "packages/storage/s3.s", "line": 597},
+    {"name": "av_s3_delete", "doc": "av_s3_delete(rdi=rel_p, rsi=rel_l) -> rax = 1 if deleted, 0 otherwise", "file": "packages/storage/s3.s", "line": 613},
+    {"name": "av_s3_url", "doc": "av_s3_url(rdi=rel_p, rsi=rel_l) -> (rax, rdx) public URL", "file": "packages/storage/s3.s", "line": 633}
+  ],
+  "macros": [
+
+  ],
+  "commands": [
+    {"name": "storage:put", "handler": "cmd_s3_put", "desc": "Upload text/file to active FILESYSTEM_DISK: storage:put <key> <text>", "file": "packages/storage/s3.s", "line": 692},
+    {"name": "storage:get", "handler": "cmd_s3_get", "desc": "Download object from active FILESYSTEM_DISK: storage:get <key>", "file": "packages/storage/s3.s", "line": 731},
+    {"name": "storage:delete", "handler": "cmd_s3_del", "desc": "Delete object from active FILESYSTEM_DISK: storage:delete <key>", "file": "packages/storage/s3.s", "line": 756}
+  ],
+  "routes": [
+
+  ],
+  "middlewares": [
+
+  ]
+}

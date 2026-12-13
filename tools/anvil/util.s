@@ -13,7 +13,7 @@ fw_git_url:   .skip PATH_MAX          # framework_git = ... from asmvel.packages
 .globl core_inc_dir
 core_inc_dir: .skip PATH_MAX          # resolved path to packages/core (for as -I)
 .globl pkg_names
-pkg_names:    .skip MAX_PKGS * 64     # resolved package names (in dep order)
+pkg_names:    .skip MAX_PKGS * PKG_NAME_MAX  # resolved package names or github.com/owner/repo[@ref]
 .globl pkg_dirs
 pkg_dirs:     .skip MAX_PKGS * PATH_MAX
 .globl pkg_count

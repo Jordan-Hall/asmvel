@@ -39,6 +39,15 @@ _av_pal_mkdir:
 _av_pal_unlink:
     b _unlink
 
+.globl _av_pal_rename
+_av_pal_rename:
+    b _rename
+
+.globl _av_pal_clock_ns
+_av_pal_clock_ns:
+    mov x0, #4                        // CLOCK_MONOTONIC_RAW on Darwin
+    b _clock_gettime_nsec_np
+
 .globl _av_pal_now
 _av_pal_now:
     mov x0, #0
@@ -62,3 +71,24 @@ _av_pal_socket_tcp:
 .globl _av_pal_poll_create
 _av_pal_poll_create:
     b _kqueue
+
+// _av_pal_poll_wait(w0=kq, x1=evlist, w2=nevents, w3=timeout_ms)
+.globl _av_pal_poll_wait
+_av_pal_poll_wait:
+    stp x29, x30, [sp, #-32]!
+    mov x4, #1000
+    sdiv x5, x3, x4                   // tv_sec
+    msub x6, x5, x4, x3               // rem_ms
+    movz x7, #0x4240
+    movk x7, #0x000f, lsl #16         // 1_000_000
+    mul x6, x6, x7                    // tv_nsec
+    stp x5, x6, [sp, #16]
+    mov x5, sp
+    add x5, x5, #16                   // timeout ptr
+    mov x4, x2                        // nevents
+    mov x3, x1                        // eventlist
+    mov x2, #0                        // nchanges
+    mov x1, #0                        // changelist
+    bl _kevent
+    ldp x29, x30, [sp], #32
+    ret

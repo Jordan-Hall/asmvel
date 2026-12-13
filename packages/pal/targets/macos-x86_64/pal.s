@@ -38,6 +38,15 @@ _av_pal_mkdir:
 _av_pal_unlink:
     jmp _unlink
 
+.globl _av_pal_rename
+_av_pal_rename:
+    jmp _rename
+
+.globl _av_pal_clock_ns
+_av_pal_clock_ns:
+    mov edi, 4                        # CLOCK_MONOTONIC_RAW on Darwin
+    jmp _clock_gettime_nsec_np
+
 .globl _av_pal_now
 _av_pal_now:
     xor edi, edi
@@ -66,15 +75,16 @@ _av_pal_poll_create:
 .globl _av_pal_poll_wait
 _av_pal_poll_wait:
     sub rsp, 24
+    mov r10d, edx                     # preserve nevents across idiv!
     mov eax, ecx
     cdq
-    mov r8d, 1000
-    idiv r8d
+    mov r11d, 1000
+    idiv r11d
     mov [rsp], rax                    # tv_sec
     imul rdx, rdx, 1000000
     mov [rsp + 8], rdx                # tv_nsec
     mov r9, rsp                       # timeout
-    mov r8d, edx                      # nevents (saved below)
+    mov r8d, r10d                     # nevents
     mov rcx, rsi                      # eventlist
     xor esi, esi                      # changelist = NULL
     xor edx, edx                      # nchanges = 0

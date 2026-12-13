@@ -30,16 +30,14 @@ try {
     } else {
         git clone --depth 1 "https://github.com/$Repo.git" $FwDir
     }
-    $Src = Join-Path $FwDir "tools\anvil\anvil_portable.c"
+    $Src = Join-Path $FwDir "tools\anvil\targets\windows-x86_64\anvil.s"
     $Out = Join-Path $BinDir "anvil.exe"
     if (Get-Command gcc -ErrorAction SilentlyContinue) {
-        & gcc -O2 $Src -o $Out
+        & gcc -Wl,-s $Src -o $Out
     } elseif (Get-Command clang -ErrorAction SilentlyContinue) {
-        & clang -O2 $Src -o $Out
-    } elseif (Get-Command cl -ErrorAction SilentlyContinue) {
-        & cl /O2 /Fe:$Out $Src
+        & clang $Src -o $Out
     } else {
-        throw "No C compiler (gcc/clang/cl) found to bootstrap anvil.exe."
+        throw "No assembler/linker (gcc/clang) found to assemble anvil.exe."
     }
     Copy-Item -Recurse -Force (Join-Path $FwDir "packages") (Join-Path $InstallDir "packages")
     Copy-Item -Recurse -Force (Join-Path $FwDir "skills") (Join-Path $InstallDir "skills")

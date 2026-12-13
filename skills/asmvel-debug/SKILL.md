@@ -1,6 +1,6 @@
 ---
 name: asmvel-debug
-description: Omarchy-style AI diagnostics and x86-64 assembly crash triage for Asmvel applications using `anvil ai:diagnose`, `/_ai/context`, `.asmvel/last-crash.json`, `ASMVEL_DEBUG=1`, and `strace -i`.
+description: AI-first diagnostics and x86-64 assembly crash triage for Asmvel applications using `anvil ai:diagnose --send`, `/_ai/context`, `.asmvel/last-crash.json`, `ASMVEL_DEBUG=1`, and `strace -i`.
 ---
 
 # Asmvel AI Diagnostics & Debugging Skill

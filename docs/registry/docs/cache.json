@@ -1,0 +1,45 @@
+{
+  "name": "cache",
+  "version": "0.1.0",
+  "category": "Data & Storage",
+  "description": "Database & Redis cache store, RateLimiter, ThrottleRequests middleware",
+  "readme": "# `asmvel/cache`\n\nKey-value cache store and fixed-window rate limiter (`ThrottleRequests` middleware) backed by **SQLite/PostgreSQL/MySQL** or **Redis** (`CACHE_STORE=database|redis`).\n\n## Install\n\n```bash\nanvil package:add cache\n```\n\n## Key Symbols & Commands\n\n- `av_cache_get(key_p, key_l)` / `av_cache_put(key_p, key_l, val_p, val_l, ttl)` / `av_cache_forget(key_p, key_l)`\n- `av_rate_limit_hit(key_p, key_l, max_attempts, decay_sec)` -> remaining attempts & `Retry-After`\n- CLI: `anvil cache:clear`\n",
+  "depends": ["core", "http", "database", "redis", "auth"],
+  "libs": [],
+  "files": ["cache.s"],
+  "lines": 797,
+  "symbol_count": 13,
+  "macro_count": 0,
+  "command_count": 2,
+  "path": "packages/cache",
+  "docs_url": "registry/docs/cache.json",
+  "install": "anvil package:add cache",
+  "symbols": [
+    {"name": "av_cache_get", "doc": "(rax,rdx) = cached value for key (rdi,rsi), or (0,0) when missing/expired", "file": "packages/cache/cache.s", "line": 95},
+    {"name": "av_cache_has", "doc": "rax = 1 if key (rdi,rsi) holds an unexpired value", "file": "packages/cache/cache.s", "line": 137},
+    {"name": "av_cache_put", "doc": "av_cache_put(key rdi,rsi, value rdx,rcx, r8 = ttl seconds, 0 = forever)", "file": "packages/cache/cache.s", "line": 148},
+    {"name": "av_cache_add", "doc": "rax = 1 if stored. Only stores when the key is missing or expired (atomic) av_cache_add(key rdi,rsi, value rdx,rcx, r8 = ttl)", "file": "packages/cache/cache.s", "line": 210},
+    {"name": "av_cache_forget", "doc": "rax = 1 if key (rdi,rsi) was removed", "file": "packages/cache/cache.s", "line": 288},
+    {"name": "av_cache_flush", "doc": "", "file": "packages/cache/cache.s", "line": 330},
+    {"name": "av_cache_increment", "doc": "rax = new value. av_cache_increment(key rdi,rsi, rdx = amount, rcx = ttl for new key)", "file": "packages/cache/cache.s", "line": 347},
+    {"name": "av_cache_remember", "doc": "(rax,rdx) = cached value, or the result of calling rdx (fn -> rax,rdx), which is stored for rcx seconds. av_cache_remember(key rdi,rsi, fn rdx, ttl rcx)", "file": "packages/cache/cache.s", "line": 428},
+    {"name": "av_rate_hit", "doc": "------------------------------------------------------------ rate limiter -- av_rate_hit(key rdi,rsi, rdx = max, rcx = decay seconds) -> (rax = attempts, rdx = seconds left)", "file": "packages/cache/cache.s", "line": 464},
+    {"name": "av_rate_attempts", "doc": "(rax = attempts, rdx = seconds left) for key (rdi,rsi) without counting", "file": "packages/cache/cache.s", "line": 565},
+    {"name": "av_rate_clear", "doc": "Reset the attempts for key (rdi,rsi)", "file": "packages/cache/cache.s", "line": 646},
+    {"name": "av_throttle", "doc": "ThrottleRequests middleware body: av_throttle(rdi = next, rsi = max, rdx = decay seconds, rcx = name C string)", "file": "packages/cache/cache.s", "line": 652},
+    {"name": "av_add_header_int", "doc": "add response header rsi (C string) = decimal rdi", "file": "packages/cache/cache.s", "line": 739}
+  ],
+  "macros": [
+
+  ],
+  "commands": [
+    {"name": "cache:clear", "handler": "cmd_cache_clear", "desc": "Flush the application cache", "file": "packages/cache/cache.s", "line": 758},
+    {"name": "cache:prune-stale", "handler": "cmd_cache_prune", "desc": "Delete expired cache entries", "file": "packages/cache/cache.s", "line": 770}
+  ],
+  "routes": [
+
+  ],
+  "middlewares": [
+
+  ]
+}

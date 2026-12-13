@@ -1,0 +1,37 @@
+{
+  "name": "queue",
+  "version": "0.1.0",
+  "category": "Async & Mail",
+  "description": "Database & Redis job queues, retries, failed jobs, task scheduler",
+  "readme": "# `asmvel/queue`\n\nBackground job queue and cron-style task scheduler backed by **database** or **Redis** (`QUEUE_CONNECTION=database|redis`), with exponential retry backoff, dead-letter `failed_jobs`, named queues (`--queue=mail,default`), and graceful worker shutdown.\n\n## Install\n\n```bash\nanvil package:add queue\n```\n\n## CLI Commands\n\n- `anvil queue:work [--once] [--queue=name]` — Process queued jobs.\n- `anvil queue:failed` — List failed jobs.\n- `anvil queue:retry <id|all>` / `anvil queue:forget <id>` / `anvil queue:flush`\n- `anvil schedule:list` / `anvil schedule:run`\n",
+  "depends": ["core", "database", "redis"],
+  "libs": [],
+  "files": ["queue.s"],
+  "lines": 814,
+  "symbol_count": 6,
+  "macro_count": 0,
+  "command_count": 0,
+  "path": "packages/queue",
+  "docs_url": "registry/docs/queue.json",
+  "install": "anvil package:add queue",
+  "symbols": [
+    {"name": "av_dispatch", "doc": "================================================================ dispatch == av_dispatch(rdi = job name C string, rsi = payload, rdx = len) -> rax = 0 ok", "file": "packages/queue/queue.s", "line": 144},
+    {"name": "av_dispatch_on", "doc": "dispatch(...)->onQueue(q): av_dispatch_on(rdi = queue C string, rsi = job, rdx = payload, rcx = len)", "file": "packages/queue/queue.s", "line": 153},
+    {"name": "av_queue_work", "doc": "============================================================== queue:work == av_queue_work(rdi = 1 to stop when the queue is empty)", "file": "packages/queue/queue.s", "line": 250},
+    {"name": "av_schedule_list", "doc": "schedule:list", "file": "packages/queue/queue.s", "line": 668},
+    {"name": "av_schedule_work", "doc": "schedule:work - check every second, run due tasks", "file": "packages/queue/queue.s", "line": 786},
+    {"name": "av_schedule_run", "doc": "schedule:run - run tasks due this minute-aligned instant once (cron entry point)", "file": "packages/queue/queue.s", "line": 803}
+  ],
+  "macros": [
+
+  ],
+  "commands": [
+
+  ],
+  "routes": [
+
+  ],
+  "middlewares": [
+
+  ]
+}

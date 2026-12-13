@@ -102,6 +102,36 @@ av_pal_poll_ctl:
     syscall
     ret
 
+### Rename file or directory atomically via Linux rename syscall
+.globl av_pal_rename
+av_pal_rename:
+    mov eax, 82                       # SYS_rename
+    syscall
+    ret
+
+### Zero-copy kernel file-to-socket transfer via Linux sendfile(2)
+# av_pal_sendfile(edi=out_fd, esi=in_fd, rdx=offset_ptr, rcx=count) -> rax
+.globl av_pal_sendfile
+av_pal_sendfile:
+    mov r10, rcx
+    mov eax, 40                       # SYS_sendfile
+    syscall
+    ret
+
+### High-resolution monotonic clock in nanoseconds (CLOCK_MONOTONIC)
+.globl av_pal_clock_ns
+av_pal_clock_ns:
+    sub rsp, 24
+    mov eax, SYS_clock_gettime
+    mov edi, 1                        # CLOCK_MONOTONIC
+    mov rsi, rsp
+    syscall
+    mov rax, [rsp]
+    imul rax, rax, 1000000000
+    add rax, [rsp + 8]
+    add rsp, 24
+    ret
+
 # av_pal_poll_wait(edi=epfd, rsi=events, edx=maxevents, ecx=timeout_ms) -> rax
 .globl av_pal_poll_wait
 av_pal_poll_wait:

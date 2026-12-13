@@ -16,6 +16,16 @@
 .weak __stop_asmvel_commands
 .weak av_db_driver_name
 .weak av_compiled_views_count
+.weak av_tls_client_wrap
+.weak av_tls_read
+.weak av_tls_write_all
+.weak av_tls_close
+
+.equ AI_RX_CAP, 65536
+
+.bss
+.balign 16
+ai_rx_buf:     .skip AI_RX_CAP
 
 command "ai:diagnose", cmd_ai_diagnose, "Collect secret-scrubbed AI diagnostic bundle [--json] [--out=FILE] [--send]"
 route GET, "/_ai/context", ai_context_endpoint, "ai.context"
@@ -428,58 +438,34 @@ cmd_ai_diagnose:
     call av_print_cstr
     xor eax, eax
     jmp 9f
-1:  # Check --send (Omarchy-style send diagnostic bundle directly to configured AI endpoint)
+1:  # Check --send: send diagnostic bundle directly to configured AI_API_URL in pure x86-64 assembly
     cstr rdi, "--send"
     call av_has_flag
     test eax, eax
     jz 2f
-    # Write bundle to /tmp/asmvel-diag.json and invoke curl to AI_API_URL (OpenAI/Ollama/Anthropic compatible)
-    cstr rdi, "/tmp/asmvel-diag.json"
-    lea rsi, [rip + av_out_buf]
-    mov rdx, [rip + av_out_len]
-    call av_write_file
     cstr rdi, "AI_API_URL"
     call av_env
     test rdx, rdx
     jnz 11f
-    cstr rdi, "  WARN  Set AI_API_URL (e.g. http://127.0.0.1:11434/v1/chat/completions or https://api.openai.com/v1/chat/completions) and AI_API_KEY / AI_MODEL.\n  INFO  Scrubbed bundle saved to /tmp/asmvel-diag.json — paste or pipe it to any AI assistant.\n"
+    cstr rdi, "  WARN  Set AI_API_URL (e.g. http://127.0.0.1:11434/v1/chat/completions or https://api.openai.com/v1/chat/completions) and AI_API_KEY / AI_MODEL.\n"
     call av_print_cstr
     xor eax, eax
     jmp 9f
-11: cstr rdi, "  INFO  Sending scrubbed diagnostic bundle to AI_API_URL...\n"
+11: # Save diagnostic JSON to arena, then build OpenAI/Ollama-compatible JSON payload
+    mov r12, rax                      # url_p
+    mov r13, rdx                      # url_l
+    lea rdi, [rip + av_out_buf]
+    mov rsi, [rip + av_out_len]
+    call av_dup                       # rax=diag_p, rdx=diag_l
+    mov rbx, rax
+    mov [rsp], rdx                    # save diag_l
+    cstr rdi, "  INFO  Sending scrubbed diagnostic bundle to AI_API_URL (native TLS 1.3 / HTTP)...\n"
     call av_print_cstr
-    # Fork python3/curl helper? Pure clean exec to curl with payload via sh -c
-    mov eax, SYS_fork
-    syscall
-    test rax, rax
-    js 9f
-    jnz 12f
-    # child
-    sub rsp, 32
-    cstr rax, "/bin/sh"
-    mov [rsp], rax
-    cstr rax, "sh"
-    mov [rsp + 8], rax
-    cstr rax, "-c"
-    mov [rsp + 16], rax
-    cstr rax, "python3 -c 'import os,json,urllib.request; diag=open(\"/tmp/asmvel-diag.json\").read(); body=json.dumps({\"model\":os.environ.get(\"AI_MODEL\",\"gpt-4o-mini\"),\"messages\":[{\"role\":\"system\",\"content\":\"You are an Asmvel x86-64 assembly framework diagnostics expert. Analyze this scrubbed diagnostic bundle concisely.\"},{\"role\":\"user\",\"content\":diag}]}).encode(); hdrs={\"Content-Type\":\"application/json\"}; k=os.environ.get(\"AI_API_KEY\"); hdrs.update({\"Authorization\":\"Bearer \"+k} if k else {}); req=urllib.request.Request(os.environ[\"AI_API_URL\"],data=body,headers=hdrs); resp=json.loads(urllib.request.urlopen(req,timeout=30).read()); print(resp[\"choices\"][0][\"message\"][\"content\"])'"
-    mov [rsp + 24], rax
-    mov qword ptr [rsp + 32], 0
-    mov rdi, [rsp]
-    mov rsi, rsp
-    mov rdx, [rip + av_envp]
-    mov eax, 59
-    syscall
-    mov eax, SYS_exit_group
-    mov edi, 1
-    syscall
-12: mov rdi, rax
-    lea rsi, [rsp]
-    xor edx, edx
-    xor r10d, r10d
-    mov eax, SYS_wait4
-    syscall
-    xor eax, eax
+    mov rdi, r12
+    mov rsi, r13
+    mov rdx, rbx
+    mov rcx, [rsp]
+    call ai_post_bundle
     jmp 9f
 2:  # Default: print JSON (or prompt-framed markdown unless --json)
     cstr rdi, "--json"
@@ -504,6 +490,299 @@ cmd_ai_diagnose:
     call av_print_cstr
     xor eax, eax
 9:  add rsp, 16
+    pop r13
+    pop r12
+    pop rbx
+    ret
+
+# Pure x86-64 assembly HTTP/HTTPS POST client for `ai:diagnose --send`
+# ai_post_bundle(rdi=url_p, rsi=url_l, rdx=diag_p, rcx=diag_l) -> eax = 0 ok / 1 err
+ai_post_bundle:
+    push rbx
+    push r12
+    push r13
+    push r14
+    push r15
+    push rbp
+    sub rsp, 120
+    # 6 pushes + ret = 56; 56 + 120 = 176 (16-byte aligned)
+    # [0] url_p, [8] url_l, [16] diag_p, [24] diag_l, [32] use_tls
+    # [40] host_cstr, [48] port_cstr, [56] path_cstr, [64] body_p, [72] body_l
+    # [80] hdr_p, [88] hdr_l, [96] fd, [104] ssl
+    mov [rsp + 0], rdi
+    mov [rsp + 8], rsi
+    mov [rsp + 16], rdx
+    mov [rsp + 24], rcx
+    mov qword ptr [rsp + 32], 0
+    mov qword ptr [rsp + 96], -1
+    mov qword ptr [rsp + 104], 0
+
+    # Parse scheme: https:// or http://
+    mov r12, rdi
+    mov r13, rsi
+    cstr rdx, "https://"
+    call av_starts_with
+    test eax, eax
+    jz 10f
+    mov qword ptr [rsp + 32], 1
+    add r12, 8
+    sub r13, 8
+    cstr rax, "443"
+    mov [rsp + 48], rax
+    jmp 12f
+10: mov rdi, r12
+    mov rsi, r13
+    cstr rdx, "http://"
+    call av_starts_with
+    test eax, eax
+    jz .Laip_badurl
+    add r12, 7
+    sub r13, 7
+    cstr rax, "80"
+    mov [rsp + 48], rax
+12: # Split authority and path at first '/'
+    xor rcx, rcx
+13: cmp rcx, r13
+    jae 14f
+    cmp byte ptr [r12 + rcx], '/'
+    je 14f
+    inc rcx
+    jmp 13b
+14: mov r14, rcx                      # authority len
+    cmp rcx, r13
+    jae 15f
+    lea rdi, [r12 + rcx]
+    mov rsi, r13
+    sub rsi, rcx
+    call av_dup
+    mov [rsp + 56], rax
+    jmp 16f
+15: cstr rax, "/"
+    mov [rsp + 56], rax
+16: # Split host[:port] in r12[0..r14)
+    xor rcx, rcx
+17: cmp rcx, r14
+    jae 18f
+    cmp byte ptr [r12 + rcx], ':'
+    je 18f
+    inc rcx
+    jmp 17b
+18: mov rdi, r12
+    mov rsi, rcx
+    push rcx
+    sub rsp, 8
+    call av_dup
+    add rsp, 8
+    pop rcx
+    mov [rsp + 40], rax               # host_cstr
+    cmp rcx, r14
+    jae 19f
+    lea rdi, [r12 + rcx + 1]
+    mov rsi, r14
+    sub rsi, rcx
+    dec rsi
+    call av_dup
+    mov [rsp + 48], rax               # port_cstr
+19: # Build OpenAI/Ollama chat completions JSON body into av_out_buf
+    call av_out_reset
+    call av_json_begin_obj
+    cstr rdi, "model"
+    call av_json_key
+    cstr rdi, "AI_MODEL"
+    cstr rsi, "gpt-4o-mini"
+    call av_env_or
+    mov rbx, rax
+    mov rdi, rbx
+    call av_strlen
+    mov rdi, rbx
+    mov rsi, rax
+    call av_json_str
+    cstr rdi, "messages"
+    call av_json_key
+    call av_json_begin_arr
+    call av_json_begin_obj
+    cstr rdi, "role"
+    call av_json_key
+    strlit rdi, rsi, "system"
+    call av_json_str
+    cstr rdi, "content"
+    call av_json_key
+    strlit rdi, rsi, "You are an Asmvel x86-64 assembly framework diagnostics expert. Analyze this scrubbed diagnostic bundle concisely."
+    call av_json_str
+    call av_json_end_obj
+    call av_json_begin_obj
+    cstr rdi, "role"
+    call av_json_key
+    strlit rdi, rsi, "user"
+    call av_json_str
+    cstr rdi, "content"
+    call av_json_key
+    mov rdi, [rsp + 16]
+    mov rsi, [rsp + 24]
+    call av_json_str
+    call av_json_end_obj
+    call av_json_end_arr
+    call av_json_end_obj
+
+    lea rdi, [rip + av_out_buf]
+    mov rsi, [rip + av_out_len]
+    call av_dup
+    mov [rsp + 64], rax               # body_p
+    mov [rsp + 72], rdx               # body_l
+
+    # Build HTTP/1.1 POST request headers
+    call av_sb_reset
+    cstr rdi, "POST "
+    call av_sb_cstr
+    mov rdi, [rsp + 56]
+    call av_sb_cstr
+    cstr rdi, " HTTP/1.1\r\nHost: "
+    call av_sb_cstr
+    mov rdi, [rsp + 40]
+    call av_sb_cstr
+    cstr rdi, "\r\nUser-Agent: Asmvel/0.1.0\r\nContent-Type: application/json\r\nConnection: close\r\n"
+    call av_sb_cstr
+    cstr rdi, "AI_API_KEY"
+    call av_env
+    test rdx, rdx
+    jz 20f
+    push rax
+    push rdx
+    cstr rdi, "Authorization: Bearer "
+    call av_sb_cstr
+    pop rsi
+    pop rdi
+    call av_sb_mem
+    cstr rdi, "\r\n"
+    call av_sb_cstr
+20: cstr rdi, "Content-Length: "
+    call av_sb_cstr
+    mov rdi, [rsp + 72]
+    call av_sb_int
+    cstr rdi, "\r\n\r\n"
+    call av_sb_cstr
+    call av_sb_finish
+    mov [rsp + 80], rax
+    mov [rsp + 88], rdx
+
+    # Connect TCP (+ native TLS 1.3 if https://)
+    mov rdi, [rsp + 40]
+    mov rsi, [rsp + 48]
+    mov edx, 30
+    call av_tcp_connect
+    test rax, rax
+    js .Laip_neterr
+    mov [rsp + 96], rax
+    cmp qword ptr [rsp + 32], 0
+    je .Laip_tcp
+    mov rcx, [rip + av_tls_client_wrap@GOTPCREL]
+    test rcx, rcx
+    jz .Laip_neterr
+    mov rdi, rax
+    mov rsi, [rsp + 40]
+    mov edx, 1
+    call rcx
+    test rax, rax
+    jz .Laip_neterr
+    mov [rsp + 104], rax
+    mov rdi, rax
+    mov rsi, [rsp + 80]
+    mov rdx, [rsp + 88]
+    call av_tls_write_all
+    mov rdi, [rsp + 104]
+    mov rsi, [rsp + 64]
+    mov rdx, [rsp + 72]
+    call av_tls_write_all
+    xor r12d, r12d
+31: mov rdi, [rsp + 104]
+    lea rsi, [rip + ai_rx_buf]
+    add rsi, r12
+    mov edx, AI_RX_CAP - 1
+    sub edx, r12d
+    jle .Laip_done_io
+    cmp edx, 16384
+    jbe 32f
+    mov edx, 16384
+32: call av_tls_read
+    test eax, eax
+    jle .Laip_done_io
+    movsxd rax, eax
+    add r12, rax
+    jmp 31b
+
+.Laip_tcp:
+    mov rdi, [rsp + 96]
+    mov rsi, [rsp + 80]
+    mov rdx, [rsp + 88]
+    call av_write_all
+    mov rdi, [rsp + 96]
+    mov rsi, [rsp + 64]
+    mov rdx, [rsp + 72]
+    call av_write_all
+    xor r12d, r12d
+33: mov eax, SYS_read
+    mov rdi, [rsp + 96]
+    lea rsi, [rip + ai_rx_buf]
+    add rsi, r12
+    mov edx, AI_RX_CAP - 1
+    sub edx, r12d
+    jle .Laip_done_io
+    syscall
+    cmp rax, -4
+    je 33b
+    test rax, rax
+    jle .Laip_done_io
+    add r12, rax
+    jmp 33b
+
+.Laip_done_io:
+    mov rdi, [rsp + 104]
+    test rdi, rdi
+    jz 34f
+    call av_tls_close
+34: mov rdi, [rsp + 96]
+    test rdi, rdi
+    js 35f
+    mov eax, SYS_close
+    syscall
+35: # Split HTTP headers/body at \r\n\r\n and print response body
+    lea rdi, [rip + ai_rx_buf]
+    mov rsi, r12
+    strlit rdx, rcx, "\r\n\r\n"
+    call av_find
+    test rax, rax
+    js 36f
+    lea rsi, [rip + ai_rx_buf + 4]
+    add rsi, rax
+    mov rdx, r12
+    sub rdx, rax
+    sub rdx, 4
+    mov edi, 1
+    call av_write_all
+    cstr rdi, "\n"
+    call av_print_cstr
+36: xor eax, eax
+    jmp .Laip_ret
+
+.Laip_badurl:
+    cstr rdi, "  ERROR  AI_API_URL must start with http:// or https://\n"
+    call av_print_cstr
+    mov eax, 1
+    jmp .Laip_ret
+.Laip_neterr:
+    mov rdi, [rsp + 96]
+    test rdi, rdi
+    js 39f
+    mov eax, SYS_close
+    syscall
+39: cstr rdi, "  ERROR  Failed to connect or complete TLS handshake with AI_API_URL.\n"
+    call av_print_cstr
+    mov eax, 1
+.Laip_ret:
+    add rsp, 120
+    pop rbp
+    pop r15
+    pop r14
     pop r13
     pop r12
     pop rbx

@@ -1,0 +1,394 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Package Registry &amp; API Docs (docs.rs) — Asmvel v0.1.0</title>
+<meta name="description" content="Official Asmvel package registry with built-in package READMEs, self-generated docs.rs-style assembly API reference via anvil doc, and direct GitHub package imports.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/site.css">
+<style>
+.reg-hero { border-bottom: 1px solid var(--border); padding: 48px 0 38px; }
+.reg-hero h1 { margin: 10px 0 12px; font-size: clamp(2rem, 3.6vw, 2.9rem); font-weight: 700; letter-spacing: -0.035em; }
+.reg-hero p { margin: 0 0 22px; color: var(--fg-muted); max-width: 68ch; font-size: 16px; }
+.search-bar { display: flex; gap: 10px; max-width: 680px; }
+.search-input {
+  flex: 1; padding: 11px 14px; border: 1px solid var(--border-strong); border-radius: 5px;
+  background: var(--bg); color: var(--fg); font: 15px/1 var(--sans);
+}
+.search-input:focus { outline: none; border-color: var(--red); }
+.cat-row { display: flex; flex-wrap: wrap; gap: 8px; margin: 22px 0 18px; align-items: center; }
+.cat-btn {
+  background: var(--bg-subtle); border: 1px solid var(--border); border-radius: 4px;
+  padding: 6px 12px; font: 500 12.5px/1 var(--sans); color: var(--fg-muted); cursor: pointer;
+}
+.cat-btn.active { background: var(--fg); color: var(--bg); border-color: var(--fg); }
+.pkg-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+.pkg-card {
+  border: 1px solid var(--border); border-radius: 6px; padding: 16px 18px;
+  background: var(--bg); display: flex; flex-direction: column; justify-content: space-between; gap: 12px;
+  cursor: pointer; transition: border-color 0.14s ease;
+}
+.pkg-card:hover { border-color: var(--red); }
+.pkg-card-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.pkg-name { font: 700 15.5px/1.2 var(--mono); color: var(--fg); }
+.pkg-ver { font: 500 11.5px/1 var(--mono); color: var(--fg-faint); }
+.pkg-desc { margin: 6px 0 0; font-size: 13.5px; color: var(--fg-muted); line-height: 1.5; }
+.pkg-meta { display: flex; flex-wrap: wrap; gap: 6px; padding-top: 10px; border-top: 1px solid var(--border); align-items: center; justify-content: space-between; }
+
+/* Detail / docs.rs View */
+.detail-view { display: none; padding: 36px 0 72px; }
+.detail-view.active { display: block; }
+.browse-view.hidden { display: none; }
+.detail-grid { display: grid; grid-template-columns: minmax(0, 1fr) 310px; gap: 32px; align-items: start; }
+.detail-aside {
+  border: 1px solid var(--border); border-radius: 6px; padding: 18px; background: var(--bg-subtle);
+  display: grid; gap: 14px; font-size: 13.5px;
+}
+.detail-aside h4 { margin: 0 0 6px; font: 600 11px/1 var(--mono); text-transform: uppercase; letter-spacing: 0.06em; color: var(--fg-faint); }
+.sym-row {
+  padding: 12px 14px; border-bottom: 1px solid var(--border);
+  display: flex; justify-content: space-between; gap: 12px; align-items: flex-start;
+}
+.sym-row:last-child { border-bottom: 0; }
+.sym-name { font: 600 13.5px/1.3 var(--mono); color: var(--fg); }
+.sym-doc { font-size: 13px; color: var(--fg-muted); margin-top: 3px; }
+.sym-loc { font: 11.5px/1.3 var(--mono); color: var(--red); white-space: nowrap; }
+.dep-chip {
+  display: inline-block; padding: 3px 8px; margin: 2px 4px 2px 0; border-radius: 3px;
+  background: var(--bg); border: 1px solid var(--border); font: 500 12px/1 var(--mono); cursor: pointer;
+}
+.dep-chip:hover { border-color: var(--red); color: var(--red); }
+
+@media (max-width: 1024px) {
+  .pkg-grid { grid-template-columns: repeat(2, 1fr); }
+  .detail-grid { grid-template-columns: 1fr; }
+}
+@media (max-width: 640px) { .pkg-grid { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="topbar-inner">
+    <a class="brand" href="../">
+      <span class="brand-mark"><svg width="14" height="14" viewBox="0 0 16 16" fill="none"><path d="M2 5h12l-2 4H6l-1.5 3H13v2H3v-2l1.5-3L2 5z" fill="currentColor"/></svg></span>
+      <span>Asmvel</span>
+      <span class="brand-ver">v0.1.0</span>
+    </a>
+    <nav class="topnav">
+      <a href="../">Overview</a>
+      <a href="../docs/">Docs</a>
+      <a href="../benchmarks/">Benchmarks</a>
+      <a class="active" href="./">Packages</a>
+      <a href="../skills/">AI &amp; Skills</a>
+    </nav>
+    <div class="top-actions">
+      <button class="btn-ghost" id="themeBtn" type="button">Dark</button>
+      <a class="btn-primary" href="#publish" onclick="showPublish(event)">Publish a Package</a>
+    </div>
+  </div>
+</header>
+
+<section class="reg-hero grid-bg">
+  <div class="wrap">
+    <div class="eyebrow">Package Registry + Self-Generated API Docs &middot; Direct GitHub Imports</div>
+    <h1>Asmvel Registry</h1>
+    <p>
+      Browse all <strong>20 official packages</strong> with package READMEs and native <code>anvil doc</code> self-generated assembly API docs, or pull any third-party package directly from GitHub: <code>anvil package:install github.com/owner/repo@v0.1.0</code>.
+    </p>
+    <div class="search-bar">
+      <input class="search-input" id="pkgSearch" type="search" placeholder="Search packages, symbols, protocols (e.g. s3, inertia, http3, redis, grpc)...">
+      <a class="btn-outline" href="../registry/index.json" target="_blank" rel="noopener">index.json</a>
+    </div>
+    <div class="hero-trust" id="regStats" style="margin-top:16px;display:flex;gap:18px;font:12px/1.4 var(--mono);color:var(--fg-faint)">
+      <span>Loading registry...</span>
+    </div>
+  </div>
+</section>
+
+<main class="wrap">
+  <!-- Browse View -->
+  <div class="browse-view" id="browseView" style="padding:24px 0 72px">
+    <div class="cat-row" id="catRow"></div>
+    <div class="pkg-grid" id="pkgGrid"></div>
+
+    <!-- Publish Your Own Package (npmjs / cargo + direct GitHub like Go) -->
+    <section id="publish" style="margin-top:56px;padding-top:40px;border-top:1px solid var(--border)">
+      <div class="sec-kicker">Create &amp; Share Packages</div>
+      <h2 class="sec-title">Publish your own assembly package (Direct GitHub or Registry)</h2>
+      <p class="sec-lead">
+        Any public GitHub repository with a <code>package.conf</code> and <code>README.md</code> is immediately installable with zero approval step. Document symbols and macros with <code>###</code> comments right in your assembly source and run <code>anvil doc</code> to build searchable API documentation.
+      </p>
+      <div class="code-window">
+        <div class="code-tabs">
+          <div class="code-tab-list">
+            <button class="code-tab active" data-group="pub" data-tab="create" type="button">1. Create &amp; Document</button>
+            <button class="code-tab" data-group="pub" data-tab="direct" type="button">2. Direct GitHub Import</button>
+            <button class="code-tab" data-group="pub" data-tab="conf" type="button">3. package.conf</button>
+          </div>
+        </div>
+        <pre class="code-body code-pane active" data-group="pub" data-pane="create"># Scaffold a new assembly package (generates package.conf, README.md, and ### starter .s):
+anvil package:new asmvel-stripe
+anvil doc asmvel-stripe          # preview README &amp; docs in terminal
+anvil doc                        # generate JSON API docs from ### comments &amp; READMEs
+cd packages/asmvel-stripe
+git init &amp;&amp; git add -A &amp;&amp; git commit -m "Initial v0.1.0"
+git tag v0.1.0 &amp;&amp; git push -u origin master --tags</pre>
+        <pre class="code-body code-pane" data-group="pub" data-pane="direct"># Anyone can install directly from GitHub (with optional @tag or @branch):
+anvil package:install github.com/yourname/asmvel-stripe@v0.1.0
+
+# Or declare it straight in asmvel.packages:
+framework_git = https://github.com/Jordan-Hall/asmvel.git
+packages = pal core http database github.com/yourname/asmvel-stripe@v0.1.0</pre>
+        <pre class="code-body code-pane" data-group="pub" data-pane="conf"># package.conf (at repository root)
+name = asmvel-stripe
+version = 0.1.0
+description = Pure x86-64 Stripe Checkout &amp; Webhook signature verification
+deps = core,crypto,tls,http
+libs =</pre>
+      </div>
+    </section>
+  </div>
+
+  <!-- Package Detail & Built-in docs.rs API Explorer -->
+  <div class="detail-view" id="detailView">
+    <div style="margin-bottom:20px">
+      <button class="btn-ghost" type="button" onclick="closeDetail()">&larr; All Packages</button>
+    </div>
+    <div class="detail-grid">
+      <div>
+        <div style="display:flex;align-items:baseline;gap:12px;flex-wrap:wrap">
+          <h2 id="dName" style="margin:0;font:700 2rem/1.1 var(--mono)"></h2>
+          <span class="badge red" id="dVer"></span>
+          <span class="badge" id="dCat"></span>
+        </div>
+        <p id="dDesc" style="margin:10px 0 20px;color:var(--fg-muted);font-size:15.5px"></p>
+
+        <div class="code-window" style="margin-bottom:22px">
+          <div class="code-tabs">
+            <div class="code-tab-list">
+              <button class="code-tab active" id="tabReadme" type="button" onclick="switchDocTab('readme')">README</button>
+              <button class="code-tab" id="tabSymbols" type="button" onclick="switchDocTab('symbols')">API Symbols</button>
+              <button class="code-tab" id="tabMacros" type="button" onclick="switchDocTab('macros')">DSL Macros</button>
+              <button class="code-tab" id="tabCmds" type="button" onclick="switchDocTab('commands')">CLI &amp; Routes</button>
+            </div>
+            <input id="symFilter" type="search" placeholder="Filter symbols..." style="background:#09090b;border:1px solid #27272a;color:#fafafa;padding:5px 9px;border-radius:4px;font:12px var(--mono)">
+          </div>
+          <div id="dSymbolsBox" style="background:var(--bg);max-height:660px;overflow-y:auto"></div>
+        </div>
+      </div>
+
+      <aside class="detail-aside">
+        <div>
+          <h4>Install via anvil</h4>
+          <div style="display:flex;gap:6px;align-items:center">
+            <code id="dInstall" style="flex:1;padding:7px 9px;font-size:12px;overflow-x:auto"></code>
+            <button class="copy-btn" type="button" onclick="copyText(this, document.getElementById('dInstall').textContent)">Copy</button>
+          </div>
+        </div>
+        <div>
+          <h4>Direct GitHub Import</h4>
+          <code id="dGit" style="display:block;padding:7px 9px;font-size:11.5px;word-break:break-all"></code>
+        </div>
+        <div>
+          <h4>Terminal Docs</h4>
+          <code id="dDocCmd" style="display:block;padding:7px 9px;font-size:11.5px"></code>
+        </div>
+        <div>
+          <h4>Dependencies</h4>
+          <div id="dDeps"></div>
+        </div>
+        <div>
+          <h4>Native Shared Libraries</h4>
+          <div id="dLibs"></div>
+        </div>
+        <div>
+          <h4>Source Files</h4>
+          <div id="dFiles" style="display:grid;gap:4px;font:12px/1.4 var(--mono)"></div>
+        </div>
+        <div>
+          <h4>Metrics</h4>
+          <div id="dMetrics" style="font:12.5px/1.6 var(--mono);color:var(--fg-muted)"></div>
+        </div>
+      </aside>
+    </div>
+  </div>
+</main>
+
+<footer>
+  <div class="footer-bottom" style="margin-top:0;padding-top:0;border-top:0">
+    <span><strong>Asmvel v0.1.0</strong> &middot; Official Package Registry &amp; docs.rs</span>
+    <span style="display:flex;gap:16px"><a href="../">Overview</a><a href="../docs/">Docs</a><a href="../benchmarks/">Benchmarks</a><a href="../skills/">AI &amp; Skills</a></span>
+  </div>
+</footer>
+
+<script src="../assets/site.js"></script>
+<script>
+const GH_BLOB = 'https://github.com/Jordan-Hall/asmvel/blob/master/';
+let allPkgs = [], activeCat = 'All', currentDoc = null, currentTab = 'symbols';
+
+function renderGrid() {
+  const q = (document.getElementById('pkgSearch').value || '').trim().toLowerCase();
+  const list = allPkgs.filter(p => {
+    if (activeCat !== 'All' && p.category !== activeCat) return false;
+    if (!q) return true;
+    return (p.name + ' ' + p.description + ' ' + p.category + ' ' + (p.libs || []).join(' ')).toLowerCase().includes(q);
+  });
+  document.getElementById('pkgGrid').innerHTML = list.map(p => `
+    <div class="pkg-card" onclick="openDetail('${p.name}')">
+      <div>
+        <div class="pkg-card-head">
+          <span class="pkg-name">${p.name}</span>
+          <span class="pkg-ver">v${p.version}</span>
+        </div>
+        <p class="pkg-desc">${p.description}</p>
+      </div>
+      <div class="pkg-meta">
+        <span class="badge">${p.symbol_count} symbols &middot; ${p.lines.toLocaleString()} LOC</span>
+        <span style="font:600 12px/1 var(--mono);color:var(--red)">docs &rarr;</span>
+      </div>
+    </div>
+  `).join('');
+}
+
+function openDetail(name) {
+  location.hash = 'pkg=' + encodeURIComponent(name);
+  document.getElementById('browseView').classList.add('hidden');
+  document.getElementById('detailView').classList.add('active');
+  fetch(`../registry/docs/${name}.json`)
+    .then(r => r.json())
+    .then(d => {
+      currentDoc = d;
+      document.getElementById('dName').textContent = d.name;
+      document.getElementById('dVer').textContent = 'v' + d.version;
+      document.getElementById('dCat').textContent = d.category;
+      document.getElementById('dDesc').textContent = d.description;
+      document.getElementById('dInstall').textContent = d.install;
+      document.getElementById('dGit').textContent = `github.com/Jordan-Hall/asmvel/${d.path}@v${d.version}`;
+      document.getElementById('dDocCmd').textContent = `anvil doc ${d.name}`;
+      document.getElementById('dDeps').innerHTML = (d.depends && d.depends.length)
+        ? d.depends.map(x => `<span class="dep-chip" onclick="openDetail('${x}')">${x}</span>`).join('')
+        : '<span class="badge ok">zero package deps</span>';
+      document.getElementById('dLibs').innerHTML = (d.libs && d.libs.length)
+        ? d.libs.map(l => `<span class="badge">${l}</span>`).join(' ')
+        : '<span class="badge ok">zero external libs</span>';
+      document.getElementById('dFiles').innerHTML = (d.files || []).map(f =>
+        `<a href="${GH_BLOB}${d.path}/${f}" target="_blank" rel="noopener" style="color:var(--red)">${f} &nearr;</a>`
+      ).join('');
+      document.getElementById('dMetrics').innerHTML =
+        `${d.lines.toLocaleString()} lines of assembly<br>${d.symbol_count} exported symbols<br>${d.macro_count} DSL macros &middot; ${d.command_count} CLI cmds`;
+      document.getElementById('tabSymbols').textContent = `API Symbols (${d.symbols.length})`;
+      document.getElementById('tabMacros').textContent = `DSL Macros (${d.macros.length})`;
+      document.getElementById('tabCmds').textContent = `CLI & Routes (${d.commands.length + d.routes.length + d.middlewares.length})`;
+      switchDocTab(d.readme ? 'readme' : 'symbols');
+      window.scrollTo({ top: 0, behavior: 'instant' });
+    });
+}
+
+window.closeDetail = () => {
+  history.pushState('', document.title, location.pathname);
+  document.getElementById('detailView').classList.remove('active');
+  document.getElementById('browseView').classList.remove('hidden');
+};
+window.showPublish = (e) => {
+  closeDetail();
+};
+
+window.switchDocTab = (tab) => {
+  currentTab = tab;
+  ['tabReadme', 'tabSymbols', 'tabMacros', 'tabCmds'].forEach(id => document.getElementById(id).classList.remove('active'));
+  const map = { readme: 'tabReadme', symbols: 'tabSymbols', macros: 'tabMacros', commands: 'tabCmds' };
+  document.getElementById(map[tab] || 'tabSymbols').classList.add('active');
+  renderDocItems();
+};
+
+function renderMd(md) {
+  const esc = s => s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  const blocks = [];
+  let src = (md || '').replace(/```(\w*)\n([\s\S]*?)```/g, (_, lang, code) => {
+    const idx = blocks.push(`<pre style="background:#0c0c0e;color:#e4e4e7;padding:14px 16px;border-radius:5px;overflow-x:auto;font:12.5px/1.6 var(--mono);margin:12px 0">${esc(code.trimEnd())}</pre>`) - 1;
+    return `\x00BLK${idx}\x00`;
+  });
+  let html = esc(src)
+    .replace(/^### (.+)$/gm, '<h4 style="margin:18px 0 6px;font-size:14.5px">$1</h4>')
+    .replace(/^## (.+)$/gm, '<h3 style="margin:22px 0 8px;font-size:16.5px;border-bottom:1px solid var(--border);padding-bottom:6px">$1</h3>')
+    .replace(/^# (.+)$/gm, '<h2 style="margin:0 0 12px;font-size:20px">$1</h2>')
+    .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
+    .replace(/`([^`]+)`/g, '<code>$1</code>')
+    .replace(/^- (.+)$/gm, '<li style="margin:4px 0">$1</li>')
+    .replace(/(<li[\s\S]*?<\/li>)/g, '<ul style="margin:8px 0 12px;padding-left:20px">$1</ul>')
+    .replace(/\n\n+/g, '</p><p style="margin:10px 0;color:var(--fg-muted);line-height:1.65">');
+  html = `<div style="padding:22px 24px;font-size:14px;line-height:1.65"><p style="margin:0 0 10px;color:var(--fg-muted)">${html}</p></div>`;
+  return html.replace(/\x00BLK(\d+)\x00/g, (_, i) => blocks[+i]);
+}
+
+function renderDocItems() {
+  if (!currentDoc) return;
+  if (currentTab === 'readme') {
+    document.getElementById('dSymbolsBox').innerHTML = currentDoc.readme
+      ? renderMd(currentDoc.readme)
+      : '<div style="padding:20px;color:var(--fg-faint);font-size:13px">No README.md found for this package.</div>';
+    return;
+  }
+  const q = (document.getElementById('symFilter').value || '').trim().toLowerCase();
+  let rows = [];
+  if (currentTab === 'symbols') {
+    rows = currentDoc.symbols.filter(s => !q || (s.name + ' ' + s.doc).toLowerCase().includes(q)).map(s => `
+      <div class="sym-row">
+        <div><div class="sym-name">fn ${s.name}</div><div class="sym-doc">${s.doc || 'Exported assembly symbol.'}</div></div>
+        <a class="sym-loc" href="${GH_BLOB}${s.file}#L${s.line}" target="_blank" rel="noopener">${s.file.split('/').pop()}:${s.line} &nearr;</a>
+      </div>`);
+  } else if (currentTab === 'macros') {
+    rows = currentDoc.macros.filter(m => !q || (m.name + ' ' + m.doc).toLowerCase().includes(q)).map(m => `
+      <div class="sym-row">
+        <div><div class="sym-name">${m.name} <span style="color:var(--fg-faint);font-weight:400">${m.params}</span></div><div class="sym-doc">${m.doc || 'Assembly DSL macro.'}</div></div>
+        <a class="sym-loc" href="${GH_BLOB}${m.file}#L${m.line}" target="_blank" rel="noopener">${m.file.split('/').pop()}:${m.line} &nearr;</a>
+      </div>`);
+  } else {
+    const items = [
+      ...currentDoc.commands.map(c => ({ title: `anvil ${c.name}`, doc: c.desc || c.handler, file: c.file, line: c.line })),
+      ...currentDoc.routes.map(r => ({ title: `${r.method} ${r.path}`, doc: `Handler: ${r.handler}`, file: r.file, line: r.line })),
+      ...currentDoc.middlewares.map(m => ({ title: `middleware ${m.name}`, doc: 'Registered global middleware', file: m.file, line: m.line }))
+    ].filter(x => !q || (x.title + ' ' + x.doc).toLowerCase().includes(q));
+    rows = items.map(x => `
+      <div class="sym-row">
+        <div><div class="sym-name">${x.title}</div><div class="sym-doc">${x.doc}</div></div>
+        <a class="sym-loc" href="${GH_BLOB}${x.file}#L${x.line}" target="_blank" rel="noopener">${x.file.split('/').pop()}:${x.line} &nearr;</a>
+      </div>`);
+  }
+  document.getElementById('dSymbolsBox').innerHTML = rows.length ? rows.join('') : '<div style="padding:20px;color:var(--fg-faint);font-size:13px">No entries in this tab.</div>';
+}
+
+document.getElementById('symFilter').addEventListener('input', renderDocItems);
+document.getElementById('pkgSearch').addEventListener('input', renderGrid);
+
+fetch('../registry/index.json')
+  .then(r => r.json())
+  .then(reg => {
+    allPkgs = reg.packages || [];
+    document.getElementById('regStats').innerHTML =
+      `<span>${reg.total_packages} packages</span><span>${reg.total_documented_symbols.toLocaleString()} documented symbols &amp; macros</span><span>${reg.total_assembly_lines.toLocaleString()} lines of assembly</span><span>v${reg.version}</span>`;
+    const cats = ['All', ...new Set(allPkgs.map(p => p.category))];
+    document.getElementById('catRow').innerHTML = cats.map(c =>
+      `<button class="cat-btn ${c === 'All' ? 'active' : ''}" type="button" onclick="setCat('${c}', this)">${c}</button>`
+    ).join('');
+    renderGrid();
+    if (location.hash.startsWith('#pkg=')) openDetail(decodeURIComponent(location.hash.slice(5)));
+  });
+
+window.setCat = (c, btn) => {
+  activeCat = c;
+  document.querySelectorAll('.cat-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  renderGrid();
+};
+window.addEventListener('hashchange', () => {
+  if (location.hash.startsWith('#pkg=')) openDetail(decodeURIComponent(location.hash.slice(5)));
+  else closeDetail();
+});
+</script>
+</body>
+</html>

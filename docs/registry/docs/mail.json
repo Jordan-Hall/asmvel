@@ -1,0 +1,34 @@
+{
+  "name": "mail",
+  "version": "0.1.0",
+  "category": "Async & Mail",
+  "description": "MIME email builder and log/SMTP/SMTPS/STARTTLS transport",
+  "readme": "# `asmvel/mail`\n\nNative MIME email builder (RFC 5322 + quoted-printable HTML) with `log`, plain `smtp`, `smtps` (implicit TLS 1.3), and `starttls` transports plus `AUTH PLAIN` and CRLF header-injection protection.\n\n## Install\n\n```bash\nanvil package:add mail\n```\n\n## Configuration\n\n```env\nMAIL_MAILER=log          # log | smtp | smtps | starttls\nMAIL_HOST=127.0.0.1\nMAIL_PORT=587\nMAIL_USERNAME=\nMAIL_PASSWORD=\nMAIL_FROM_ADDRESS=hello@example.com\nMAIL_FROM_NAME=Asmvel\n```\n",
+  "depends": ["core", "crypto", "tls", "view"],
+  "libs": [],
+  "files": ["mail.s"],
+  "lines": 916,
+  "symbol_count": 3,
+  "macro_count": 0,
+  "command_count": 0,
+  "path": "packages/mail",
+  "docs_url": "registry/docs/mail.json",
+  "install": "anvil package:add mail",
+  "symbols": [
+    {"name": "av_mail_sent", "doc": "", "file": "packages/mail/mail.s", "line": 41},
+    {"name": "av_mail_send", "doc": "------------------------------------------------------------------ public -- rax = 0 sent / -1 failed  <- av_mail_send(rdi = to p, rsi = to l, rdx = subject p, rcx = subject l, r8 = html p, r9 = html l)", "file": "packages/mail/mail.s", "line": 50},
+    {"name": "av_mail_view", "doc": "Mail::to($to)->send(new Mailable): render a view as the HTML body. rax = 0 / -1  <- av_mail_view(rdi = to p, rsi = to l, rdx = subject C string, rcx = view name)", "file": "packages/mail/mail.s", "line": 257}
+  ],
+  "macros": [
+
+  ],
+  "commands": [
+
+  ],
+  "routes": [
+
+  ],
+  "middlewares": [
+
+  ]
+}

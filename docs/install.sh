@@ -54,10 +54,10 @@ else
   fi
   if [ "$PLATFORM" = "linux-x86_64" ] && command -v as >/dev/null 2>&1 && command -v gcc >/dev/null 2>&1; then
     (cd "$INSTALL_DIR/framework" && make anvil && cp anvil "$BIN_DIR/anvil")
-  elif command -v cc >/dev/null 2>&1; then
-    cc -O2 "$INSTALL_DIR/framework/tools/anvil/anvil_portable.c" -o "$BIN_DIR/anvil"
+  elif [ -f "$INSTALL_DIR/framework/tools/anvil/targets/$PLATFORM/anvil.s" ] && command -v cc >/dev/null 2>&1; then
+    cc "$INSTALL_DIR/framework/tools/anvil/targets/$PLATFORM/anvil.s" -o "$BIN_DIR/anvil"
   else
-    echo "  ERROR: Need either a release binary or a C compiler / GNU as." >&2
+    echo "  ERROR: Need either a prebuilt release binary or an assembler/linker (as/cc/clang)." >&2
     exit 1
   fi
   cp -r "$INSTALL_DIR/framework/packages" "$INSTALL_DIR/packages"

@@ -1,0 +1,36 @@
+{
+  "name": "lang",
+  "version": "0.1.0",
+  "category": "Auth & Views",
+  "description": "JSON & nested namespace localization (__(), locale middleware)",
+  "readme": "# `asmvel/lang`\n\nLightweight JSON localization (`lang/<locale>.json`) with placeholder interpolation (`:seconds`, `:attribute`), nested namespace keys, session locale persistence, and automatic `?lang=<code>` / `Accept-Language` middleware.\n\n## Install\n\n```bash\nanvil package:add lang\n```\n\n## Configuration & Usage\n\n```env\nAPP_LOCALE=en\nAPP_FALLBACK_LOCALE=en\nAPP_LOCALES=en,es\n```\n\nIn templates: `@lang('auth.failed')` or `{{ __('welcome') }}`. In assembly: `av_trans(key_p, key_l)`.\n",
+  "depends": ["core", "auth"],
+  "libs": [],
+  "files": ["lang.s"],
+  "lines": 347,
+  "symbol_count": 5,
+  "macro_count": 0,
+  "command_count": 0,
+  "path": "packages/lang",
+  "docs_url": "registry/docs/lang.json",
+  "install": "anvil package:add lang",
+  "symbols": [
+    {"name": "av_locale", "doc": "(rax,rdx) = current locale: av_set_locale > session \"locale\" > APP_LOCALE > en", "file": "packages/lang/lang.s", "line": 55},
+    {"name": "av_set_locale", "doc": "Set the locale for the rest of this request: av_set_locale(rdi = p, rsi = len) rax = 1 if accepted", "file": "packages/lang/lang.s", "line": 93},
+    {"name": "av_trans_find", "doc": "(rax,rdx) = translation of key (rdi,rsi), or (0,0) when no file has it", "file": "packages/lang/lang.s", "line": 245},
+    {"name": "av_trans", "doc": "(rax,rdx) = translation of (rdi,rsi), or the key itself (Laravel's __())", "file": "packages/lang/lang.s", "line": 296},
+    {"name": "av_mw_locale", "doc": "Middleware: ?lang=xx (if listed in APP_LOCALES) is stored in the session; the session locale then applies to every request", "file": "packages/lang/lang.s", "line": 315}
+  ],
+  "macros": [
+
+  ],
+  "commands": [
+
+  ],
+  "routes": [
+
+  ],
+  "middlewares": [
+
+  ]
+}

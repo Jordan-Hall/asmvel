@@ -48,12 +48,12 @@ jobs:
       - name: Assemble & verify linux-aarch64 PAL + build aarch64 anvil
         run: |
           aarch64-linux-gnu-as --fatal-warnings packages/pal/targets/linux-aarch64/pal.s -o /tmp/pal-aarch64.o
-          aarch64-linux-gnu-gcc -O2 -s tools/anvil/anvil_portable.c -o /tmp/anvil-aarch64
+          aarch64-linux-gnu-gcc -no-pie -Wl,-s tools/anvil/targets/linux-aarch64/anvil.s -o /tmp/anvil-aarch64
           file /tmp/pal-aarch64.o /tmp/anvil-aarch64
       - name: Assemble & verify linux-riscv64 PAL + build riscv64 anvil
         run: |
           riscv64-linux-gnu-as --fatal-warnings packages/pal/targets/linux-riscv64/pal.s -o /tmp/pal-riscv64.o
-          riscv64-linux-gnu-gcc -O2 -s tools/anvil/anvil_portable.c -o /tmp/anvil-riscv64
+          riscv64-linux-gnu-gcc -no-pie -Wl,-s tools/anvil/targets/linux-riscv64/anvil.s -o /tmp/anvil-riscv64
           file /tmp/pal-riscv64.o /tmp/anvil-riscv64
 
   macos:
@@ -66,23 +66,27 @@ jobs:
           clang -arch arm64 -c packages/pal/targets/macos-arm64/pal.s -o /tmp/pal-macos-arm64.o
           clang -arch x86_64 -c packages/pal/targets/macos-x86_64/pal.s -o /tmp/pal-macos-x86_64.o
           file /tmp/pal-macos-arm64.o /tmp/pal-macos-x86_64.o
-      - name: Build & verify native macOS anvil CLI
+      - name: Build & verify pure-assembly macOS anvil CLI (arm64 & x86_64)
         run: |
-          clang -O2 tools/anvil/anvil_portable.c -o anvil
-          ./anvil --version
-          ./anvil target:list
-          ./anvil skill:list
+          clang -arch arm64 tools/anvil/targets/macos-arm64/anvil.s -o anvil-arm64
+          clang -arch x86_64 tools/anvil/targets/macos-x86_64/anvil.s -o anvil-x86_64
+          file anvil-arm64 anvil-x86_64
+          ./anvil-arm64 --version
+          ./anvil-arm64 target:list
+          ./anvil-arm64 skill:list
+          ./anvil-arm64 doc core | head -n 5
 
   windows:
     name: Windows x86-64 (PE-COFF PAL + Native anvil.exe)
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Assemble windows-x86_64 PAL & build native anvil.exe
+      - name: Assemble windows-x86_64 PAL & build pure-assembly anvil.exe
         shell: bash
         run: |
           as --fatal-warnings packages/pal/targets/windows-x86_64/pal.s -o pal-win64.o
-          gcc -O2 -s tools/anvil/anvil_portable.c -o anvil.exe
+          gcc -Wl,-s tools/anvil/targets/windows-x86_64/anvil.s -o anvil.exe
           ./anvil.exe --version
           ./anvil.exe target:list
           ./anvil.exe skill:list
+          ./anvil.exe doc core | head -n 5

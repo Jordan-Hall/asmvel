@@ -1,0 +1,33 @@
+{
+  "name": "inertia",
+  "version": "0.1.0",
+  "category": "Auth & Views",
+  "description": "Official Inertia.js v1/v2 server protocol: data-page HTML shell, X-Inertia JSON, Vary, 409 reload, 303 redirects, and partial reloads",
+  "readme": "# `asmvel/inertia`\n\nFull **Inertia.js v1/v2** server protocol in pure assembly: initial HTML5 `data-page` shell, `X-Inertia: true` XHR JSON responses, `Vary: X-Inertia`, `409 Conflict` + `X-Inertia-Location` asset version reloads, `302 -> 303 See Other` redirects for `PUT`/`PATCH`/`DELETE`, and `X-Inertia-Partial-Data` partial prop filtering.\n\n## Install\n\n```bash\nanvil package:add inertia\n```\n\n## Key Symbols\n\n- `av_inertia_version(ver_cstr)` — Configure current frontend asset version hash.\n- `av_inertia_render(component_cstr, props_json_p, props_json_l)` — Automatically negotiates HTML shell vs JSON XHR page object and filters partial reload props.\n- `av_inertia_redirect(url_cstr)` — Emits `303 See Other` on `PUT`/`PATCH`/`DELETE` per Inertia spec.\n",
+  "depends": ["core", "http"],
+  "libs": [],
+  "files": ["inertia.s"],
+  "lines": 367,
+  "symbol_count": 2,
+  "macro_count": 0,
+  "command_count": 0,
+  "path": "packages/inertia",
+  "docs_url": "registry/docs/inertia.json",
+  "install": "anvil package:add inertia",
+  "symbols": [
+    {"name": "av_mw_inertia", "doc": "Global Inertia middleware: 1) On GET with X-Inertia: true and mismatched X-Inertia-Version -> 409 + X-Inertia-Location 2) After downstream handler: converts 302 -> 303 on PUT/PATCH/DELETE with X-Inertia: true", "file": "packages/inertia/inertia.s", "line": 20},
+    {"name": "av_inertia_render", "doc": "Render an Inertia.js response: av_inertia_render(rdi = component_cstr, rsi = props_json_p, rdx = props_json_l)", "file": "packages/inertia/inertia.s", "line": 241}
+  ],
+  "macros": [
+
+  ],
+  "commands": [
+
+  ],
+  "routes": [
+
+  ],
+  "middlewares": [
+    {"name": "av_mw_inertia", "file": "packages/inertia/inertia.s", "line": 13}
+  ]
+}

@@ -1,0 +1,43 @@
+{
+  "name": "redis",
+  "version": "0.1.0",
+  "category": "Data & Storage",
+  "description": "Pure-assembly Redis RESP2 client",
+  "readme": "# `asmvel/redis`\n\nZero-dependency pure-assembly **Redis RESP2** client over TCP supporting `AUTH`, `SELECT`, `GET`, `SET` (with `EX`/`NX`), `DEL`, `INCR`, `EXPIRE`, `LPUSH`, `RPOP`, `PING`, and pipelined commands for sessions, caching, rate limiting, and queues.\n\n## Install\n\n```bash\nanvil package:add redis\n```\n\n## Configuration\n\n```env\nREDIS_HOST=127.0.0.1\nREDIS_PORT=6379\nREDIS_PASSWORD=\nREDIS_DB=0\n```\n\n## Key Symbols\n\n- `av_redis_get(key_p, key_l)` -> `(val_p, val_l)`\n- `av_redis_set(key_p, key_l, val_p, val_l, ttl_sec)`\n- `av_redis_del(key_p, key_l)` / `av_redis_incr(key_p, key_l, ttl_sec)`\n- `av_redis_lpush(list_p, list_l, val_p, val_l)` / `av_redis_rpop(list_p, list_l)`\n",
+  "depends": ["core"],
+  "libs": [],
+  "files": ["redis.s"],
+  "lines": 734,
+  "symbol_count": 12,
+  "macro_count": 0,
+  "command_count": 0,
+  "path": "packages/redis",
+  "docs_url": "registry/docs/redis.json",
+  "install": "anvil package:add redis",
+  "symbols": [
+    {"name": "av_redis_forget", "doc": "", "file": "packages/redis/redis.s", "line": 129},
+    {"name": "av_redis_cmd", "doc": "Public RESP2 command with auto-reconnect: av_redis_cmd(rdi = argc, rsi = argv) -> (rax, rdx, rcx)", "file": "packages/redis/redis.s", "line": 452},
+    {"name": "av_redis_key", "doc": "Prepend REDIS_PREFIX + subprefix (rdx C string) to key (rdi, rsi) -> (rax, rdx) arena", "file": "packages/redis/redis.s", "line": 484},
+    {"name": "av_redis_get", "doc": "av_redis_get(rdi = key p, rsi = key l) -> (rax = val p, rdx = val l) or (0, 0)", "file": "packages/redis/redis.s", "line": 510},
+    {"name": "av_redis_set", "doc": "av_redis_set(rdi,rsi = key, rdx,rcx = val, r8 = ttl sec (0=forever), r9 = nx flag (1=NX)) -> rax = 1 if stored, 0 otherwise", "file": "packages/redis/redis.s", "line": 534},
+    {"name": "av_redis_del", "doc": "av_redis_del(rdi,rsi = key) -> rax = deleted count", "file": "packages/redis/redis.s", "line": 584},
+    {"name": "av_redis_flushdb", "doc": "", "file": "packages/redis/redis.s", "line": 604},
+    {"name": "av_redis_incrby", "doc": "av_redis_incrby(rdi,rsi = key, rdx = amount) -> rax = new value", "file": "packages/redis/redis.s", "line": 618},
+    {"name": "av_redis_expire", "doc": "av_redis_expire(rdi,rsi = key, rdx = seconds) -> rax = 1/0", "file": "packages/redis/redis.s", "line": 645},
+    {"name": "av_redis_ttl", "doc": "av_redis_ttl(rdi,rsi = key) -> rax = seconds (-1 no ttl, -2 missing)", "file": "packages/redis/redis.s", "line": 672},
+    {"name": "av_redis_rpush", "doc": "av_redis_rpush(rdi,rsi = key, rdx,rcx = val) -> rax = 0 ok / 1 err", "file": "packages/redis/redis.s", "line": 693},
+    {"name": "av_redis_lpop", "doc": "av_redis_lpop(rdi,rsi = key) -> (rax = val p, rdx = val l) or (0, 0)", "file": "packages/redis/redis.s", "line": 714}
+  ],
+  "macros": [
+
+  ],
+  "commands": [
+
+  ],
+  "routes": [
+
+  ],
+  "middlewares": [
+
+  ]
+}

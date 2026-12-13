@@ -11,6 +11,8 @@
 .equ SYS_openat,        56
 .equ SYS_mkdirat,       34
 .equ SYS_unlinkat,      35
+.equ SYS_renameat,      38
+.equ SYS_sendfile,      71
 .equ SYS_clock_gettime, 113
 .equ SYS_getrandom,     278
 .equ SYS_socket,        198
@@ -116,6 +118,37 @@ av_pal_poll_create:
 av_pal_poll_ctl:
     mov x8, #SYS_epoll_ctl
     svc #0
+    ret
+
+.globl av_pal_rename
+av_pal_rename:
+    mov x3, x1
+    mov x2, #AT_FDCWD
+    mov x1, x0
+    mov x0, #AT_FDCWD
+    mov x8, #SYS_renameat
+    svc #0
+    ret
+
+.globl av_pal_sendfile
+av_pal_sendfile:
+    mov x8, #SYS_sendfile
+    svc #0
+    ret
+
+.globl av_pal_clock_ns
+av_pal_clock_ns:
+    sub sp, sp, #16
+    mov x0, #1                        // CLOCK_MONOTONIC
+    mov x1, sp
+    mov x8, #SYS_clock_gettime
+    svc #0
+    ldr x0, [sp]
+    ldr x1, [sp, #8]
+    movz x2, #0xca00
+    movk x2, #0x3b9a, lsl #16         // 1_000_000_000
+    madd x0, x0, x2, x1
+    add sp, sp, #16
     ret
 
 .globl av_pal_poll_wait

@@ -1,0 +1,55 @@
+{
+  "name": "console",
+  "version": "0.1.0",
+  "category": "Core & PAL",
+  "description": "Application binary entry point and built-in Anvil console commands",
+  "readme": "# `asmvel/console`\n\nApplication binary `main` entry point and linker-section CLI dispatcher (`command \"<name>\", <handler>, \"<description>\"`), plus built-in maintenance (`down`/`up`), `about`, `route:list`, `env`, and `inspire` commands.\n\n## Install\n\n```bash\nanvil package:add console\n```\n\n## Registering Custom Commands\n\n```asm\n.include \"asmvel.inc\"\n\ncommand \"hello:world\", cmd_hello, \"Print a greeting\"\n\naction_fn cmd_hello\n    cstr rdi, \"Hello from Asmvel!\\n\"\n    call av_print_cstr\n    xor eax, eax\nend_fn\n```\n",
+  "depends": ["core", "http", "database", "crypto"],
+  "libs": [],
+  "files": ["commands.s", "main.s"],
+  "lines": 869,
+  "symbol_count": 5,
+  "macro_count": 0,
+  "command_count": 20,
+  "path": "packages/console",
+  "docs_url": "registry/docs/console.json",
+  "install": "anvil package:add console",
+  "symbols": [
+    {"name": "av_arg", "doc": "rax = argv[i] (C string) or 0", "file": "packages/console/main.s", "line": 19},
+    {"name": "av_arg_n", "doc": "(rax,rdx) = argv[i] as (ptr,len), or (0,0)", "file": "packages/console/main.s", "line": 30},
+    {"name": "av_option", "doc": "(rax,rdx) = value of option rdi (C string like \"--secret\"): \"--secret=x\" gives \"x\", a bare \"--secret\" gives (\"\",0) with rax != 0; rax = 0 when absent", "file": "packages/console/main.s", "line": 47},
+    {"name": "av_has_flag", "doc": "", "file": "packages/console/main.s", "line": 108},
+    {"name": "main", "doc": "", "file": "packages/console/main.s", "line": 184}
+  ],
+  "macros": [
+
+  ],
+  "commands": [
+    {"name": "migrate:status", "handler": "cmd_migrate_status", "desc": "Show the status of each migration", "file": "packages/console/commands.s", "line": 4},
+    {"name": "queue:failed", "handler": "cmd_queue_failed", "desc": "List all of the failed queue jobs", "file": "packages/console/commands.s", "line": 5},
+    {"name": "queue:retry", "handler": "cmd_queue_retry", "desc": "Retry failed jobs: queue:retry <id ...|all>", "file": "packages/console/commands.s", "line": 6},
+    {"name": "queue:forget", "handler": "cmd_queue_forget", "desc": "Delete a failed queue job: queue:forget <id>", "file": "packages/console/commands.s", "line": 7},
+    {"name": "queue:flush", "handler": "cmd_queue_flush", "desc": "Flush all of the failed queue jobs", "file": "packages/console/commands.s", "line": 8},
+    {"name": "list", "handler": "cmd_list", "desc": "List commands", "file": "packages/console/main.s", "line": 218},
+    {"name": "help", "handler": "cmd_list", "desc": "Display help (lists commands)", "file": "packages/console/main.s", "line": 219},
+    {"name": "serve", "handler": "cmd_serve", "desc": "Serve the application (APP_HOST, APP_PORT)", "file": "packages/console/main.s", "line": 343},
+    {"name": "route:list", "handler": "cmd_routes", "desc": "List all registered routes", "file": "packages/console/main.s", "line": 350},
+    {"name": "migrate", "handler": "cmd_migrate", "desc": "Run the database migrations [--seed]", "file": "packages/console/main.s", "line": 358},
+    {"name": "migrate:fresh", "handler": "cmd_fresh", "desc": "Drop all tables and re-run all migrations [--seed]", "file": "packages/console/main.s", "line": 364},
+    {"name": "migrate:rollback", "handler": "cmd_rollback", "desc": "Roll back the last batch of migrations", "file": "packages/console/main.s", "line": 379},
+    {"name": "db:seed", "handler": "cmd_seed", "desc": "Seed the database [--class=Name -> database/seeders/Name.sql]", "file": "packages/console/main.s", "line": 386},
+    {"name": "queue:work", "handler": "cmd_work", "desc": "Process jobs on the queue [--stop-when-empty]", "file": "packages/console/main.s", "line": 398},
+    {"name": "schedule:work", "handler": "cmd_sched_work", "desc": "Run the scheduler in the foreground", "file": "packages/console/main.s", "line": 415},
+    {"name": "schedule:run", "handler": "cmd_sched_run", "desc": "Run the scheduled tasks that are due (for cron)", "file": "packages/console/main.s", "line": 429},
+    {"name": "schedule:list", "handler": "cmd_sched_list", "desc": "List the scheduled tasks", "file": "packages/console/main.s", "line": 442},
+    {"name": "hash", "handler": "cmd_hash", "desc": "Hash a password: hash <password> (HASH_DRIVER)", "file": "packages/console/main.s", "line": 456},
+    {"name": "hash:check", "handler": "cmd_hash_check", "desc": "Verify a password: hash:check <password> <hash>", "file": "packages/console/main.s", "line": 481},
+    {"name": "pbkdf2", "handler": "cmd_pbkdf2", "desc": "Raw PBKDF2-HMAC-SHA256: pbkdf2 <pw> <salt> <iterations>", "file": "packages/console/main.s", "line": 517}
+  ],
+  "routes": [
+
+  ],
+  "middlewares": [
+
+  ]
+}

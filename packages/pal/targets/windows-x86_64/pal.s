@@ -91,6 +91,38 @@ av_pal_now:
     add rsp, 40
     ret
 
+# av_pal_open(rcx=path, edx=flags, r8d=mode) -> eax = fd
+.globl av_pal_open
+av_pal_open:
+    sub rsp, 40
+    call _open
+    add rsp, 40
+    ret
+
+# av_pal_file_read(ecx=fd, rdx=buf, r8d=len) -> eax
+.globl av_pal_file_read
+av_pal_file_read:
+    sub rsp, 40
+    call _read
+    add rsp, 40
+    ret
+
+# av_pal_file_write(ecx=fd, rdx=buf, r8d=len) -> eax
+.globl av_pal_file_write
+av_pal_file_write:
+    sub rsp, 40
+    call _write
+    add rsp, 40
+    ret
+
+# av_pal_file_close(ecx=fd) -> eax
+.globl av_pal_file_close
+av_pal_file_close:
+    sub rsp, 40
+    call _close
+    add rsp, 40
+    ret
+
 # av_pal_mkdir(rcx=path) -> eax
 .globl av_pal_mkdir
 av_pal_mkdir:
@@ -104,6 +136,23 @@ av_pal_mkdir:
 av_pal_unlink:
     sub rsp, 40
     call _unlink
+    add rsp, 40
+    ret
+
+# av_pal_rename(rcx=oldpath, rdx=newpath) -> eax
+.globl av_pal_rename
+av_pal_rename:
+    sub rsp, 40
+    call rename
+    add rsp, 40
+    ret
+
+# av_pal_clock_ns() -> rax = monotonic nanoseconds (GetTickCount64 * 1e6)
+.globl av_pal_clock_ns
+av_pal_clock_ns:
+    sub rsp, 40
+    call GetTickCount64
+    imul rax, rax, 1000000
     add rsp, 40
     ret
 

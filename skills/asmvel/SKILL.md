@@ -1,6 +1,6 @@
 ---
 name: asmvel
-description: Build high-performance web applications, APIs, and services with Asmvel — a modular x86-64 assembly web framework with Laravel ergonomics, native HTTP/1.1 + HTTP/2 + HTTP/3 (QUIC), TLS 1.3 Post-Quantum, Eloquent ORM, Blade AOT views, and the native `anvil` CLI.
+description: Build high-performance web applications, APIs, and services with Asmvel — a 100% pure-assembly web framework with expressive DSL macros, native HTTP/1.1 + HTTP/2 + HTTP/3 (QUIC), TLS 1.3 Post-Quantum, Asmvel ORM, AOT views, and the native `anvil` CLI.
 ---
 
 # Asmvel Framework Skill
@@ -17,9 +17,10 @@ anvil serve                     # prefork + epoll HTTP/1.1 & HTTP/2 (h2c) server
 anvil serve:tls                 # native OpenSSL 3.5 TLS 1.3 (X25519MLKEM768) + HTTP/2 (h2) + co-hosted HTTP/3 (QUIC)
 anvil serve:h3                  # standalone HTTP/3 over QUIC (RFC 9114 + QPACK RFC 9204)
 anvil migrate --seed            # run migrations and seeders
-anvil view:cache                # AOT-compile Blade templates into x86-64 machine code
+anvil view:cache                # AOT-compile templates into x86-64 machine code (native)
+anvil doc [package]             # generate or view README + ### self-documented API docs
 anvil route:list                # inspect registered routes and middleware
-anvil ai:diagnose [--json|--send] # collect/send scrubbed Omarchy-style AI diagnostic bundle
+anvil ai:diagnose [--json|--send] # collect/send scrubbed AI diagnostic bundle (native TLS 1.3)
 anvil make:controller Admin/UserController  # nested folder scaffolding supported on all make:* generators
 anvil package:list | package:add <name> | package:sync | package:install <git-url>
 anvil target:list               # list cross-platform PAL & embedded targets
@@ -42,7 +43,7 @@ route_group "/api"
     end_group
 end_group
 
-# Eloquent model with batched IN (...) eager loading
+# Asmvel ORM model with batched IN (...) eager loading
 model Post, "posts", fillable="title,body", soft_deletes=1, per_page=25
 belongs_to Post, "author", User, "user_id"
 

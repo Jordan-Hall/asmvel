@@ -1,0 +1,39 @@
+{
+  "name": "rpc",
+  "version": "0.1.0",
+  "category": "HTTP & TLS",
+  "description": "Native JSON-RPC 2.0, Protobuf v3 wire codec, and RFC 9113 HTTP/2 (h2c) gRPC server",
+  "readme": "# `asmvel/rpc`\n\nNative **JSON-RPC 2.0**, **Protocol Buffers v3** wire codec (varint, zigzag, length-delimited fields), and **HTTP/2 (`h2c`) gRPC** server (`anvil serve:grpc`) written in pure x86-64 assembly.\n\n## Install\n\n```bash\nanvil package:add rpc\n```\n\n## Features\n\n- `rpc_method \"<name>\", <handler>` — Register JSON-RPC 2.0 endpoints automatically via ELF linker sections.\n- `grpc_method \"/pkg.Service/Method\", <handler>` — Register HTTP/2 gRPC handlers with 5-byte length-prefixed Protobuf framing and `grpc-status` trailers.\n- `av_pb_encode_*` / `av_pb_decode_*` — Zero-copy Protobuf v3 wire helpers.\n",
+  "depends": ["core", "http"],
+  "libs": [],
+  "files": ["grpc.s", "jsonrpc.s", "protobuf.s"],
+  "lines": 1287,
+  "symbol_count": 8,
+  "macro_count": 0,
+  "command_count": 1,
+  "path": "packages/rpc",
+  "docs_url": "registry/docs/rpc.json",
+  "install": "anvil package:add rpc",
+  "symbols": [
+    {"name": "av_serve_grpc", "doc": "", "file": "packages/rpc/grpc.s", "line": 594},
+    {"name": "av_rpc_error", "doc": "av_rpc_error(rdi = code e.g. -32602, rsi = message C string)", "file": "packages/rpc/jsonrpc.s", "line": 19},
+    {"name": "av_jsonrpc_dispatch", "doc": "Route handler: route \"POST\", \"/rpc\", av_jsonrpc_dispatch", "file": "packages/rpc/jsonrpc.s", "line": 217},
+    {"name": "av_pb_put_varint", "doc": "av_pb_put_varint(rdi = dst, rsi = uint64 val) -> rax = new dst", "file": "packages/rpc/protobuf.s", "line": 9},
+    {"name": "av_pb_put_varint_field", "doc": "av_pb_put_varint_field(rdi = dst, esi = field_num, rdx = uint64 val) -> rax = new dst", "file": "packages/rpc/protobuf.s", "line": 26},
+    {"name": "av_pb_put_bytes_field", "doc": "av_pb_put_bytes_field(rdi = dst, esi = field_num, rdx = ptr, rcx = len) -> rax = new dst", "file": "packages/rpc/protobuf.s", "line": 42},
+    {"name": "av_pb_get_varint", "doc": "av_pb_get_varint(rdi = ptr, rsi = end) -> rax = value, rdx = new ptr (0 on error)", "file": "packages/rpc/protobuf.s", "line": 72},
+    {"name": "av_pb_next_field", "doc": "av_pb_next_field(rdi = ptr, rsi = end, rdx = out_info[32]) -> rax = next ptr (0 = done/err) out_info: [0]=field_num, [8]=wire_type, [16]=val_or_ptr, [24]=len (for wire_type=2)", "file": "packages/rpc/protobuf.s", "line": 98}
+  ],
+  "macros": [
+
+  ],
+  "commands": [
+    {"name": "serve:grpc", "handler": "av_serve_grpc", "desc": "Serve native HTTP/2 (h2c) gRPC (GRPC_HOST, GRPC_PORT=50051)", "file": "packages/rpc/grpc.s", "line": 593}
+  ],
+  "routes": [
+
+  ],
+  "middlewares": [
+
+  ]
+}

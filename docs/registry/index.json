@@ -6,339 +6,335 @@
   "install_unix": "curl -fsSL https://jordan-hall.github.io/asmvel/install.sh | sh",
   "install_windows": "irm https://jordan-hall.github.io/asmvel/install.ps1 | iex",
   "total_packages": 20,
-  "total_assembly_lines": 39135,
+  "total_skills": 4,
+  "total_assembly_lines": 39651,
+  "total_documented_symbols": 598,
   "packages": [
     {
       "name": "ai",
       "version": "0.1.0",
-      "description": "AI-first core: Omarchy-style scrubbed diagnostics (ai:diagnose --json --send), /_ai/context debug endpoint, and crash snapshots",
-      "depends": [
-        "core",
-        "http"
-      ],
+      "category": "Security & AI",
+      "description": "AI-first core: secret-scrubbed diagnostics (ai:diagnose --json --send), /_ai/context debug endpoint, and crash snapshots",
+      "depends": ["core", "http"],
       "libs": [],
-      "files": [
-        "ai.s"
-      ],
-      "lines": 510,
+      "files": ["ai.s"],
+      "lines": 789,
+      "symbol_count": 1,
+      "macro_count": 0,
+      "command_count": 1,
       "path": "packages/ai",
+      "docs_url": "registry/docs/ai.json",
       "install": "anvil package:add ai"
     },
     {
       "name": "auth",
       "version": "0.1.0",
+      "category": "Auth & Views",
       "description": "Sessions (DB/Redis), CSRF, auth, remember-me cookies, authorization gates",
-      "depends": [],
+      "depends": ["core", "crypto", "http", "database", "redis", "view", "validation"],
       "libs": [],
-      "files": [
-        "gate.s",
-        "remember.s",
-        "session.s"
-      ],
+      "files": ["gate.s", "remember.s", "session.s"],
       "lines": 1305,
+      "symbol_count": 26,
+      "macro_count": 0,
+      "command_count": 0,
       "path": "packages/auth",
+      "docs_url": "registry/docs/auth.json",
       "install": "anvil package:add auth"
     },
     {
       "name": "cache",
       "version": "0.1.0",
+      "category": "Data & Storage",
       "description": "Database & Redis cache store, RateLimiter, ThrottleRequests middleware",
-      "depends": [],
+      "depends": ["core", "http", "database", "redis", "auth"],
       "libs": [],
-      "files": [
-        "cache.s"
-      ],
+      "files": ["cache.s"],
       "lines": 797,
+      "symbol_count": 13,
+      "macro_count": 0,
+      "command_count": 2,
       "path": "packages/cache",
+      "docs_url": "registry/docs/cache.json",
       "install": "anvil package:add cache"
     },
     {
       "name": "console",
       "version": "0.1.0",
-      "description": "Artisan binary entry point and built-in console commands",
-      "depends": [],
+      "category": "Core & PAL",
+      "description": "Application binary entry point and built-in Anvil console commands",
+      "depends": ["core", "http", "database", "crypto"],
       "libs": [],
-      "files": [
-        "commands.s",
-        "main.s"
-      ],
+      "files": ["commands.s", "main.s"],
       "lines": 869,
+      "symbol_count": 5,
+      "macro_count": 0,
+      "command_count": 20,
       "path": "packages/console",
+      "docs_url": "registry/docs/console.json",
       "install": "anvil package:add console"
     },
     {
       "name": "core",
       "version": "0.1.0",
+      "category": "Core & PAL",
       "description": "Core runtime: arena, strings, JSON, env, filesystem, TCP, crypto helpers",
       "depends": [],
       "libs": [],
-      "files": [
-        "core.s",
-        "env.s",
-        "fs.s",
-        "keys.s",
-        "net.s"
-      ],
+      "files": ["asmvel.inc", "core.s", "env.s", "fs.s", "keys.s", "net.s"],
       "lines": 3759,
+      "symbol_count": 84,
+      "macro_count": 100,
+      "command_count": 4,
       "path": "packages/core",
+      "docs_url": "registry/docs/core.json",
       "install": "anvil package:add core"
     },
     {
       "name": "crypto",
       "version": "0.1.0",
+      "category": "Security & AI",
       "description": "SHA-256 (SHA-NI), AES-256-CBC/HMAC encryption, Argon2id, bcrypt, PBKDF2",
-      "depends": [],
+      "depends": ["core"],
       "libs": [],
-      "files": [
-        "argon2.s",
-        "bcrypt.s",
-        "crypt.s",
-        "crypto.s"
-      ],
+      "files": ["argon2.s", "bcrypt.s", "crypt.s", "crypto.s"],
       "lines": 3711,
+      "symbol_count": 26,
+      "macro_count": 0,
+      "command_count": 2,
       "path": "packages/crypto",
+      "docs_url": "registry/docs/crypto.json",
       "install": "anvil package:add crypto"
     },
     {
       "name": "database",
       "version": "0.1.0",
-      "description": "SQLite, pure-asm MySQL 8.4 & PostgreSQL wire drivers, Eloquent ORM, migrations",
-      "depends": [],
-      "libs": [
-        "sqlite3"
-      ],
-      "files": [
-        "db.s",
-        "db_mysql.s",
-        "db_pgsql.s",
-        "orm.s"
-      ],
+      "category": "Data & Storage",
+      "description": "SQLite, pure-assembly MySQL 8.4 & PostgreSQL wire drivers, Asmvel ORM, query builder, and migrations",
+      "depends": ["core", "crypto", "http"],
+      "libs": ["sqlite3"],
+      "files": ["db.s", "db_mysql.s", "db_pgsql.s", "orm.s"],
       "lines": 6561,
+      "symbol_count": 64,
+      "macro_count": 0,
+      "command_count": 0,
       "path": "packages/database",
+      "docs_url": "registry/docs/database.json",
       "install": "anvil package:add database"
     },
     {
       "name": "events",
       "version": "0.1.0",
+      "category": "Async & Mail",
       "description": "Synchronous and queued (ShouldQueue) event dispatcher",
-      "depends": [],
+      "depends": ["core", "queue"],
       "libs": [],
-      "files": [
-        "events.s"
-      ],
+      "files": ["events.s"],
       "lines": 130,
+      "symbol_count": 1,
+      "macro_count": 0,
+      "command_count": 1,
       "path": "packages/events",
+      "docs_url": "registry/docs/events.json",
       "install": "anvil package:add events"
     },
     {
       "name": "http",
       "version": "0.1.0",
-      "description": "RFC 9110/9112 HTTP/1.1 parser, gzip, router, prefork+epoll server, CORS, maintenance",
-      "depends": [],
-      "libs": [
-        "z"
-      ],
-      "files": [
-        "foundation.s",
-        "gzip.s",
-        "hpack.s",
-        "http.s",
-        "http2.s",
-        "http_date.s",
-        "router.s",
-        "server.s",
-        "static.s"
-      ],
+      "category": "HTTP & TLS",
+      "description": "RFC 9110/9112/9113 HTTP/1.1 & HTTP/2 (h2c), HPACK, zstd/br/gzip, RFC 9457/9530/8297, prefork+epoll router & middleware",
+      "depends": ["core", "crypto"],
+      "libs": ["z"],
+      "files": ["foundation.s", "gzip.s", "hpack.s", "http.s", "http2.s", "http_date.s", "router.s", "server.s", "static.s"],
       "lines": 7715,
+      "symbol_count": 86,
+      "macro_count": 0,
+      "command_count": 3,
       "path": "packages/http",
+      "docs_url": "registry/docs/http.json",
       "install": "anvil package:add http"
     },
     {
       "name": "inertia",
       "version": "0.1.0",
-      "description": "Official Inertia.js v1/v2 server protocol: data-page HTML shell, X-Inertia JSON, Vary, 409 version-mismatch reload, 303 PUT/PATCH/DELETE redirects, and partial reloads",
-      "depends": [
-        "core",
-        "http"
-      ],
+      "category": "Auth & Views",
+      "description": "Official Inertia.js v1/v2 server protocol: data-page HTML shell, X-Inertia JSON, Vary, 409 reload, 303 redirects, and partial reloads",
+      "depends": ["core", "http"],
       "libs": [],
-      "files": [
-        "inertia.s"
-      ],
-      "lines": 364,
+      "files": ["inertia.s"],
+      "lines": 367,
+      "symbol_count": 2,
+      "macro_count": 0,
+      "command_count": 0,
       "path": "packages/inertia",
+      "docs_url": "registry/docs/inertia.json",
       "install": "anvil package:add inertia"
     },
     {
       "name": "lang",
       "version": "0.1.0",
+      "category": "Auth & Views",
       "description": "JSON & nested namespace localization (__(), locale middleware)",
-      "depends": [],
+      "depends": ["core", "auth"],
       "libs": [],
-      "files": [
-        "lang.s"
-      ],
+      "files": ["lang.s"],
       "lines": 347,
+      "symbol_count": 5,
+      "macro_count": 0,
+      "command_count": 0,
       "path": "packages/lang",
+      "docs_url": "registry/docs/lang.json",
       "install": "anvil package:add lang"
     },
     {
       "name": "mail",
       "version": "0.1.0",
+      "category": "Async & Mail",
       "description": "MIME email builder and log/SMTP/SMTPS/STARTTLS transport",
-      "depends": [],
+      "depends": ["core", "crypto", "tls", "view"],
       "libs": [],
-      "files": [
-        "mail.s"
-      ],
+      "files": ["mail.s"],
       "lines": 916,
+      "symbol_count": 3,
+      "macro_count": 0,
+      "command_count": 0,
       "path": "packages/mail",
+      "docs_url": "registry/docs/mail.json",
       "install": "anvil package:add mail"
     },
     {
       "name": "pal",
       "version": "0.1.0",
+      "category": "Core & PAL",
       "description": "Cross-platform Platform Abstraction Layer (Linux x86-64/ARM64/RISC-V, macOS, Windows, Embedded)",
       "depends": [],
       "libs": [],
-      "files": [
-        "targets/embedded/pal.s",
-        "targets/linux-aarch64/pal.s",
-        "targets/linux-riscv64/pal.s",
-        "targets/linux-x86_64/pal.s",
-        "targets/macos-arm64/pal.s",
-        "targets/macos-x86_64/pal.s",
-        "targets/windows-x86_64/pal.s"
-      ],
-      "lines": 703,
+      "files": ["pal.inc", "targets/embedded/pal.s", "targets/linux-aarch64/pal.s", "targets/linux-riscv64/pal.s", "targets/linux-x86_64/pal.s", "targets/macos-arm64/pal.s", "targets/macos-x86_64/pal.s", "targets/windows-x86_64/pal.s"],
+      "lines": 938,
+      "symbol_count": 104,
+      "macro_count": 0,
+      "command_count": 0,
       "path": "packages/pal",
+      "docs_url": "registry/docs/pal.json",
       "install": "anvil package:add pal"
     },
     {
       "name": "queue",
       "version": "0.1.0",
+      "category": "Async & Mail",
       "description": "Database & Redis job queues, retries, failed jobs, task scheduler",
-      "depends": [],
+      "depends": ["core", "database", "redis"],
       "libs": [],
-      "files": [
-        "queue.s"
-      ],
+      "files": ["queue.s"],
       "lines": 814,
+      "symbol_count": 6,
+      "macro_count": 0,
+      "command_count": 0,
       "path": "packages/queue",
+      "docs_url": "registry/docs/queue.json",
       "install": "anvil package:add queue"
     },
     {
       "name": "redis",
       "version": "0.1.0",
+      "category": "Data & Storage",
       "description": "Pure-assembly Redis RESP2 client",
-      "depends": [],
+      "depends": ["core"],
       "libs": [],
-      "files": [
-        "redis.s"
-      ],
+      "files": ["redis.s"],
       "lines": 734,
+      "symbol_count": 12,
+      "macro_count": 0,
+      "command_count": 0,
       "path": "packages/redis",
+      "docs_url": "registry/docs/redis.json",
       "install": "anvil package:add redis"
     },
     {
       "name": "rpc",
       "version": "0.1.0",
+      "category": "HTTP & TLS",
       "description": "Native JSON-RPC 2.0, Protobuf v3 wire codec, and RFC 9113 HTTP/2 (h2c) gRPC server",
-      "depends": [],
+      "depends": ["core", "http"],
       "libs": [],
-      "files": [
-        "grpc.s",
-        "jsonrpc.s",
-        "protobuf.s"
-      ],
+      "files": ["grpc.s", "jsonrpc.s", "protobuf.s"],
       "lines": 1287,
+      "symbol_count": 8,
+      "macro_count": 0,
+      "command_count": 1,
       "path": "packages/rpc",
+      "docs_url": "registry/docs/rpc.json",
       "install": "anvil package:add rpc"
     },
     {
       "name": "storage",
       "version": "0.1.0",
-      "description": "Multi-disk storage & native AWS S3 / Cloudflare R2 / MinIO client (pure x86-64 SigV4 + TLS 1.3)",
-      "depends": [
-        "core",
-        "crypto",
-        "tls"
-      ],
+      "category": "Data & Storage",
+      "description": "Multi-disk filesystem & built-in AWS S3 / Cloudflare R2 / MinIO client (pure assembly AWS SigV4 + TLS 1.3)",
+      "depends": ["core", "crypto", "tls"],
       "libs": [],
-      "files": [
-        "s3.s"
-      ],
-      "lines": 777,
+      "files": ["s3.s"],
+      "lines": 776,
+      "symbol_count": 5,
+      "macro_count": 0,
+      "command_count": 3,
       "path": "packages/storage",
+      "docs_url": "registry/docs/storage.json",
       "install": "anvil package:add storage"
     },
     {
       "name": "tls",
       "version": "0.1.0",
-      "description": "Native OpenSSL TLS 1.2/1.3 HTTPS server (serve:tls) and TLS client (SMTPS/STARTTLS)",
-      "depends": [],
-      "libs": [
-        "ssl,crypto"
-      ],
-      "files": [
-        "http3.s",
-        "tls.s"
-      ],
+      "category": "HTTP & TLS",
+      "description": "TLS 1.3 (RFC 8446) PQ X25519MLKEM768, HTTP/2 (h2 ALPN), HTTP/3 QUIC/QPACK (RFC 9114/9204), and native TLS client",
+      "depends": ["core"],
+      "libs": ["ssl", "crypto"],
+      "files": ["http3.s", "tls.s"],
       "lines": 1756,
+      "symbol_count": 9,
+      "macro_count": 0,
+      "command_count": 2,
       "path": "packages/tls",
+      "docs_url": "registry/docs/tls.json",
       "install": "anvil package:add tls"
     },
     {
       "name": "validation",
       "version": "0.1.0",
-      "description": "37 Laravel validation rules with custom rules and localization",
-      "depends": [],
+      "category": "Auth & Views",
+      "description": "37 declarative validation rules with custom rules, nested paths, and localization",
+      "depends": ["core", "http", "database", "auth", "lang"],
       "libs": [],
-      "files": [
-        "validation.s"
-      ],
+      "files": ["validation.s"],
       "lines": 2518,
+      "symbol_count": 9,
+      "macro_count": 0,
+      "command_count": 0,
       "path": "packages/validation",
+      "docs_url": "registry/docs/validation.json",
       "install": "anvil package:add validation"
     },
     {
       "name": "view",
       "version": "0.1.0",
-      "description": "Blade-style template engine with AOT compiled view runtime",
-      "depends": [],
+      "category": "Auth & Views",
+      "description": "Asmvel AOT template engine compiled directly to native x86-64 machine code with layouts, sections, and directives",
+      "depends": ["core", "database", "lang", "auth"],
       "libs": [],
-      "files": [
-        "view.s"
-      ],
+      "files": ["view.s"],
       "lines": 3562,
+      "symbol_count": 29,
+      "macro_count": 0,
+      "command_count": 0,
       "path": "packages/view",
+      "docs_url": "registry/docs/view.json",
       "install": "anvil package:add view"
     }
   ],
   "skills": [
-    {
-      "name": "asmvel",
-      "description": "Build high-performance web applications, APIs, and services with Asmvel \u2014 a modular x86-64 assembly web framework with Laravel ergonomics, native HTTP/1.1 + HTTP/2 + HTTP/3 (QUIC), TLS 1.3 Post-Quantum, Eloquent ORM, Blade AOT views, and the native `anvil` CLI.",
-      "path": "skills/asmvel/SKILL.md",
-      "install": "anvil skill:install"
-    },
-    {
-      "name": "asmvel-debug",
-      "description": "Omarchy-style AI diagnostics and x86-64 assembly crash triage for Asmvel applications using `anvil ai:diagnose`, `/_ai/context`, `.asmvel/last-crash.json`, `ASMVEL_DEBUG=1`, and `strace -i`.",
-      "path": "skills/asmvel-debug/SKILL.md",
-      "install": "anvil skill:install"
-    },
-    {
-      "name": "asmvel-packages",
-      "description": "Create, configure, install, and distribute modular Asmvel assembly packages using `anvil package:*` and `asmvel.packages`.",
-      "path": "skills/asmvel-packages/SKILL.md",
-      "install": "anvil skill:install"
-    },
-    {
-      "name": "asmvel-rpc",
-      "description": "Build native JSON-RPC 2.0, Protobuf v3, HTTP/2 gRPC, and HTTP/3 QUIC endpoints in Asmvel (`packages/rpc`, `packages/http/http2.s`, `packages/tls/http3.s`).",
-      "path": "skills/asmvel-rpc/SKILL.md",
-      "install": "anvil skill:install"
-    }
+    {"name": "asmvel", "description": "Build high-performance web applications, APIs, and services with Asmvel — a 100% pure-assembly web framework with expressive DSL macros, native HTTP/1.1 + HTTP/2 + HTTP/3 (QUIC), TLS 1.3 Post-Quantum, Asmvel ORM, AOT views, and the native `anvil` CLI.", "path": "skills/asmvel/SKILL.md", "install": "anvil skill:install"},
+    {"name": "asmvel-debug", "description": "AI-first diagnostics and x86-64 assembly crash triage for Asmvel applications using `anvil ai:diagnose --send`, `/_ai/context`, `.asmvel/last-crash.json`, `ASMVEL_DEBUG=1`, and `strace -i`.", "path": "skills/asmvel-debug/SKILL.md", "install": "anvil skill:install"},
+    {"name": "asmvel-packages", "description": "Create, configure, install, and distribute modular Asmvel assembly packages using `anvil package:*` and `asmvel.packages`.", "path": "skills/asmvel-packages/SKILL.md", "install": "anvil skill:install"},
+    {"name": "asmvel-rpc", "description": "Build native JSON-RPC 2.0, Protobuf v3, HTTP/2 gRPC, and HTTP/3 QUIC endpoints in Asmvel (`packages/rpc`, `packages/http/http2.s`, `packages/tls/http3.s`).", "path": "skills/asmvel-rpc/SKILL.md", "install": "anvil skill:install"}
   ]
 }

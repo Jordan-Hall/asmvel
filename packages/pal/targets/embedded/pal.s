@@ -18,7 +18,12 @@
 .weak av_emb_net_read
 .weak av_emb_net_write
 .weak av_emb_net_close
+.weak av_emb_fs_open
+.weak av_emb_fs_mkdir
+.weak av_emb_fs_unlink
+.weak av_emb_fs_rename
 .weak av_emb_clock_s
+.weak av_emb_clock_ns
 .weak av_emb_entropy
 
 .section .rodata
@@ -61,6 +66,51 @@ av_pal_close:
 .globl av_pal_now
 av_pal_now:
     lea rax, [rip + av_emb_clock_s]
+    test rax, rax
+    jz 1f
+    jmp rax
+1:  xor eax, eax
+    ret
+
+.globl av_pal_open
+av_pal_open:
+    lea rax, [rip + av_emb_fs_open]
+    test rax, rax
+    jz 1f
+    jmp rax
+1:  mov rax, -38
+    ret
+
+.globl av_pal_mkdir
+av_pal_mkdir:
+    lea rax, [rip + av_emb_fs_mkdir]
+    test rax, rax
+    jz 1f
+    jmp rax
+1:  mov rax, -38
+    ret
+
+.globl av_pal_unlink
+av_pal_unlink:
+    lea rax, [rip + av_emb_fs_unlink]
+    test rax, rax
+    jz 1f
+    jmp rax
+1:  mov rax, -38
+    ret
+
+.globl av_pal_rename
+av_pal_rename:
+    lea rax, [rip + av_emb_fs_rename]
+    test rax, rax
+    jz 1f
+    jmp rax
+1:  mov rax, -38
+    ret
+
+.globl av_pal_clock_ns
+av_pal_clock_ns:
+    lea rax, [rip + av_emb_clock_ns]
     test rax, rax
     jz 1f
     jmp rax
