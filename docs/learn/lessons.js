@@ -433,7 +433,7 @@ end_fn</pre>
       <p>Choose either classic server-rendered HTML templates (compiled directly to x86-64 machine code by <code>anvil view:cache</code>) or drive React/Vue/Svelte SPAs natively with <code>packages/inertia</code>:</p>
       <div class="code-window">
         <div class="code-tabs"><div class="code-tab-list"><button class="code-tab active" type="button">AOT Template + Inertia Controller</button></div></div>
-        <pre class="code-body"># resources/views/dashboard.html (compiled AOT via `anvil view:cache`):
+        <pre class="code-body"># resources/views/dashboard.html (compiled AOT via anvil view:cache):
 @extends('layouts.app')
 @section('content')
   &lt;h1&gt;Welcome, {{ $user }}&lt;/h1&gt;

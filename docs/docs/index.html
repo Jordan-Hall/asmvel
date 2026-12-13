@@ -161,7 +161,7 @@
 
 <div class="docs-shell">
   <aside class="docs-left">
-    <input class="docs-filter" id="navFilter" type="search" placeholder="Filter 14 chapters...">
+    <input class="docs-filter" id="navFilter" type="search" placeholder="Filter 37 guides &amp; packages...">
     <nav id="docsNav"></nav>
   </aside>
 
@@ -193,18 +193,30 @@
 </footer>
 
 <script src="chapters.js"></script>
+<script src="pkg-guides.js"></script>
 <script src="../assets/site.js"></script>
 <script>
 const ALIASES = {
   install: 'installation',
   dsl: 'assembly-dsl',
-  storage: 'storage-s3',
-  views: 'views-inertia',
-  rpc: 'async-rpc',
-  pal: 'platforms-ai'
+  storage: 'pkg-storage',
+  views: 'pkg-view',
+  rpc: 'pkg-rpc',
+  pal: 'pkg-pal',
+  orm: 'pkg-database'
 };
 
-const chapters = window.ASMVEL_DOCS || [];
+const baseChapters = window.ASMVEL_DOCS || [];
+const pkgGuides = window.ASMVEL_PKG_GUIDES || {};
+const pkgEntries = Object.entries(pkgGuides).map(([pkg, g]) => ({
+  group: g.group,
+  slug: `pkg-${pkg}`,
+  pkgName: pkg,
+  title: g.title,
+  lead: g.lead,
+  html: g.html
+}));
+const chapters = [...baseChapters, ...pkgEntries];
 let currentSlug = chapters[0].slug;
 
 function renderSidebar(filter = '') {
@@ -238,16 +250,45 @@ function loadChapter(rawSlug) {
   document.getElementById('docTitle').textContent = ch.title;
   document.getElementById('docLead').textContent = ch.lead;
   const body = document.getElementById('docBody');
-  body.innerHTML = ch.html;
+  body.innerHTML = ch.html + (ch.pkgName ? `<div id="pkgLiveApi" style="margin-top:34px"></div>` : '');
 
   // Syntax highlight & inject copy buttons
   if (window.enhanceCodeWindows) window.enhanceCodeWindows(body);
 
-  // Build right-hand "On This Page" TOC
-  const headings = [...body.querySelectorAll('h2[id], h3[id]')];
-  document.getElementById('tocList').innerHTML = headings.map(h =>
-    `<a class="toc-link" href="#${ch.slug}" onclick="event.preventDefault();document.getElementById('${h.id}').scrollIntoView({behavior:'smooth'})">${h.textContent}</a>`
-  ).join('');
+  // If this is a per-package reference page, hydrate live symbols, macros, commands & install bar from ../registry/docs/<pkg>.json!
+  if (ch.pkgName) {
+    const GH = 'https://github.com/Jordan-Hall/asmvel/blob/master/';
+    fetch(`../registry/docs/${ch.pkgName}.json`).then(r => r.json()).then(d => {
+      const box = document.getElementById('pkgLiveApi');
+      if (!box) return;
+      const deps = (d.depends && d.depends.length) ? d.depends.map(x => `<a class="badge" href="#pkg-${x}" style="margin-right:4px">${x}</a>`).join('') : '<span class="badge ok">zero package deps</span>';
+      const libs = (d.libs && d.libs.length) ? d.libs.map(l => `<span class="badge" style="margin-right:4px">-l${l}</span>`).join('') : '<span class="badge ok">zero external libs</span>';
+      const symsHtml = (d.symbols || []).slice(0, 40).map(s => `
+        <tr><td><code>${s.name}</code></td><td>${s.doc || 'Exported assembly symbol'}</td><td><a href="${GH}${s.file}#L${s.line}" target="_blank" rel="noopener" style="color:var(--red);font-family:var(--mono);font-size:12px">${s.file.split('/').pop()}:${s.line} &nearr;</a></td></tr>`).join('');
+      const macsHtml = (d.macros || []).slice(0, 30).map(m => `
+        <tr><td><code>${m.name} ${m.params}</code></td><td>${m.doc || 'DSL macro'}</td><td><a href="${GH}${m.file}#L${m.line}" target="_blank" rel="noopener" style="color:var(--red);font-family:var(--mono);font-size:12px">L${m.line} &nearr;</a></td></tr>`).join('');
+      box.innerHTML = `
+        <h2 id="pkg-install">Package Metadata &amp; Install</h2>
+        <div class="table-wrap"><table><tbody>
+          <tr><th style="width:180px">Install CLI</th><td><code>anvil package:add ${d.name}</code> &nbsp; <span style="color:var(--fg-faint)">or</span> &nbsp; <code>anvil doc ${d.name}</code></td></tr>
+          <tr><th>Version &amp; Size</th><td><span class="badge red">v${d.version}</span> &nbsp; ${d.lines.toLocaleString()} lines of pure assembly &middot; ${d.symbol_count} symbols &middot; ${d.macro_count} macros</td></tr>
+          <tr><th>Dependencies</th><td>${deps}</td></tr>
+          <tr><th>Shared Libraries</th><td>${libs}</td></tr>
+          <tr><th>Full docs.rs View</th><td><a href="../packages/#pkg=${d.name}" style="color:var(--red);font-weight:600">Open interactive symbol explorer &amp; README &rarr;</a></td></tr>
+        </tbody></table></div>
+        ${symsHtml ? `<h2 id="pkg-symbols">Exported Assembly Symbols (${d.symbols.length})</h2><div class="table-wrap"><table><thead><tr><th>Symbol</th><th>Documentation</th><th>Source</th></tr></thead><tbody>${symsHtml}</tbody></table></div>` : ''}
+        ${macsHtml ? `<h2 id="pkg-macros">DSL Macros (${d.macros.length})</h2><div class="table-wrap"><table><thead><tr><th>Macro</th><th>Documentation</th><th>Line</th></tr></thead><tbody>${macsHtml}</tbody></table></div>` : ''}`;
+      rebuildToc();
+    }).catch(() => {});
+  }
+
+  function rebuildToc() {
+    const headings = [...body.querySelectorAll('h2[id], h3[id]')];
+    document.getElementById('tocList').innerHTML = headings.map(h =>
+      `<a class="toc-link" href="#${ch.slug}" onclick="event.preventDefault();document.getElementById('${h.id}').scrollIntoView({behavior:'smooth'})">${h.textContent}</a>`
+    ).join('');
+  }
+  rebuildToc();
 
   // Prev / Next cards
   const prev = chapters[idx - 1];
