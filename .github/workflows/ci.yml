@@ -9,7 +9,7 @@ on:
 
 jobs:
   linux-x86_64:
-    name: Linux x86-64 (Full Runtime + 296 Tests + Embedded <64K SRAM)
+    name: Linux x86-64 (Full Runtime + 303 Spec Tests + Embedded <64K SRAM)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

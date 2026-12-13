@@ -1283,6 +1283,7 @@ def artisan_pkg_tests():
     r = subprocess.run([ARTISAN, "package:list"], cwd=ROOT, capture_output=True, text=True, timeout=15)
     check("compiled x86-64 anvil package:list",
           r.returncode == 0 and "core" in r.stdout and "tls" in r.stdout and "database" in r.stdout, r.stdout + r.stderr)
+    subprocess.run([ARTISAN, "view:cache"], cwd=ROOT, capture_output=True, text=True, timeout=30, env=ENV)
     r = subprocess.run([ARTISAN, "about"], cwd=ROOT, capture_output=True, text=True, timeout=15, env=ENV)
     check("AOT compiled views active in about", r.returncode == 0 and "CACHED (" in r.stdout, r.stdout)
     # Test git-backed package:sync + build in a standalone throwaway app directory!
