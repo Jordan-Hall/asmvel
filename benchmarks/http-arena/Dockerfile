@@ -17,6 +17,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 COPY --from=builder /src/benchmarks/http-arena/build/app /app/app
+COPY --from=builder /src/benchmarks/http-arena/entrypoint.sh /app/entrypoint.sh
+RUN chmod +x /app/entrypoint.sh
 ENV APP_ENV=production \
     APP_HOST=0.0.0.0 \
     APP_PORT=8080 \
@@ -27,5 +29,4 @@ ENV APP_ENV=production \
     LOG_LEVEL=warning \
     ACCESS_LOG=false
 EXPOSE 8080 8081 50051
-ENTRYPOINT ["/app/app"]
-CMD ["serve"]
+ENTRYPOINT ["/app/entrypoint.sh"]

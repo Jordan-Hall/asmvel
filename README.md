@@ -32,6 +32,10 @@ examples/demo/          full Breeze-style web & API demo app + 287 end-to-end te
 benchmarks/
   chirper/                1:1 port of Laravel's 2026 Chirper benchmark (MySQL 8.4)
   realistic/              full-stack CRUD (GET/POST/PUT/DELETE) + file uploads + JSON-RPC 2.0 + HTTP/2 gRPC
+  http-arena/             full HttpArena implementation (official ./scripts/validate.sh: 95/95 pass)
+  scripts/                public k6 workloads, 10s-window scorer (analyze_k6.py), nginx edge config
+docs/                     GitHub Pages / Cloudflare Pages documentation website & live package registry (`registry/index.json`)
+.github/workflows/        automated GitHub Pages deployment (`pages.yml`)
 ```
 
 ## Quick start
@@ -126,7 +130,13 @@ Measured on `1 vCPU / 4 GiB` against dedicated `mysql:8.4` (`benchmarks/realisti
 
 ### 3. HttpArena Benchmark (`benchmarks/http-arena/`)
 
-Full OpenAPI 2.0 + `benchmark.proto` implementation with zero cheating — passes HttpArena's official `validate-json.py` **24/24** (all 188 `JSONTestSuite n_*` rejections, 73 `y_*` round-trips with recursive array reorder, 35 `i_*` survival cases, 1 MiB bodies, and embedded NUL bytes). See [benchmarks/README.md](benchmarks/README.md) for the complete public benchmark breakdown and `k6` scripts.
+Full OpenAPI 2.0 + `benchmark.proto` implementation with zero cheating — validated directly by HttpArena's **official `./scripts/validate.sh asmvel`** (**95 passed, 0 failed**, including `validate-json.py` **24/24**, TLS 1.3 `TLS_AES_256_GCM_SHA384`, live PostgreSQL `async-db`, live disk-following `static-tls`, and `8gbit` echo). See [benchmarks/README.md](benchmarks/README.md) for the complete public benchmark breakdown and `k6` scripts.
+
+## Documentation Website & Package Registry (`docs/`)
+
+Static documentation site and searchable package registry built for **GitHub Pages** (auto-deployed via [`.github/workflows/pages.yml`](.github/workflows/pages.yml)) and **Cloudflare Pages** (root directory: `docs`):
+- [`docs/index.html`](docs/index.html) — docs, Assembly DSL guide, interactive Package Registry browser, public benchmarks, and PAL targets
+- [`docs/registry/index.json`](docs/registry/index.json) — machine-readable JSON catalog of all 17 modular packages (`./artisan package:add <name>`)
 
 ## Feature map
 

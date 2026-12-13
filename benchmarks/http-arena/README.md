@@ -16,13 +16,22 @@ Full, non-cheating implementation of the [HttpArena](https://http-arena.com/) (`
 - `GET/HEAD/OPTIONS/POST /spec`, `GET/POST /spec/headers`, `POST /parse` — HTTP/1.1 spec endpoints
 - `POST /benchmark.BenchmarkService/GetSum` — native RFC 9113 HTTP/2 (`h2c`) gRPC + Protobuf v3 (`SumRequest{a,b}` -> `SumReply{result}`)
 
-## Official `validate-json.py` Result
+## Official HttpArena Harness Validation (`./scripts/validate.sh asmvel`)
+
+Validated directly against the official `MDA2AV/HttpArena` harness (`./scripts/validate.sh asmvel`), covering **12 profiles** (`baseline`, `async`, `latency-1m`, `latency-10k`, `limited-conn`, `uneven-con`, `json`, `json-comp`, `json-tls`, `8gbit`, `static-tls`, `async-db`):
 
 ```
-json: 24 passed, 0 failed
-- all 188 JSONTestSuite n_* invalid documents rejected with 4xx
-- all 73 JSONTestSuite y_* valid documents round-tripped with array reorder
-- all 35 JSONTestSuite i_* implementation-defined documents survived
+=== Results: 95 passed, 0 failed ===
+- baseline & async: /pipeline, /baseline11 (GET/POST), /delay/{ms}
+- json (scripts/validate-json.py): 24 passed, 0 failed
+  - all 188 JSONTestSuite n_* invalid documents rejected with 4xx
+  - all 73 JSONTestSuite y_* valid documents round-tripped with array reorder
+  - all 35 JSONTestSuite i_* implementation-defined documents survived
+- json-comp & json-tls: native RFC 1952 gzip + OpenSSL 3 TLS 1.3 (TLS_AES_256_GCM_SHA384)
+- 8gbit: Content-Length & chunked byte-exact binary echo over TLS 1.3 (1B–100KB)
+- static-tls: 20 files (13 compressed, 7 skipped) + live disk-replacement check
+- async-db: live PostgreSQL container queries
+- TLS verdict: pass
 ```
 
 ## 1-vCPU Docker Benchmark Results (`1 vCPU / 4 GiB`, `k6`, 100.00% checks passed)

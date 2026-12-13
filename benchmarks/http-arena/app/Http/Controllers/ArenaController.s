@@ -634,27 +634,27 @@ controller_fn Arena_static
     jmp 19f
 11: mov rdi, rbx
     mov rsi, r12
-    strlit rdx, rcx, ".js"
+    strlit rdx, rcx, ".json"
     call av_find
     test rax, rax
     js 12f
-    lea r15, [rip + ct_js]
+    lea r15, [rip + ct_json]
     jmp 19f
 12: mov rdi, rbx
+    mov rsi, r12
+    strlit rdx, rcx, ".js"
+    call av_find
+    test rax, rax
+    js 13f
+    lea r15, [rip + ct_js]
+    jmp 19f
+13: mov rdi, rbx
     mov rsi, r12
     strlit rdx, rcx, ".html"
     call av_find
     test rax, rax
-    js 13f
-    lea r15, [rip + ct_html]
-    jmp 19f
-13: mov rdi, rbx
-    mov rsi, r12
-    strlit rdx, rcx, ".json"
-    call av_find
-    test rax, rax
     js 14f
-    lea r15, [rip + ct_json]
+    lea r15, [rip + ct_html]
     jmp 19f
 14: mov rdi, rbx
     mov rsi, r12

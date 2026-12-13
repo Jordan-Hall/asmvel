@@ -73,8 +73,9 @@ A real write-heavy, multi-protocol application backed by **MySQL 8.4** on `1 vCP
 
 ## 3. HttpArena Benchmark (`benchmarks/http-arena/`)
 
-Full implementation of [HttpArena](https://http-arena.com/) (`openapi.json` v2.0 + `benchmark.proto`), validated with HttpArena's official `scripts/validate-json.py`:
-- **24 / 24** validation suites passed (0 failed), including all **188 `JSONTestSuite n_*`** invalid documents rejected with `4xx`, all **73 `y_*`** valid documents round-tripped with recursive array reverse+rotate (`k`), **35 `i_*`** documents survived, 1 MiB bodies, 20,000-element arrays, `\u0000` NUL bytes, UTF-16 surrogate pairs, and emoji sequences.
+Full implementation of [HttpArena](https://http-arena.com/) (`openapi.json` v2.0 + `benchmark.proto`), validated directly by HttpArena's **official `./scripts/validate.sh asmvel`** harness:
+- **`=== Results: 95 passed, 0 failed ===`** across all 12 declared profiles (`baseline`, `async`, `latency-1m`, `latency-10k`, `limited-conn`, `uneven-con`, `json`, `json-comp`, `json-tls`, `8gbit`, `static-tls`, `async-db`), including native OpenSSL 3 TLS 1.3 (`TLS_AES_256_GCM_SHA384`), live PostgreSQL `async-db`, live disk-following `static-tls`, and `8gbit` Content-Length & chunked echo.
+- Official **`scripts/validate-json.py`**: **24 / 24** suites passed (0 failed), including all **188 `JSONTestSuite n_*`** invalid documents rejected with `4xx`, all **73 `y_*`** valid documents round-tripped with recursive array reverse+rotate (`k`), **35 `i_*`** documents survived, 1 MiB bodies, 20,000-element arrays, `\u0000` NUL bytes, UTF-16 surrogate pairs, and emoji sequences.
 
 *(Measured on `1 vCPU / 4 GiB` Docker container with `k6`, 100.00% check pass rate across every profile):*
 

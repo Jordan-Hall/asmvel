@@ -1,0 +1,328 @@
+{
+  "registry_version": 1,
+  "framework": "asmvel",
+  "repository": "https://github.com/Jordan-Hall/asmvel",
+  "package_count": 17,
+  "total_lines": 35121,
+  "packages": [
+    {
+      "name": "auth",
+      "version": "1.0.0",
+      "description": "Sessions (DB/Redis), CSRF, auth, remember-me cookies, authorization gates",
+      "deps": [
+        "core",
+        "crypto",
+        "http",
+        "database",
+        "redis",
+        "view",
+        "validation"
+      ],
+      "libs": [],
+      "files": [
+        "packages/auth/gate.s",
+        "packages/auth/remember.s",
+        "packages/auth/session.s"
+      ],
+      "lines": 1305,
+      "git": "https://github.com/Jordan-Hall/asmvel.git",
+      "path": "packages/auth"
+    },
+    {
+      "name": "cache",
+      "version": "1.0.0",
+      "description": "Database & Redis cache store, RateLimiter, ThrottleRequests middleware",
+      "deps": [
+        "core",
+        "http",
+        "database",
+        "redis",
+        "auth"
+      ],
+      "libs": [],
+      "files": [
+        "packages/cache/cache.s"
+      ],
+      "lines": 797,
+      "git": "https://github.com/Jordan-Hall/asmvel.git",
+      "path": "packages/cache"
+    },
+    {
+      "name": "console",
+      "version": "1.0.0",
+      "description": "Artisan binary entry point and built-in console commands",
+      "deps": [
+        "core",
+        "http",
+        "database",
+        "crypto"
+      ],
+      "libs": [],
+      "files": [
+        "packages/console/commands.s",
+        "packages/console/main.s"
+      ],
+      "lines": 869,
+      "git": "https://github.com/Jordan-Hall/asmvel.git",
+      "path": "packages/console"
+    },
+    {
+      "name": "core",
+      "version": "1.0.0",
+      "description": "Core runtime: arena, strings, JSON, env, filesystem, TCP, crypto helpers",
+      "deps": [],
+      "libs": [],
+      "files": [
+        "packages/core/asmvel.inc",
+        "packages/core/core.s",
+        "packages/core/env.s",
+        "packages/core/fs.s",
+        "packages/core/keys.s",
+        "packages/core/net.s"
+      ],
+      "lines": 4193,
+      "git": "https://github.com/Jordan-Hall/asmvel.git",
+      "path": "packages/core"
+    },
+    {
+      "name": "crypto",
+      "version": "1.0.0",
+      "description": "SHA-256 (SHA-NI), AES-256-CBC/HMAC encryption, Argon2id, bcrypt, PBKDF2",
+      "deps": [
+        "core"
+      ],
+      "libs": [],
+      "files": [
+        "packages/crypto/argon2.s",
+        "packages/crypto/bcrypt.s",
+        "packages/crypto/crypt.s",
+        "packages/crypto/crypto.s"
+      ],
+      "lines": 3711,
+      "git": "https://github.com/Jordan-Hall/asmvel.git",
+      "path": "packages/crypto"
+    },
+    {
+      "name": "database",
+      "version": "1.0.0",
+      "description": "SQLite, pure-asm MySQL 8.4 & PostgreSQL wire drivers, Eloquent ORM, migrations",
+      "deps": [
+        "core",
+        "crypto",
+        "http"
+      ],
+      "libs": [
+        "sqlite3"
+      ],
+      "files": [
+        "packages/database/db.s",
+        "packages/database/db_mysql.s",
+        "packages/database/db_pgsql.s",
+        "packages/database/orm.s"
+      ],
+      "lines": 6561,
+      "git": "https://github.com/Jordan-Hall/asmvel.git",
+      "path": "packages/database"
+    },
+    {
+      "name": "events",
+      "version": "1.0.0",
+      "description": "Synchronous and queued (ShouldQueue) event dispatcher",
+      "deps": [
+        "core",
+        "queue"
+      ],
+      "libs": [],
+      "files": [
+        "packages/events/events.s"
+      ],
+      "lines": 130,
+      "git": "https://github.com/Jordan-Hall/asmvel.git",
+      "path": "packages/events"
+    },
+    {
+      "name": "http",
+      "version": "1.0.0",
+      "description": "RFC 9110/9112 HTTP/1.1 parser, gzip, router, prefork+epoll server, CORS, maintenance",
+      "deps": [
+        "core",
+        "crypto"
+      ],
+      "libs": [
+        "z"
+      ],
+      "files": [
+        "packages/http/foundation.s",
+        "packages/http/gzip.s",
+        "packages/http/http.s",
+        "packages/http/http_date.s",
+        "packages/http/router.s",
+        "packages/http/server.s",
+        "packages/http/static.s"
+      ],
+      "lines": 5689,
+      "git": "https://github.com/Jordan-Hall/asmvel.git",
+      "path": "packages/http"
+    },
+    {
+      "name": "lang",
+      "version": "1.0.0",
+      "description": "JSON & nested namespace localization (__(), locale middleware)",
+      "deps": [
+        "core",
+        "auth"
+      ],
+      "libs": [],
+      "files": [
+        "packages/lang/lang.s"
+      ],
+      "lines": 347,
+      "git": "https://github.com/Jordan-Hall/asmvel.git",
+      "path": "packages/lang"
+    },
+    {
+      "name": "mail",
+      "version": "1.0.0",
+      "description": "MIME email builder and log/SMTP/SMTPS/STARTTLS transport",
+      "deps": [
+        "core",
+        "crypto",
+        "tls",
+        "view"
+      ],
+      "libs": [],
+      "files": [
+        "packages/mail/mail.s"
+      ],
+      "lines": 916,
+      "git": "https://github.com/Jordan-Hall/asmvel.git",
+      "path": "packages/mail"
+    },
+    {
+      "name": "pal",
+      "version": "1.0.0",
+      "description": "Cross-platform Platform Abstraction Layer (Linux x86-64/ARM64/RISC-V, macOS, Windows, Embedded)",
+      "deps": [],
+      "libs": [],
+      "files": [
+        "packages/pal/pal.inc",
+        "packages/pal/targets/embedded/pal.s",
+        "packages/pal/targets/linux-aarch64/pal.s",
+        "packages/pal/targets/linux-riscv64/pal.s",
+        "packages/pal/targets/linux-x86_64/pal.s",
+        "packages/pal/targets/macos-arm64/pal.s",
+        "packages/pal/targets/macos-x86_64/pal.s",
+        "packages/pal/targets/windows-x86_64/pal.s"
+      ],
+      "lines": 740,
+      "git": "https://github.com/Jordan-Hall/asmvel.git",
+      "path": "packages/pal"
+    },
+    {
+      "name": "queue",
+      "version": "1.0.0",
+      "description": "Database & Redis job queues, retries, failed jobs, task scheduler",
+      "deps": [
+        "core",
+        "database",
+        "redis"
+      ],
+      "libs": [],
+      "files": [
+        "packages/queue/queue.s"
+      ],
+      "lines": 814,
+      "git": "https://github.com/Jordan-Hall/asmvel.git",
+      "path": "packages/queue"
+    },
+    {
+      "name": "redis",
+      "version": "1.0.0",
+      "description": "Pure-assembly Redis RESP2 client",
+      "deps": [
+        "core"
+      ],
+      "libs": [],
+      "files": [
+        "packages/redis/redis.s"
+      ],
+      "lines": 734,
+      "git": "https://github.com/Jordan-Hall/asmvel.git",
+      "path": "packages/redis"
+    },
+    {
+      "name": "rpc",
+      "version": "1.0.0",
+      "description": "Native JSON-RPC 2.0, Protobuf v3 wire codec, and RFC 9113 HTTP/2 (h2c) gRPC server",
+      "deps": [
+        "core",
+        "http"
+      ],
+      "libs": [],
+      "files": [
+        "packages/rpc/grpc.s",
+        "packages/rpc/hpack.s",
+        "packages/rpc/jsonrpc.s",
+        "packages/rpc/protobuf.s"
+      ],
+      "lines": 1635,
+      "git": "https://github.com/Jordan-Hall/asmvel.git",
+      "path": "packages/rpc"
+    },
+    {
+      "name": "tls",
+      "version": "1.0.0",
+      "description": "Native OpenSSL TLS 1.2/1.3 HTTPS server (serve:tls) and TLS client (SMTPS/STARTTLS)",
+      "deps": [
+        "core"
+      ],
+      "libs": [
+        "ssl",
+        "crypto"
+      ],
+      "files": [
+        "packages/tls/tls.s"
+      ],
+      "lines": 600,
+      "git": "https://github.com/Jordan-Hall/asmvel.git",
+      "path": "packages/tls"
+    },
+    {
+      "name": "validation",
+      "version": "1.0.0",
+      "description": "37 Laravel validation rules with custom rules and localization",
+      "deps": [
+        "core",
+        "http",
+        "database",
+        "auth",
+        "lang"
+      ],
+      "libs": [],
+      "files": [
+        "packages/validation/validation.s"
+      ],
+      "lines": 2518,
+      "git": "https://github.com/Jordan-Hall/asmvel.git",
+      "path": "packages/validation"
+    },
+    {
+      "name": "view",
+      "version": "1.0.0",
+      "description": "Blade-style template engine with AOT compiled view runtime",
+      "deps": [
+        "core",
+        "database",
+        "lang",
+        "auth"
+      ],
+      "libs": [],
+      "files": [
+        "packages/view/view.s"
+      ],
+      "lines": 3562,
+      "git": "https://github.com/Jordan-Hall/asmvel.git",
+      "path": "packages/view"
+    }
+  ]
+}

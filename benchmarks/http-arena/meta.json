@@ -25,9 +25,7 @@
     "json-tls",
     "8gbit",
     "static-tls",
-    "async-db",
-    "crud",
-    "unary-grpc"
+    "async-db"
   ],
   "maintainers": ["Jordan-Hall"]
 }
