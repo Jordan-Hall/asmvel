@@ -29,6 +29,9 @@
 # ============================================================================
 .include "asmvel.inc"
 
+.weak __start_asmvel_compiled_views
+.weak __stop_asmvel_compiled_views
+
 .equ MAX_VARS, 64
 .equ MAX_COLLS, 16
 .equ MAX_LOOPS, 8
@@ -165,10 +168,101 @@ av_view:
 1:  pop rbx
     ret
 
+# rax = compiled view fn for name rdi (dots or slashes), or 0
+find_compiled_view:
+    push rbx
+    push r12
+    push r13
+    push r14
+    sub rsp, 8
+    mov r12, rdi
+    # normalize '/' -> '.' into sb so both "auth/login" and "auth.login" match
+    call av_sb_reset
+    mov rcx, r12
+1:  movzx edi, byte ptr [rcx]
+    test dil, dil
+    jz 2f
+    cmp dil, '/'
+    jne 11f
+    mov dil, '.'
+11: push rcx
+    sub rsp, 8
+    call av_sb_char
+    add rsp, 8
+    pop rcx
+    inc rcx
+    jmp 1b
+2:  call av_sb_finish
+    mov r13, rax
+    mov r14, rdx
+    mov rbx, [rip + __start_asmvel_compiled_views@GOTPCREL]
+    test rbx, rbx
+    jz 8f
+3:  mov rax, [rip + __stop_asmvel_compiled_views@GOTPCREL]
+    cmp rbx, rax
+    jae 8f
+    mov rdi, r13
+    mov rsi, r14
+    mov rdx, [rbx]
+    call av_streq_cstr
+    test eax, eax
+    jnz 4f
+    add rbx, 16
+    jmp 3b
+4:  mov rax, [rbx + 8]
+    jmp 9f
+8:  xor eax, eax
+9:  add rsp, 8
+    pop r14
+    pop r13
+    pop r12
+    pop rbx
+    ret
+
+# rax = number of AOT-compiled views linked into the binary
+.globl av_compiled_view_count
+av_compiled_view_count:
+    mov rax, [rip + __start_asmvel_compiled_views@GOTPCREL]
+    test rax, rax
+    jz 1f
+    mov rcx, [rip + __stop_asmvel_compiled_views@GOTPCREL]
+    sub rcx, rax
+    mov rax, rcx
+    shr rax, 4
+    ret
+1:  xor eax, eax
+    ret
+
 # rax = 1 if view rdi existed and was rendered
 .globl av_view_try
 av_view_try:
     push rbx
+    mov rbx, rdi
+    # check compiled views unless VIEW_CACHE=false|0
+    cstr rdi, "VIEW_CACHE"
+    call av_env
+    test rdx, rdx
+    jz 1f
+    mov rdi, rax
+    mov rsi, rdx
+    cstr rdx, "false"
+    call av_streq_cstr
+    test eax, eax
+    jnz 2f
+    cstr rdi, "VIEW_CACHE"
+    call av_env
+    cmp rdx, 1
+    jne 1f
+    cmp byte ptr [rax], '0'
+    je 2f
+1:  mov rdi, rbx
+    call find_compiled_view
+    test rax, rax
+    jz 2f
+    call rax
+    mov eax, 1
+    jmp 9f
+2:  mov rdi, rbx
     call load_view
     test rax, rax
     jz 9f
@@ -2969,9 +3063,13 @@ render:
     jz 1f
     mov rdi, [rax + 16]
     mov rsi, [rax + 24]
+    cmp qword ptr [rax + 32], 2
+    je 3f
     cmp qword ptr [rax + 32], 0
     jne 2f
     call render
+    jmp .Lr_loop
+3:  call rdi
     jmp .Lr_loop
 2:  call av_out_html
     jmp .Lr_loop
@@ -3139,4 +3237,326 @@ render:
     pop r13
     pop r12
     pop rbx
+    ret
+
+# =============================================== AOT compiled-view runtime ==
+.globl av_cv_echo
+av_cv_echo:
+    sub rsp, 8
+    call eval
+    test rax, rax
+    jz 1f
+    mov rdi, rax
+    mov rsi, rdx
+    call av_out_html
+1:  add rsp, 8
+    ret
+
+.globl av_cv_raw
+av_cv_raw:
+    sub rsp, 8
+    call eval
+    test rax, rax
+    jz 1f
+    mov rdi, rax
+    mov rsi, rdx
+    call av_out
+1:  add rsp, 8
+    ret
+
+.globl av_cv_truthy
+av_cv_truthy:
+    sub rsp, 8
+    call eval
+    mov rdi, rax
+    mov rsi, rdx
+    call truthy_val
+    add rsp, 8
+    ret
+
+.globl av_cv_isset
+av_cv_isset:
+    sub rsp, 8
+    call eval
+    xor ecx, ecx
+    test rax, rax
+    setnz cl
+    mov eax, ecx
+    add rsp, 8
+    ret
+
+# av_cv_can(rdi = args p, rsi = args l) -> eax (0/1)
+.globl av_cv_can
+av_cv_can:
+    sub rsp, 40
+    mov rdx, rsp
+    mov ecx, 2
+    call eval_list
+    mov rdi, [rsp]
+    mov rsi, [rsp + 8]
+    mov rdx, [rsp + 16]
+    mov rcx, [rsp + 24]
+    call av_allows
+    add rsp, 40
+    ret
+
+# av_cv_error(rdi = field expr p, rsi = field expr l) -> eax (1 if error set)
+.globl av_cv_error
+av_cv_error:
+    sub rsp, 8
+    call eval
+    mov rdi, rax
+    mov rsi, rdx
+    call errors_get
+    test rax, rax
+    jz 1f
+    mov rsi, rax
+    cstr rdi, "message"
+    call av_view_with
+    mov eax, 1
+    add rsp, 8
+    ret
+1:  xor eax, eax
+    add rsp, 8
+    ret
+
+# av_cv_loop_begin(rdi = coll name p, rsi = coll name l) -> rax = stmt (or 0)
+.globl av_cv_loop_begin
+av_cv_loop_begin:
+    push rbx
+    push r12
+    sub rsp, 8
+    call find_collection
+    test rax, rax
+    jz 8f
+    mov r12, rax
+    mov rdi, rax
+    call coll_prepare
+    mov rbx, rax
+    mov rcx, [rip + loop_n]
+    cmp rcx, MAX_LOOPS
+    jae 7f
+    shl rcx, 5
+    lea rdx, [rip + loops]
+    add rdx, rcx
+    mov [rdx], rbx
+    mov [rdx + 8], r12
+    mov qword ptr [rdx + 16], 0
+    mov qword ptr [rdx + 24], -1
+    inc qword ptr [rip + loop_n]
+    mov rax, rbx
+    jmp 9f
+7:  mov rdi, rbx
+    call sqlite3_finalize@PLT
+8:  xor eax, eax
+9:  add rsp, 8
+    pop r12
+    pop rbx
+    ret
+
+# av_cv_loop_next(rdi = stmt) -> eax (1 = row, 0 = done)
+.globl av_cv_loop_next
+av_cv_loop_next:
+    sub rsp, 8
+    call sqlite3_step@PLT
+    cmp eax, SQLITE_ROW
+    jne 1f
+    mov rax, [rip + loop_n]
+    dec rax
+    shl rax, 5
+    lea rcx, [rip + loops]
+    inc qword ptr [rcx + rax + 16]
+    mov eax, 1
+    add rsp, 8
+    ret
+1:  xor eax, eax
+    add rsp, 8
+    ret
+
+# av_cv_loop_end(rdi = stmt)
+.globl av_cv_loop_end
+av_cv_loop_end:
+    sub rsp, 8
+    dec qword ptr [rip + loop_n]
+    call sqlite3_finalize@PLT
+    add rsp, 8
+    ret
+
+# av_cv_section_fn(rdi = name p, rsi = name l, rdx = fn ptr)
+.globl av_cv_section_fn
+av_cv_section_fn:
+    xor ecx, ecx
+    mov r8d, 2
+    jmp section_add
+
+# av_cv_section_expr(rdi = name p, rsi = name l, rdx = expr p, rcx = expr l)
+.globl av_cv_section_expr
+av_cv_section_expr:
+    push rbx
+    push r12
+    sub rsp, 8
+    mov rbx, rdi
+    mov r12, rsi
+    mov rdi, rdx
+    mov rsi, rcx
+    call eval
+    test rax, rax
+    jnz 1f
+    lea rax, [rip + empty_str]
+    xor edx, edx
+1:  mov rdi, rbx
+    mov rsi, r12
+    mov rcx, rdx
+    mov rdx, rax
+    mov r8d, 1
+    call section_add
+    add rsp, 8
+    pop r12
+    pop rbx
+    ret
+
+# av_cv_yield(rdi = args p, rsi = args l)
+.globl av_cv_yield
+av_cv_yield:
+    push rbx
+    sub rsp, 48
+    mov rdx, rsp
+    mov ecx, 2
+    call eval_list
+    mov rbx, rax
+    mov rdi, [rsp]
+    test rdi, rdi
+    jz 9f
+    mov rsi, [rsp + 8]
+    call section_find
+    test rax, rax
+    jz 1f
+    mov rdi, [rax + 16]
+    mov rsi, [rax + 24]
+    cmp qword ptr [rax + 32], 2
+    je 3f
+    cmp qword ptr [rax + 32], 0
+    jne 2f
+    call render
+    jmp 9f
+3:  call rdi
+    jmp 9f
+2:  call av_out_html
+    jmp 9f
+1:  cmp rbx, 2
+    jb 9f
+    mov rdi, [rsp + 16]
+    mov rsi, [rsp + 24]
+    test rdi, rdi
+    jz 9f
+    call av_out_html
+9:  add rsp, 48
+    pop rbx
+    ret
+
+# av_cv_include(rdi = expr p, rsi = expr l)
+.globl av_cv_include
+av_cv_include:
+    push rbx
+    push r12
+    sub rsp, 8
+    call eval
+    test rax, rax
+    jz 9f
+    mov rdi, rax
+    mov rsi, rdx
+    call av_dup
+    mov rbx, rax
+    mov r12, rdx
+    mov rdi, rax
+    call av_view_try
+9:  add rsp, 8
+    pop r12
+    pop rbx
+    ret
+
+# av_cv_extends(rdi = expr p, rsi = expr l)
+.globl av_cv_extends
+av_cv_extends:
+    jmp av_cv_include
+
+.globl av_cv_csrf
+av_cv_csrf:
+    sub rsp, 8
+    cstr rdi, "<input type=\"hidden\" name=\"_token\" value=\""
+    call av_out_cstr
+    call av_csrf_token
+    mov rdi, rax
+    mov rsi, rdx
+    call av_out_html
+    cstr rdi, "\">"
+    call av_out_cstr
+    add rsp, 8
+    ret
+
+.globl av_cv_method
+av_cv_method:
+    push rbx
+    push r12
+    sub rsp, 8
+    call eval
+    mov rbx, rax
+    mov r12, rdx
+    cstr rdi, "<input type=\"hidden\" name=\"_method\" value=\""
+    call av_out_cstr
+    mov rdi, rbx
+    mov rsi, r12
+    call av_out_html
+    cstr rdi, "\">"
+    call av_out_cstr
+    add rsp, 8
+    pop r12
+    pop rbx
+    ret
+
+.globl av_cv_lang
+av_cv_lang:
+    sub rsp, 8
+    call eval
+    test rax, rax
+    jz 1f
+    mov rdi, rax
+    mov rsi, rdx
+    call av_trans
+    mov rdi, rax
+    mov rsi, rdx
+    call av_out_html
+1:  add rsp, 8
+    ret
+
+.globl av_cv_json
+av_cv_json:
+    sub rsp, 8
+    call eval
+    test rax, rax
+    jz 1f
+    mov rdi, rax
+    mov rsi, rdx
+    call av_out_json_str
+    add rsp, 8
+    ret
+1:  cstr rdi, "null"
+    call av_out_cstr
+    add rsp, 8
+    ret
+
+# av_cv_attr(rdi = expr p, rsi = expr l, rdx = attr cstr)
+.globl av_cv_attr
+av_cv_attr:
+    push rbx
+    mov rbx, rdx
+    call eval
+    mov rdi, rax
+    mov rsi, rdx
+    call truthy_val
+    test eax, eax
+    jz 1f
+    mov rdi, rbx
+    call av_out_cstr
+1:  pop rbx
     ret

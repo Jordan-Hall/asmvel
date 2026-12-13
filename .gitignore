@@ -3,6 +3,7 @@
 /database/*.sqlite*
 /storage/logs/*.log
 /storage/tls/
+/storage/framework/views/
 .env
 /storage/app/
 /public/storage

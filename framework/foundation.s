@@ -525,7 +525,22 @@ action cmd_about
     jz 4f
     cstr rdi, "USED\n"
 4:  call av_print_cstr
-    cstr rdi, "\n  Drivers\n"
+    cstr rdi, "  Views ........................................................... "
+    call av_print_cstr
+    call av_compiled_view_count
+    test rax, rax
+    jz 41f
+    push rax
+    cstr rdi, "CACHED ("
+    call av_print_cstr
+    pop rdi
+    call av_print_int
+    cstr rdi, " compiled)\n"
+    call av_print_cstr
+    jmp 42f
+41: cstr rdi, "INTERPRETED\n"
+    call av_print_cstr
+42: cstr rdi, "\n  Drivers\n"
     call av_print_cstr
     lea rbx, [rip + about_drivers]
 5:  mov rdi, [rbx]
