@@ -137,6 +137,17 @@ main:
     blt .Laccept
     mov x20, x0                       // client_fd
 
+    // OS optimization: disable Nagle algorithm (TCP_NODELAY) for minimum latency
+    mov w1, #1
+    str w1, [sp, #48]
+    mov x0, x20
+    mov x1, #6                        // IPPROTO_TCP
+    mov x2, #1                        // TCP_NODELAY
+    add x3, sp, #48
+    mov x4, #4
+    mov x8, #SYS_setsockopt
+    svc #0
+
     // read(client_fd, rx_buf, 4095)
     mov x0, x20
     adrp x1, rx_buf

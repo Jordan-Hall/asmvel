@@ -249,6 +249,7 @@
     </a>
     <nav class="topnav">
       <a class="active" href="./">Overview</a>
+      <a href="learn/">Learn</a>
       <a href="docs/">Docs</a>
       <a href="benchmarks/">Benchmarks</a>
       <a href="packages/">Packages</a>
@@ -291,9 +292,9 @@
       </div>
 
       <div class="mkt-ctas">
-        <a class="btn-primary mkt-btn-lg" href="docs/">Start Building &rarr;</a>
-        <a class="btn-outline mkt-btn-lg" href="benchmarks/">Explore the Benchmarks</a>
-        <a class="btn-outline mkt-btn-lg" href="packages/">Browse 20 Packages</a>
+        <a class="btn-primary mkt-btn-lg" href="learn/">Take the Interactive Course &rarr;</a>
+        <a class="btn-outline mkt-btn-lg" href="docs/">Read the 15-Chapter Docs</a>
+        <a class="btn-outline mkt-btn-lg" href="benchmarks/">Benchmarks</a>
       </div>
     </div>
 
@@ -611,8 +612,8 @@ $ anvil skill:install .agents/skills</pre>
             <span>PE-COFF Win64 ABI, <code>WSAPoll</code>, Win32 fs, <code>BCrypt</code></span>
           </div>
           <div class="plat-pill">
-            <strong>Embedded / RTOS</strong>
-            <span><strong>59.5 KiB</strong> static SRAM (<code>AV_EMBEDDED=1</code>), weak HAL</span>
+            <strong>Embedded &amp; GPU Compute</strong>
+            <span><strong>59.5 KiB</strong> SRAM + NVIDIA CUDA PTX, ROCm, Vulkan, OpenCL, SSE2/AVX2</span>
           </div>
         </div>
       </div>
@@ -629,7 +630,7 @@ $ anvil skill:install .agents/skills</pre>
         <h2 class="sec-title">Link only the bytes your app uses.</h2>
         <p class="sec-lead" style="margin-bottom:0">Every package ships with a <code>README.md</code>, self-generated symbol docs via <code>anvil doc</code>, and direct GitHub import support.</p>
       </div>
-      <a class="btn-primary" href="packages/">Explore All 20 Packages &rarr;</a>
+      <a class="btn-primary" href="packages/">Explore All 22 Packages &rarr;</a>
     </div>
     <div class="eco-grid" id="ecoGrid"></div>
   </div>
@@ -755,7 +756,7 @@ document.querySelectorAll('.tour-btn').forEach(btn => btn.addEventListener('clic
 }));
 
 // Hydrate Featured Ecosystem Packages from live registry/index.json
-const FEATURED = ['core', 'http', 'tls', 'database', 'storage', 'inertia', 'rpc', 'ai'];
+const FEATURED = ['core', 'http', 'tls', 'database', 'storage', 'gpu', 'testing', 'ai'];
 fetch('registry/index.json')
   .then(r => r.json())
   .then(reg => {

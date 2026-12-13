@@ -110,6 +110,22 @@ _main:
     blt .Laccept
     mov w20, w0
 
+    // Darwin optimizations: TCP_NODELAY + SO_NOSIGPIPE
+    mov w1, #1
+    str w1, [sp, #48]
+    mov w0, w20
+    mov w1, #6                        // IPPROTO_TCP
+    mov w2, #1                        // TCP_NODELAY
+    add x3, sp, #48
+    mov w4, #4
+    bl _setsockopt
+    mov w0, w20
+    mov w1, #0xffff                   // SOL_SOCKET
+    mov w2, #0x1022                   // SO_NOSIGPIPE on Darwin
+    add x3, sp, #48
+    mov w4, #4
+    bl _setsockopt
+
     mov w0, w20
     adrp x1, rx_buf@PAGE
     add x1, x1, rx_buf@PAGEOFF

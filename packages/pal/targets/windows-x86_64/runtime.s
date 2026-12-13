@@ -118,6 +118,15 @@ main:
     je .Laccept
     mov r12, rax                      # client SOCKET
 
+    # Win64 Winsock2 optimization: TCP_NODELAY
+    mov dword ptr [rsp + 48], 1
+    mov rcx, r12
+    mov edx, 6                        # IPPROTO_TCP
+    mov r8d, 1                        # TCP_NODELAY
+    lea r9, [rsp + 48]
+    mov dword ptr [rsp + 32], 4
+    call setsockopt
+
     mov rcx, r12
     lea rdx, [rip + rx_buf]
     mov r8d, 4095

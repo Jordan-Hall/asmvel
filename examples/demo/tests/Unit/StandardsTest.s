@@ -74,3 +74,34 @@ test_fn test_ct_memeq
     call av_memeq_ct
     assert_eq rax, 0, "av_memeq_ct must reject 1-char mismatch"
 end_fn
+
+.section .rodata
+.balign 16
+gpu_va: .float 1.0, 2.0, 3.0, 4.0, 5.0
+gpu_vb: .float 10.0, 20.0, 30.0, 40.0, 50.0
+.text
+
+test_case "Unit/GPU", "GPU subsystem initializes cleanly and SSE2 SIMD vec_add & dot_f32 compute exact results", test_gpu_simd
+test_fn test_gpu_simd
+    call av_gpu_init
+    call av_cpu_simd_caps
+    and eax, 1                        # SSE2 bit must be set on x86-64
+    assert_eq rax, 1, "x86-64 CPUID must report SSE2 support"
+
+    sub rsp, 32
+    mov rdi, rsp
+    lea rsi, [rip + gpu_va]
+    lea rdx, [rip + gpu_vb]
+    mov ecx, 5
+    call av_gpu_vec_add_f32
+    cvttss2si rax, dword ptr [rsp + 16]   # 5.0 + 50.0 = 55
+    add rsp, 32
+    assert_eq rax, 55, "SSE2 vec_add_f32[4] must equal 55"
+
+    lea rdi, [rip + gpu_va]
+    lea rsi, [rip + gpu_vb]
+    mov edx, 5
+    call av_gpu_dot_f32               # 10 + 40 + 90 + 160 + 250 = 550
+    cvttss2si rax, xmm0
+    assert_eq rax, 550, "SSE2 dot_f32 must equal 550"
+end_fn

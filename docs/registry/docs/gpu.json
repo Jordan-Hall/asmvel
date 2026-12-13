@@ -1,0 +1,38 @@
+{
+  "name": "gpu",
+  "version": "0.1.0",
+  "category": "Security & AI",
+  "description": "Pure-assembly GPU compute & hardware acceleration: NVIDIA CUDA (PTX kernel launch), AMD ROCm/HIP, Vulkan, OpenCL, plus CPU SSE2/AVX2 SIMD fallback",
+  "readme": "# `asmvel/gpu`\n\nZero-dependency pure-assembly **GPU Compute & Hardware Acceleration** package (`packages/gpu`) with dynamic driver loading (`dlopen`/`dlsym`)—no GPU SDK headers required at compile time, automatic fallback to hardware **SSE2/AVX2 SIMD** on CPU-only machines.\n\n## Install\n\n```bash\nanvil package:add gpu\n```\n\n## Supported GPU Backends (Auto-Detected in Priority Order)\n\n| Priority | Backend | Runtime Library | Acceleration & Optimization |\n|---|---|---|---|\n| **1 (Primary)** | **NVIDIA CUDA Driver API** | `libcuda.so.1` | Direct PTX kernel loading (`cuModuleLoadData`), device memory (`cuMemAlloc_v2`), async host/device copies, `cuLaunchKernel` on RTX / A100 / H100 / L40S GPUs |\n| **2** | **AMD ROCm / HIP** | `libamdhip64.so` | Radeon / Instinct GPU detection, `hipMalloc` / `hipMemcpy` |\n| **3** | **Vulkan Compute** | `libvulkan.so.1` | Cross-vendor GPU compute (NVIDIA, AMD, Intel Arc, Apple MoltenVK) |\n| **4** | **OpenCL** | `libOpenCL.so.1` | Universal cross-vendor GPU / accelerator compute |\n| **5 (Always Ready)** | **CPU SIMD (SSE2 / AVX2)** | Built-in x86-64 | Vectorized 4-wide/8-wide `float32` SIMD (`addps` / `mulps`) + `cpuid` feature probe |\n\n## CLI & Exported Symbols\n\n```bash\nanvil gpu:info     # Probe NVIDIA CUDA, AMD ROCm, Vulkan, OpenCL & CPU SIMD (AVX2/SSE2/SHA-NI/AES-NI)\n```\n\n- `av_gpu_init()` -> detects best backend (`1=cuda`, `2=rocm`, `3=vulkan`, `4=opencl`, `0=cpu-simd`)\n- `av_gpu_backend_name()` -> C string (`\"cuda\"`, `\"rocm\"`, `\"vulkan\"`, `\"opencl\"`, `\"cpu-simd\"`)\n- `av_gpu_device_count()` -> detected GPU count\n- `av_gpu_cuda_launch_ptx(ptx_cstr, kernel_cstr, grid_x, block_x, args_pp)` -> launch native PTX kernel on NVIDIA GPU\n- `av_gpu_vec_add_f32(dst, a, b, n)` — SSE2 4-wide vectorized `dst[i] = a[i] + b[i]`\n- `av_gpu_dot_f32(a, b, n)` — SSE2 4-wide vectorized dot product returned in `xmm0`\n",
+  "depends": ["core"],
+  "libs": ["dl"],
+  "files": ["gpu.s"],
+  "lines": 531,
+  "symbol_count": 7,
+  "macro_count": 0,
+  "command_count": 1,
+  "path": "packages/gpu",
+  "docs_url": "registry/docs/gpu.json",
+  "install": "anvil package:add gpu",
+  "symbols": [
+    {"name": "av_gpu_init", "doc": "Initialize GPU subsystem and auto-detect best hardware backend. Returns rax = backend ID (1=cuda, 2=rocm, 3=vulkan, 4=opencl, 0=cpu-simd)", "file": "packages/gpu/gpu.s", "line": 269},
+    {"name": "av_gpu_backend_name", "doc": "Return active GPU backend name as C string (\"cuda\", \"rocm\", \"vulkan\", \"opencl\", \"cpu-simd\").", "file": "packages/gpu/gpu.s", "line": 292},
+    {"name": "av_gpu_device_count", "doc": "Return number of detected physical GPU devices (0 when running CPU SIMD fallback).", "file": "packages/gpu/gpu.s", "line": 317},
+    {"name": "av_gpu_cuda_launch_ptx", "doc": "Launch a native NVIDIA CUDA PTX kernel directly from pure x86-64 assembly. av_gpu_cuda_launch_ptx(rdi=ptx_cstr, rsi=kernel_cstr, edx=grid_x, ecx=block_x, r8=args_pp) -> eax = 0 ok / <0 err", "file": "packages/gpu/gpu.s", "line": 327},
+    {"name": "av_gpu_vec_add_f32", "doc": "Hardware SIMD SSE2 float32 vector addition: dst[i] = a[i] + b[i] (4 floats/cycle). av_gpu_vec_add_f32(rdi=dst, rsi=a, rdx=b, rcx=count)", "file": "packages/gpu/gpu.s", "line": 407},
+    {"name": "av_gpu_dot_f32", "doc": "Hardware SIMD SSE2 float32 dot product: returns sum(a[i] * b[i]) in xmm0. av_gpu_dot_f32(rdi=a, rsi=b, rdx=count) -> xmm0", "file": "packages/gpu/gpu.s", "line": 430},
+    {"name": "av_cpu_simd_caps", "doc": "Check CPU hardware features via CPUID (returns bitmask: bit0=SSE2, bit1=AES-NI, bit2=AVX2, bit3=SHA-NI).", "file": "packages/gpu/gpu.s", "line": 459}
+  ],
+  "macros": [
+
+  ],
+  "commands": [
+    {"name": "gpu:info", "handler": "cmd_gpu_info", "desc": "Probe NVIDIA CUDA, AMD ROCm, Vulkan, OpenCL & CPU SIMD capabilities", "file": "packages/gpu/gpu.s", "line": 17}
+  ],
+  "routes": [
+
+  ],
+  "middlewares": [
+
+  ]
+}

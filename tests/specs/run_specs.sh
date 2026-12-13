@@ -30,6 +30,8 @@ echo "======================================================================"
 # 1. Pure-Assembly Testing Framework (Unit + In-Process E2E + FIPS 180-4)
 echo ""
 echo "[1/4] Pure-Assembly Testing Framework (packages/testing — anvil test:unit)"
+(cd "$ROOT/examples/demo" && [ -f .env ] || cp .env.example .env)
+(cd "$ROOT/examples/demo" && ../../anvil migrate >/dev/null 2>&1 || true)
 (cd "$ROOT/examples/demo" && ../../anvil test:unit)
 ok "Native pure-assembly unit & in-process E2E suite passed"
 

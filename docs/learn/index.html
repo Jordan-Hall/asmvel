@@ -1,0 +1,324 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Learn Assembly &amp; Asmvel — Interactive Course</title>
+<meta name="description" content="Free 10-lesson interactive training course: learn x86-64 assembly fundamentals from scratch with a live CPU register simulator, quizzes, and real Asmvel web app projects.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/site.css">
+<style>
+.learn-shell {
+  max-width: 1360px; margin: 0 auto; padding: 0 24px;
+  display: grid; grid-template-columns: 300px minmax(0, 1fr);
+  gap: 44px; align-items: start;
+}
+.learn-side {
+  position: sticky; top: 60px;
+  padding: 26px 20px 40px 0;
+  border-right: 1px solid var(--border);
+}
+.prog-box {
+  border: 1px solid var(--border); border-radius: 8px;
+  padding: 14px 16px; background: var(--bg-subtle); margin-bottom: 20px;
+}
+.prog-head { display: flex; justify-content: space-between; font: 600 12px/1 var(--mono); margin-bottom: 8px; }
+.prog-track { height: 7px; border-radius: 99px; background: var(--bg-elev); overflow: hidden; }
+.prog-fill { height: 100%; background: var(--red); transition: width 0.25s ease; width: 0%; }
+.part-lbl {
+  font: 700 10.5px/1 var(--mono); text-transform: uppercase; letter-spacing: 0.07em;
+  color: var(--fg-faint); margin: 18px 0 8px 8px;
+}
+.lesson-link {
+  display: flex; align-items: center; gap: 10px;
+  padding: 8px 10px; border-radius: 6px; font-size: 13.5px; color: var(--fg-muted);
+  border-left: 2px solid transparent; transition: background 0.12s ease;
+}
+.lesson-link:hover { background: var(--bg-subtle); color: var(--fg); }
+.lesson-link.active { background: var(--red-soft); color: var(--red); font-weight: 600; border-left-color: var(--red); }
+.l-num {
+  flex: none; width: 24px; height: 24px; border-radius: 50%;
+  display: grid; place-items: center; font: 700 11px/1 var(--mono);
+  border: 1px solid var(--border-strong); color: var(--fg-faint); background: var(--bg);
+}
+.lesson-link.done .l-num { background: var(--green); border-color: var(--green); color: #fff; }
+.lesson-link.active .l-num { border-color: var(--red); color: var(--red); }
+.lesson-link.done.active .l-num { background: var(--green); border-color: var(--green); color: #fff; }
+
+/* Lesson Main */
+.learn-main { padding: 36px 0 84px; max-width: 800px; min-width: 0; }
+.l-meta { display: flex; gap: 10px; align-items: center; margin-bottom: 12px; flex-wrap: wrap; }
+.learn-main h1 { margin: 0 0 14px; font-size: clamp(2rem, 3.2vw, 2.55rem); font-weight: 700; letter-spacing: -0.04em; line-height: 1.08; }
+.l-lead { margin: 0 0 28px; padding-bottom: 22px; border-bottom: 1px solid var(--border); font-size: 16.5px; line-height: 1.65; color: var(--fg-muted); }
+.learn-main h2 { margin: 36px 0 12px; font-size: 1.4rem; font-weight: 700; letter-spacing: -0.025em; padding-bottom: 6px; border-bottom: 1px solid var(--border); }
+.learn-main p { margin: 0 0 14px; color: var(--fg-muted); font-size: 15.5px; line-height: 1.75; }
+.learn-main ul, .learn-main ol { margin: 0 0 16px; padding-left: 22px; color: var(--fg-muted); }
+.learn-main li { margin: 7px 0; line-height: 1.68; }
+.learn-main strong { color: var(--fg); }
+
+/* Interactive Register Simulator */
+.sim-box {
+  border: 1px solid var(--border-strong); border-radius: 10px; overflow: hidden;
+  background: var(--bg); box-shadow: var(--shadow-md); margin: 18px 0 24px;
+}
+.sim-top {
+  padding: 12px 16px; background: var(--bg-subtle); border-bottom: 1px solid var(--border);
+  display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap;
+}
+.sim-btns { display: flex; flex-wrap: wrap; gap: 6px; padding: 14px 16px; border-bottom: 1px solid var(--border); background: #0d0e11; }
+.sim-op {
+  background: #1c1c21; color: #e4e4e7; border: 1px solid #36363f; border-radius: 5px;
+  padding: 7px 11px; font: 500 12px/1 var(--mono); cursor: pointer;
+}
+.sim-op:hover { border-color: var(--red); color: #fff; }
+.sim-regs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; padding: 16px; }
+.reg-cell {
+  border: 1px solid var(--border); border-radius: 6px; padding: 10px 12px; background: var(--bg-subtle);
+  transition: border-color 0.2s ease, background 0.2s ease;
+}
+.reg-cell.changed { border-color: var(--red); background: var(--red-soft); }
+.reg-name { font: 700 11.5px/1 var(--mono); color: var(--fg-faint); text-transform: uppercase; }
+.reg-val { margin-top: 6px; font: 700 17px/1 var(--mono); color: var(--fg); }
+.reg-hex { margin-top: 3px; font: 11px/1 var(--mono); color: var(--fg-faint); }
+.sim-log { padding: 10px 16px; border-top: 1px solid var(--border); font: 12.5px/1.4 var(--mono); color: var(--fg-muted); background: var(--bg-subtle); }
+
+/* Interactive Quiz Card */
+.quiz-card {
+  margin-top: 40px; border: 1px solid var(--border-strong); border-radius: 10px;
+  padding: 22px 24px; background: var(--bg-subtle);
+}
+.quiz-kicker { font: 700 11px/1 var(--mono); color: var(--red); text-transform: uppercase; letter-spacing: 0.06em; }
+.quiz-q { margin: 8px 0 16px; font: 600 16px/1.4 var(--sans); color: var(--fg); }
+.quiz-opts { display: grid; gap: 8px; }
+.quiz-opt {
+  text-align: left; padding: 12px 14px; border-radius: 6px;
+  border: 1px solid var(--border-strong); background: var(--bg);
+  color: var(--fg); font: 14px/1.45 var(--sans); cursor: pointer;
+}
+.quiz-opt:hover { border-color: var(--fg); }
+.quiz-opt.ok { border-color: var(--green); background: var(--green-soft); color: var(--fg); font-weight: 600; }
+.quiz-opt.bad { border-color: var(--red); background: var(--red-soft); }
+.quiz-exp { margin-top: 14px; font-size: 13.5px; color: var(--fg-muted); display: none; }
+.quiz-exp.show { display: block; }
+
+.lesson-foot {
+  margin-top: 36px; padding-top: 22px; border-top: 1px solid var(--border);
+  display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap;
+}
+.mobile-lessons { display: none; padding: 12px 24px; border-bottom: 1px solid var(--border); background: var(--bg-subtle); }
+.mobile-lessons select { width: 100%; padding: 9px 10px; border-radius: 5px; border: 1px solid var(--border-strong); background: var(--bg); color: var(--fg); font: 500 14px/1.2 var(--sans); }
+
+@media (max-width: 960px) {
+  .learn-shell { grid-template-columns: 1fr; }
+  .learn-side { display: none; }
+  .mobile-lessons { display: block; }
+  .sim-regs { grid-template-columns: repeat(2, 1fr); }
+}
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="topbar-inner">
+    <a class="brand" href="../">
+      <span class="brand-mark"><svg width="14" height="14" viewBox="0 0 16 16" fill="none"><path d="M2 5h12l-2 4H6l-1.5 3H13v2H3v-2l1.5-3L2 5z" fill="currentColor"/></svg></span>
+      <span>Asmvel</span>
+      <span class="brand-ver">v0.1.0</span>
+    </a>
+    <nav class="topnav">
+      <a href="../">Overview</a>
+      <a class="active" href="./">Learn</a>
+      <a href="../docs/">Docs</a>
+      <a href="../benchmarks/">Benchmarks</a>
+      <a href="../packages/">Packages</a>
+      <a href="../skills/">AI &amp; Skills</a>
+    </nav>
+    <div class="top-actions">
+      <button class="btn-ghost" id="themeBtn" type="button">Dark</button>
+      <a class="btn-ghost" href="https://github.com/Jordan-Hall/asmvel" target="_blank" rel="noopener">GitHub</a>
+    </div>
+  </div>
+</header>
+
+<div class="mobile-lessons">
+  <select id="mobileLessonSel" aria-label="Select course lesson"></select>
+</div>
+
+<div class="learn-shell">
+  <aside class="learn-side">
+    <div class="prog-box">
+      <div class="prog-head"><span>COURSE PROGRESS</span><span id="progText">0 / 10</span></div>
+      <div class="prog-track"><div class="prog-fill" id="progFill"></div></div>
+    </div>
+    <nav id="lessonNav"></nav>
+  </aside>
+
+  <main class="learn-main">
+    <div class="l-meta">
+      <span class="badge red" id="lPart"></span>
+      <span class="badge" id="lDur"></span>
+    </div>
+    <h1 id="lTitle"></h1>
+    <p class="l-lead" id="lLead"></p>
+    <div id="lBody"></div>
+
+    <div class="quiz-card" id="quizCard">
+      <div class="quiz-kicker">Check Your Understanding</div>
+      <div class="quiz-q" id="quizQ"></div>
+      <div class="quiz-opts" id="quizOpts"></div>
+      <div class="quiz-exp" id="quizExp"></div>
+    </div>
+
+    <div class="lesson-foot" id="lFoot"></div>
+  </main>
+</div>
+
+<footer>
+  <div class="footer-bottom" style="margin-top:0;padding-top:0;border-top:0">
+    <span><strong>Asmvel v0.1.0</strong> &middot; Interactive x86-64 Assembly &amp; Asmvel Course</span>
+    <span style="display:flex;gap:16px"><a href="../">Overview</a><a href="../docs/">Docs</a><a href="../benchmarks/">Benchmarks</a><a href="../packages/">Packages</a></span>
+  </div>
+</footer>
+
+<script src="lessons.js"></script>
+<script src="../assets/site.js"></script>
+<script>
+const lessons = window.ASMVEL_COURSE || [];
+const STORE_KEY = 'asmvel-course-done';
+let doneSet = new Set(JSON.parse(localStorage.getItem(STORE_KEY) || '[]'));
+let curIdx = 0;
+
+function saveDone() {
+  localStorage.setItem(STORE_KEY, JSON.stringify([...doneSet]));
+  const pct = Math.round((doneSet.size / lessons.length) * 100);
+  document.getElementById('progText').textContent = `${doneSet.size} / ${lessons.length}`;
+  document.getElementById('progFill').style.width = `${pct}%`;
+}
+
+function renderSidebar() {
+  const parts = [];
+  const byPart = new Map();
+  lessons.forEach((l, i) => {
+    if (!byPart.has(l.part)) { byPart.set(l.part, []); parts.push(l.part); }
+    byPart.get(l.part).push({ ...l, idx: i });
+  });
+  document.getElementById('lessonNav').innerHTML = parts.map(p => `
+    <div class="part-lbl">${p}</div>
+    ${byPart.get(p).map(l => `
+      <a class="lesson-link ${l.idx === curIdx ? 'active' : ''} ${doneSet.has(l.slug) ? 'done' : ''}" href="#${l.slug}">
+        <span class="l-num">${doneSet.has(l.slug) ? '&#10003;' : l.num}</span>
+        <span>${l.title}</span>
+      </a>`).join('')}`).join('');
+
+  const sel = document.getElementById('mobileLessonSel');
+  sel.innerHTML = lessons.map((l, i) => `<option value="${l.slug}" ${i === curIdx ? 'selected' : ''}>${l.num}. ${l.title}</option>`).join('');
+  saveDone();
+}
+
+function mountRegSim() {
+  const host = document.getElementById('regSimMount');
+  if (!host) return;
+  const state = { rax: 0, rbx: 0, rdi: 0, rsi: 0, r12: 0, ZF: 1 };
+  const render = (changedKey, note) => {
+    host.innerHTML = `
+      <div class="sim-box">
+        <div class="sim-top">
+          <strong style="font:600 13px/1 var(--mono)">x86-64 CPU Register Playground</strong>
+          <button class="btn-ghost" type="button" id="simReset" style="padding:4px 9px;font-size:12px">Reset</button>
+        </div>
+        <div class="sim-btns">
+          <button class="sim-op" data-op="mov42" type="button">mov rax, 42</button>
+          <button class="sim-op" data-op="add8" type="button">add rax, 8</button>
+          <button class="sim-op" data-op="copy" type="button">mov rbx, rax</button>
+          <button class="sim-op" data-op="arg1" type="button">mov rdi, 200</button>
+          <button class="sim-op" data-op="inc12" type="button">inc r12</button>
+          <button class="sim-op" data-op="zero" type="button">xor eax, eax</button>
+        </div>
+        <div class="sim-regs">
+          ${Object.entries(state).map(([k, v]) => `
+            <div class="reg-cell ${k === changedKey ? 'changed' : ''}">
+              <div class="reg-name">${k}</div>
+              <div class="reg-val">${v}</div>
+              <div class="reg-hex">0x${v.toString(16).padStart(k === 'ZF' ? 1 : 4, '0')}</div>
+            </div>`).join('')}
+        </div>
+        <div class="sim-log">${note}</div>
+      </div>`;
+    host.querySelector('#simReset').onclick = () => {
+      Object.assign(state, { rax: 0, rbx: 0, rdi: 0, rsi: 0, r12: 0, ZF: 1 });
+      render('', 'Reset all registers to 0.');
+    };
+    host.querySelectorAll('.sim-op').forEach(b => b.onclick = () => {
+      const op = b.dataset.op;
+      if (op === 'mov42') { state.rax = 42; state.ZF = 0; render('rax', 'Executed: mov rax, 42 -> return register rax is now 42.'); }
+      else if (op === 'add8') { state.rax += 8; state.ZF = state.rax === 0 ? 1 : 0; render('rax', `Executed: add rax, 8 -> rax is now ${state.rax}.`); }
+      else if (op === 'copy') { state.rbx = state.rax; render('rbx', `Executed: mov rbx, rax -> saved ${state.rbx} into callee-saved rbx.`); }
+      else if (op === 'arg1') { state.rdi = 200; render('rdi', 'Executed: mov rdi, 200 -> 1st function argument (e.g. HTTP status 200) is in rdi.'); }
+      else if (op === 'inc12') { state.r12 += 1; state.ZF = 0; render('r12', `Executed: inc r12 -> loop/local variable r12 is now ${state.r12}.`); }
+      else if (op === 'zero') { state.rax = 0; state.ZF = 1; render('rax', 'Executed: xor eax, eax -> rax is 0 (2-byte instruction!) and Zero Flag ZF = 1.'); }
+    });
+  };
+  render('', 'Click any instruction above to execute it on the virtual x86-64 CPU.');
+}
+
+function loadLesson(slug) {
+  const idx = Math.max(0, lessons.findIndex(l => l.slug === slug));
+  curIdx = idx;
+  const l = lessons[idx];
+  document.title = `${l.num}. ${l.title} — Learn Asmvel`;
+  document.getElementById('lPart').textContent = l.part;
+  document.getElementById('lDur').textContent = `Lesson ${l.num} of ${lessons.length} · ${l.duration}`;
+  document.getElementById('lTitle').textContent = l.title;
+  document.getElementById('lLead').textContent = l.lead;
+  const body = document.getElementById('lBody');
+  body.innerHTML = l.html;
+  if (window.enhanceCodeWindows) window.enhanceCodeWindows(body);
+  if (l.interactive === 'regsim') mountRegSim();
+
+  // Quiz
+  const q = l.quiz;
+  document.getElementById('quizQ').textContent = q.q;
+  const exp = document.getElementById('quizExp');
+  exp.className = 'quiz-exp';
+  exp.innerHTML = '';
+  const opts = document.getElementById('quizOpts');
+  opts.innerHTML = q.opts.map((o, oi) => `<button class="quiz-opt" type="button" data-i="${oi}">${o}</button>`).join('');
+  opts.querySelectorAll('.quiz-opt').forEach(btn => btn.onclick = () => {
+    const picked = +btn.dataset.i;
+    opts.querySelectorAll('.quiz-opt').forEach((b, bi) => {
+      b.classList.remove('ok', 'bad');
+      if (bi === q.ans) b.classList.add('ok');
+      else if (bi === picked) b.classList.add('bad');
+    });
+    exp.innerHTML = `<strong>${picked === q.ans ? 'Correct!' : 'Not quite:'}</strong> ${q.explain}`;
+    exp.classList.add('show');
+    if (picked === q.ans) { doneSet.add(l.slug); renderSidebar(); }
+  });
+
+  // Footer nav
+  const prev = lessons[idx - 1], next = lessons[idx + 1];
+  const isDone = doneSet.has(l.slug);
+  document.getElementById('lFoot').innerHTML = `
+    <div>${prev ? `<a class="btn-outline" href="#${prev.slug}">&larr; ${prev.num}. ${prev.title}</a>` : ''}</div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap">
+      <button class="btn-ghost" id="markDoneBtn" type="button">${isDone ? '&#10003; Completed' : 'Mark Complete'}</button>
+      ${next ? `<a class="btn-primary" href="#${next.slug}">Next: ${next.num}. ${next.title} &rarr;</a>` : '<a class="btn-primary" href="../docs/">Explore Full Docs &rarr;</a>'}
+    </div>`;
+  document.getElementById('markDoneBtn').onclick = () => {
+    if (doneSet.has(l.slug)) doneSet.delete(l.slug); else doneSet.add(l.slug);
+    renderSidebar();
+    loadLesson(l.slug);
+  };
+
+  renderSidebar();
+  window.scrollTo({ top: 0, behavior: 'instant' });
+}
+
+document.getElementById('mobileLessonSel').addEventListener('change', e => { location.hash = e.target.value; });
+window.addEventListener('hashchange', () => loadLesson(location.hash.replace(/^#/, '')));
+loadLesson(location.hash.replace(/^#/, '') || lessons[0].slug);
+</script>
+</body>
+</html>

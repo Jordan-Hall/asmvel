@@ -270,6 +270,14 @@ afn main, 64
     call cmd_build
     test eax, eax
     jnz 51f
+    # 0) Ensure DB migrations exist on fresh checkouts before running feature tests
+    lit rax, "build/app"
+    mov [rsp], rax
+    lit rax, "migrate"
+    mov [rsp + 8], rax
+    mov qword ptr [rsp + 16], 0
+    mov rdi, rsp
+    call run_proc
     # 1) Run built-in pure-assembly unit & in-process E2E test suite (`test:run`)
     lit rax, "build/app"
     mov [rsp], rax

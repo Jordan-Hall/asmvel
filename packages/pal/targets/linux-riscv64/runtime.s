@@ -132,6 +132,17 @@ main:
     bltz a0, .Laccept
     mv s1, a0                         # client_fd
 
+    # OS optimization: TCP_NODELAY for low tail latency
+    li t0, 1
+    sw t0, 0(sp)
+    mv a0, s1
+    li a1, 6                          # IPPROTO_TCP
+    li a2, 1                          # TCP_NODELAY
+    mv a3, sp
+    li a4, 4
+    li a7, SYS_setsockopt
+    ecall
+
     mv a0, s1
     lla a1, rx_buf
     li a2, 4095

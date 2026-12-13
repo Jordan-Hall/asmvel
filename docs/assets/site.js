@@ -90,9 +90,22 @@
     });
   };
 
+  const LEARN_INDEX = [
+    { title: 'Course: 01. CPU, Registers & Instructions', desc: 'Interactive register simulator — learn what rax, rdi, rsi, rsp really do', slug: '01-registers', tag: 'Course' },
+    { title: 'Course: 02. Memory, Pointers & Slices', desc: 'lea vs mov, [rax] dereferencing, and why (ptr, len) beats null-terminated strings', slug: '02-memory-slices', tag: 'Course' },
+    { title: 'Course: 03. Control Flow, Comparisons & Loops', desc: 'cmp, test, je/jne, CPU flags, and GAS local numeric labels', slug: '03-control-flow', tag: 'Course' },
+    { title: 'Course: 04. Functions, Stack & SysV ABI', desc: 'Interactive stack frame — calling convention & the 16-byte alignment rule', slug: '04-functions-abi', tag: 'Course' },
+    { title: 'Course: 05. Talking to the Kernel (syscalls & PAL)', desc: 'Write a 12-line raw syscall program and see how Asmvel runs on all 7 targets', slug: '05-syscalls-pal', tag: 'Course' },
+    { title: 'Course: 06. Your First Asmvel App & DSL', desc: 'Build a 95 KiB web API in 0.10s using route_group, controller_fn, and json_obj', slug: '06-first-asmvel-app', tag: 'Course' },
+    { title: 'Course: 07. Requests, Validation & RFC 9457', desc: 'Parse route params, JSON, multipart uploads, validate rules, and return Problem Details', slug: '07-requests-validation', tag: 'Course' },
+    { title: 'Course: 08. Databases & Asmvel ORM', desc: 'Declare models, eager load relations without N+1, paginate, and switch SQLite/MySQL/Postgres', slug: '08-orm-databases', tag: 'Course' },
+    { title: 'Course: 09. AOT Views, Inertia, Auth & S3/R2', desc: 'Compile templates AOT, drive SPAs with Inertia.js, secure with Argon2id, upload to R2/S3', slug: '09-views-auth-s3', tag: 'Course' },
+    { title: 'Course: 10. Pure-Asm Testing, HTTP/3 & Packages', desc: 'Write microsecond pure-assembly tests, serve HTTP/3 QUIC, and publish packages', slug: '10-testing-ship', tag: 'Course' }
+  ];
+
   function getBasePath() {
     const p = location.pathname;
-    if (/\/(docs|benchmarks|packages|skills)(\/|$)/.test(p)) return '../';
+    if (/\/(docs|learn|benchmarks|packages|skills)(\/|$)/.test(p)) return '../';
     return './';
   }
 
@@ -118,10 +131,10 @@
       </div>`;
     document.body.appendChild(backdrop);
 
-    let items = DOC_INDEX.map(d => ({
-      title: d.title, desc: d.desc, tag: d.tag,
-      href: `${base}docs/#${d.slug}`
-    }));
+    let items = [
+      ...LEARN_INDEX.map(l => ({ title: l.title, desc: l.desc, tag: l.tag, href: `${base}learn/#${l.slug}` })),
+      ...DOC_INDEX.map(d => ({ title: d.title, desc: d.desc, tag: d.tag, href: `${base}docs/#${d.slug}` }))
+    ];
 
     fetch(`${base}registry/index.json`).then(r => r.json()).then(reg => {
       (reg.packages || []).forEach(p => {
@@ -157,6 +170,33 @@
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); backdrop.classList.contains('open') ? close() : open(); }
       else if (e.key === 'Escape' && backdrop.classList.contains('open')) close();
     });
+  }
+
+  function setupMobileNav() {
+    const topInner = document.querySelector('.topbar-inner');
+    const actions = document.querySelector('.top-actions');
+    const nav = document.querySelector('.topnav');
+    if (!topInner || !actions || !nav) return;
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'mob-menu-btn';
+    btn.setAttribute('aria-label', 'Toggle navigation');
+    btn.textContent = 'Menu';
+    actions.appendChild(btn);
+
+    const drawer = document.createElement('nav');
+    drawer.className = 'mob-drawer';
+    drawer.innerHTML = nav.innerHTML;
+    document.body.appendChild(drawer);
+
+    btn.onclick = () => {
+      const open = drawer.classList.toggle('open');
+      btn.textContent = open ? 'Close' : 'Menu';
+    };
+    drawer.querySelectorAll('a').forEach(a => a.addEventListener('click', () => {
+      drawer.classList.remove('open');
+      btn.textContent = 'Menu';
+    }));
   }
 
   document.addEventListener('DOMContentLoaded', () => {
@@ -212,6 +252,7 @@
 
     window.enhanceCodeWindows(document);
     setupCmdK();
+    setupMobileNav();
   });
 
   window.copyText = function (el, txt) {
