@@ -17,7 +17,8 @@
     { title: 'AOT Templates & Inertia.js v1/v2', desc: 'Pure x86-64 AOT view compiler (view:cache), directives, full Inertia server spec', slug: 'views-inertia', tag: 'Docs' },
     { title: 'Storage & Native S3 / R2 Client', desc: 'public/local/memory/s3 disks, content-sniffed uploads, AWS SigV4 S3/R2/MinIO', slug: 'storage-s3', tag: 'Docs' },
     { title: 'Queues, Events, Mail, Cache & RPC', desc: 'DB/Redis queues, scheduler, sync/queued events, SMTPS/STARTTLS, JSON-RPC 2.0 & gRPC', slug: 'async-rpc', tag: 'Docs' },
-    { title: 'Cross-Platform Runtime, AI & Packages', desc: 'All 7 live pure-assembly OS/ISA targets, Embedded <64K, ai:diagnose, direct GitHub', slug: 'platforms-ai', tag: 'Docs' }
+    { title: 'Cross-Platform Runtime, AI & Packages', desc: 'All 7 live pure-assembly OS/ISA targets, Embedded <64K, ai:diagnose, direct GitHub', slug: 'platforms-ai', tag: 'Docs' },
+    { title: 'Testing Framework & Official Standards', desc: 'Pure-assembly test_case, in-process E2E HTTP tests, tests/specs/ RFC vectors', slug: 'testing-specs', tag: 'Docs' }
   ];
 
   // Lightweight safe syntax highlighter for Asmvel .s, Bash/CLI, ENV/INI, HTML

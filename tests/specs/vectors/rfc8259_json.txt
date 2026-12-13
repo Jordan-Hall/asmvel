@@ -1,0 +1,18 @@
+# Official RFC 8259 / NST JSONTestSuite Representative Corpus
+# Format: <expect:ACCEPT|REJECT>|<test_id>|<json_payload>
+ACCEPT|y_object_basic|{"a":"b"}
+ACCEPT|y_array_nested|[1,true,false,null,"hi",{"k":[1,2,3]}]
+ACCEPT|y_string_unicode_escape|{"s":"\u0041\u00e9\ud83d\ude00"}
+ACCEPT|y_number_exponent|{"n":-1.25e+10,"z":0}
+ACCEPT|y_string_escapes|{"e":"\"\\\/\b\f\n\r\t"}
+REJECT|n_array_extra_comma|[1,]
+REJECT|n_object_trailing_comma|{"a":1,}
+REJECT|n_number_leading_zero|{"n":01}
+REJECT|n_string_unescaped_ctrl|{"s":"a	b"}
+REJECT|n_single_quote|{'a':1}
+REJECT|n_unquoted_key|{a:1}
+REJECT|n_incomplete_true|{"v":tru}
+REJECT|n_trailing_garbage|{"a":1} trailing
+REJECT|n_unclosed_array|[1,2,3
+REJECT|n_lone_high_surrogate|{"s":"\ud800"}
+REJECT|n_invalid_escape|{"s":"\x41"}

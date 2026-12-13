@@ -997,3 +997,108 @@ afn cmd_package_new, 640
 8:  mov eax, 1
     aret
 
+# `anvil package:search [query]` - Cargo-style search with hosted docs.rs links
+afn cmd_package_search, 1600
+    # [0..511] pkg_dir, [512..1023] conf_path, [1024..1535] line/desc, [1536]=namelist
+    xor r15d, r15d                    # query (NULL = all)
+    cmp qword ptr [rip + g_argc], 3
+    jl 1f
+    mov rax, [rip + g_argv]
+    mov r15, [rax + 16]
+1:  lit rdi, "packages"
+    call is_dir
+    test eax, eax
+    jnz 2f
+    mov rdi, rsp
+    mov esi, PATH_MAX
+    lit rdx, "%s/packages"
+    lea rcx, [rip + self_dir]
+    xor eax, eax
+    call snprintf@PLT
+    mov rdi, rsp
+    call is_dir
+    test eax, eax
+    jnz 3f
+    lit rdi, ".asmvel/framework/packages"
+    call is_dir
+    test eax, eax
+    jz 8f
+    mov rdi, rsp
+    lit rsi, ".asmvel/framework/packages"
+    call strcpy@PLT
+    jmp 3f
+2:  mov rdi, rsp
+    lit rsi, "packages"
+    call strcpy@PLT
+3:  lit rdi, "\n  Asmvel Registry (https://jordan-hall.github.io/asmvel/packages/)\n  ------------------------------------------------------------------------------\n"
+    xor eax, eax
+    call printf@PLT
+    mov rdi, rsp
+    lea rsi, [rsp + 1536]
+    xor edx, edx
+    mov rcx, [rip + alphasort@GOTPCREL]
+    call scandir@PLT
+    test eax, eax
+    jle 9f
+    mov r12d, eax
+    xor r13d, r13d
+4:  cmp r13d, r12d
+    jge 7f
+    mov rax, [rsp + 1536]
+    mov rax, [rax + r13*8]
+    lea r14, [rax + 19]
+    cmp byte ptr [r14], '.'
+    je 6f
+    test r15, r15
+    jz 5f
+    mov rdi, r14
+    mov rsi, r15
+    call strstr@PLT
+    test rax, rax
+    jz 6f
+5:  lit rdi, "  asmvel/%-12s v0.1.0   https://jordan-hall.github.io/asmvel/packages/#pkg=%s\n"
+    mov rsi, r14
+    mov rdx, r14
+    xor eax, eax
+    call printf@PLT
+6:  mov rax, [rsp + 1536]
+    mov rdi, [rax + r13*8]
+    call free@PLT
+    inc r13d
+    jmp 4b
+7:  mov rdi, [rsp + 1536]
+    call free@PLT
+9:  lit rdi, "\n  Install: anvil package:add <name>  |  Direct GitHub: anvil package:install github.com/owner/repo@v0.1.0\n\n"
+    xor eax, eax
+    call printf@PLT
+    xor eax, eax
+    aret
+8:  lit rdi, "No local packages directory found. Run `anvil package:sync` first."
+    call err_msg
+    mov eax, 1
+    aret
+
+# `anvil package:publish` - Validate Cargo-style package metadata & README before publishing
+afn cmd_package_publish
+    lit rdi, "package.conf"
+    call file_exists
+    test eax, eax
+    jnz 1f
+    lit rdi, "package.conf not found in current directory. Run inside a package root."
+    call err_msg
+    mov eax, 1
+    aret
+1:  lit rdi, "README.md"
+    call file_exists
+    test eax, eax
+    jnz 2f
+    lit rdi, "README.md missing. Add a package README.md for hosted docs.rs rendering."
+    call err_msg
+    mov eax, 1
+    aret
+2:  lit rdi, "\n   \033[42;30m READY \033[0m Package validated (package.conf + README.md present).\n\n  1) Tag & push your repo on GitHub (installable immediately by anyone):\n       git tag v0.1.0 && git push origin --tags\n       anvil package:install github.com/<owner>/<repo>@v0.1.0\n\n  2) To index in the hosted Asmvel Registry & docs.rs explorer:\n       Open a PR adding your repository to https://github.com/Jordan-Hall/asmvel\n\n"
+    xor eax, eax
+    call printf@PLT
+    xor eax, eax
+    aret
+

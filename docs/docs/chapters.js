@@ -557,5 +557,59 @@ $ anvil doc storage</pre>
       <h2 id="ai-diagnostics">AI-First Diagnostics &amp; Agent Skills</h2>
       <p>Run <code>anvil ai:diagnose --send</code> to redact all sensitive environment keys (<code>KEY</code>, <code>SECRET</code>, <code>PASS</code>, <code>TOKEN</code>, <code>AUTH</code>) and POST your active routes, DB driver, protocols, crash snapshot, and recent logs directly to <code>AI_API_URL</code> over native TLS 1.3. Install all 4 official Agent Skills into any coding agent with <code>anvil skill:install .agents/skills</code>.</p>
     `
+  },
+  {
+    group: 'Cross-Platform, AI & Packages',
+    slug: 'testing-specs',
+    title: 'Testing Framework & Official Standards',
+    lead: 'Write microsecond pure-assembly unit and in-process E2E HTTP tests with packages/testing, and run every public RFC & cryptographic vector suite in tests/specs/.',
+    html: `
+      <h2 id="native-testing">Pure-Assembly Testing Framework (<code>packages/testing</code>)</h2>
+      <p>Place <code>.s</code> test files anywhere under <code>tests/</code> (e.g., <code>tests/Feature/ApiTest.s</code>, <code>tests/Unit/StandardsTest.s</code>). Production builds automatically omit <code>tests/</code>; running <code>anvil test</code> or <code>anvil test:unit</code> compiles your tests into <code>build/app</code> and executes every registered <code>test_case</code> in microseconds:</p>
+      <div class="code-window">
+        <div class="code-tabs"><div class="code-tab-list"><button class="code-tab active" type="button">tests/Feature/ApiTest.s</button></div></div>
+        <pre class="code-body">.include "asmvel.inc"
+
+test_case "Feature/HTTP", "GET /api/health returns 200 JSON", test_api_health
+test_fn test_api_health
+    test_get_json "/api/health"
+    assert_status 200
+    assert_ctype  "application/json"
+    assert_body_contains "\"framework\":\"asmvel\""
+end_fn
+
+test_case "Feature/Inertia", "X-Inertia header returns JSON page object", test_inertia_xhr
+test_fn test_inertia_xhr
+    test_header "X-Inertia", "true"
+    test_get "/inertia-demo"
+    assert_status 200
+    assert_header_contains "X-Inertia: true"
+    assert_body_contains "\"component\":"
+end_fn</pre>
+      </div>
+      <div class="code-window">
+        <div class="code-tabs"><div class="code-tab-list"><button class="code-tab active" type="button">Running Tests &amp; Filtering</button></div></div>
+        <pre class="code-body">$ anvil test                        # Pure-assembly unit/E2E suite + 303 protocol/spec checks
+$ anvil test:unit                   # Pure-assembly unit &amp; in-process E2E tests only (0 ms!)
+$ anvil test:unit --filter=Inertia  # Filter by suite or test name substring
+$ make test-specs                   # Run all public official RFC vector suites in tests/specs/</pre>
+      </div>
+
+      <h2 id="official-specs">Public Official Standards Suites (<code>tests/specs/</code>)</h2>
+      <p>Every RFC, cryptographic vector, and protocol conformance check is checked directly into the repository under <a href="https://github.com/Jordan-Hall/asmvel/tree/master/tests/specs" target="_blank" rel="noopener" style="color:var(--red)"><code>tests/specs/</code></a> and executed on every push in GitHub Actions CI:</p>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Official Spec</th><th>In-Repo Vector / Harness</th><th>Result</th></tr></thead>
+          <tbody>
+            <tr><td><strong>NIST FIPS 180-4 (SHA-256)</strong></td><td><code>examples/demo/tests/Unit/StandardsTest.s</code></td><td><span class="badge ok">PASS</span></td></tr>
+            <tr><td><strong>RFC 9106 (Argon2d / i / id)</strong></td><td><code>tests/specs/vectors/rfc9106_argon2.txt</code></td><td><span class="badge ok">3/3 PASS</span></td></tr>
+            <tr><td><strong>OpenBSD bcrypt</strong></td><td><code>tests/specs/vectors/openbsd_bcrypt.txt</code></td><td><span class="badge ok">3/3 PASS</span></td></tr>
+            <tr><td><strong>RFC 8259 (JSONTestSuite)</strong></td><td><code>tests/specs/vectors/rfc8259_json.txt</code> + <code>validate-json.py</code></td><td><span class="badge ok">24/24 PASS</span></td></tr>
+            <tr><td><strong>RFC 9110–9114 + TLS 1.3 PQ + S3 + Inertia</strong></td><td><code>examples/demo/tests/e2e.py</code></td><td><span class="badge ok">303/303 PASS</span></td></tr>
+            <tr><td><strong>Official HttpArena</strong></td><td><code>benchmarks/http-arena/</code> (<code>./scripts/validate.sh asmvel</code>)</td><td><span class="badge ok">95/95 PASS</span></td></tr>
+          </tbody>
+        </table>
+      </div>
+    `
   }
 ];

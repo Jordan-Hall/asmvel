@@ -1016,3 +1016,114 @@
     cstr rdi, "\component"
     call av_inertia_render
 .endm
+
+# Pure-Assembly Testing Framework DSL (packages/testing)
+# Register a test case in retained ELF section `asmvel_tests`
+.macro test_case suite, name, fn_label
+    .pushsection .rodata
+    .Lts_\@: .asciz "\suite"
+    .Ltn_\@: .asciz "\name"
+    .popsection
+    .pushsection asmvel_tests,"aR",@progbits
+    .balign 8
+    .quad .Lts_\@, .Ltn_\@, \fn_label
+    .popsection
+.endm
+
+# ABI-safe test function wrapper
+.macro test_fn name
+    action_fn \name
+.endm
+
+.macro assert_eq actual, expected, msg="assert_eq failed"
+    mov rdi, \actual
+    mov rsi, \expected
+    cstr rdx, "\msg"
+    call av_assert_eq
+.endm
+
+.macro assert_ne actual, not_expected, msg="assert_ne failed"
+    mov rdi, \actual
+    mov rsi, \not_expected
+    cstr rdx, "\msg"
+    call av_assert_ne
+.endm
+
+.macro assert_true cond, msg="assert_true failed"
+    mov rdi, \cond
+    cstr rsi, "\msg"
+    call av_assert_true
+.endm
+
+.macro assert_str_eq ptr, len, expected, msg="assert_str_eq failed"
+    mov rdi, \ptr
+    mov rsi, \len
+    strlit rdx, rcx, "\expected"
+    cstr r8, "\msg"
+    call av_assert_str_eq
+.endm
+
+.macro assert_contains ptr, len, needle, msg="assert_contains failed"
+    mov rdi, \ptr
+    mov rsi, \len
+    strlit rdx, rcx, "\needle"
+    cstr r8, "\msg"
+    call av_assert_contains
+.endm
+
+.macro test_header name, val
+    strlit rdi, rsi, "\name"
+    strlit rdx, rcx, "\val"
+    call av_test_with_header
+.endm
+
+.macro test_get path
+    strlit rdi, rsi, "GET"
+    strlit rdx, rcx, "\path"
+    xor r8d, r8d
+    xor r9d, r9d
+    call av_test_http
+.endm
+
+.macro test_get_json path
+    strlit rdi, rsi, "GET"
+    strlit rdx, rcx, "\path"
+    xor r8d, r8d
+    xor r9d, r9d
+    call av_test_http_json
+.endm
+
+.macro test_post_json path, body
+    strlit rdi, rsi, "POST"
+    strlit rdx, rcx, "\path"
+    strlit r8, r9, "\body"
+    call av_test_http_json
+.endm
+
+.macro test_req method, path, body=""
+    strlit rdi, rsi, "\method"
+    strlit rdx, rcx, "\path"
+    strlit r8, r9, "\body"
+    call av_test_http
+.endm
+
+.macro assert_status code
+    mov edi, \code
+    call av_assert_status
+.endm
+
+.macro assert_body_contains needle
+    strlit rdi, rsi, "\needle"
+    call av_assert_body_contains
+.endm
+
+.macro assert_header_contains needle
+    strlit rdi, rsi, "\needle"
+    call av_assert_header_contains
+.endm
+
+.macro assert_ctype needle
+    strlit rdi, rsi, "\needle"
+    call av_assert_ctype_contains
+.endm
+

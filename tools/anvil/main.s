@@ -3,7 +3,7 @@
 .text
 # ============================================================== usage / main
 afn print_usage
-    lit rdi, "\nAsmvel anvil v0.1.0 (pure assembly native CLI & package manager)\n\n  build                         Assemble enabled packages & app into build/app\n  serve                         Build, then serve HTTP/1.1 & HTTP/2 h2c (prefork + epoll)\n  serve:tls                     Build, then serve TLS 1.3 PQ + HTTP/2 (h2) + HTTP/3 (QUIC)\n  serve:h3                      Build, then serve standalone HTTP/3 over QUIC (RFC 9114)\n  serve:grpc                    Build, then serve HTTP/2 (h2c) gRPC + Protobuf\n  view:cache                    Compile templates AOT to x86-64 machine code (native)\n  view:clear                    Remove AOT compiled views\n  doc [package]                 Build or view Rustdoc-style code & README docs (native)\n  registry:build                Generate package registry & docs.rs symbol index (native)\n  test                          Run the end-to-end test suite\n\n  AI-First Diagnostics & Agent Skills:\n  ai:diagnose [--json|--send]   Collect/send secret-scrubbed AI diagnostic bundle\n  skill:list                    List built-in AI coding agent skills\n  skill:install [dir]           Install Asmvel skills (default: .agents/skills)\n\n  Targets (cross-platform PAL — set ASMVEL_TARGET=<triple>):\n  target:list                   List OS/ISA targets (Linux, macOS, Windows, Embedded)\n\n  Packages (git & direct github.com/owner/repo[@ref]):\n  package:list                  List active packages, deps, and libraries\n  package:sync                  Fetch/update framework packages via git (asmvel.packages)\n  package:install <spec> [name] Install from github.com/owner/repo[@ref] or git URL\n  package:add <name>            Enable a package in asmvel.packages\n  package:remove <name>         Disable a package in asmvel.packages\n  package:new <name>            Scaffold a new package under packages/<name>\n\n  Generators (support nested paths like Admin/UserController):\n  make:controller Name          make:middleware Name      make:model Name\n  make:migration name           make:view dotted.name     make:job Name\n  make:event Name               make:listener Name        make:mail Name\n  make:command Name             make:seeder Name\n\n  Any other command builds and runs build/app <command>:\n"
+    lit rdi, "\nAsmvel anvil v0.1.0 (pure assembly native CLI & package manager)\n\n  build                         Assemble enabled packages & app into build/app\n  serve                         Build, then serve HTTP/1.1 & HTTP/2 h2c (prefork + epoll)\n  serve:tls                     Build, then serve TLS 1.3 PQ + HTTP/2 (h2) + HTTP/3 (QUIC)\n  serve:h3                      Build, then serve standalone HTTP/3 over QUIC (RFC 9114)\n  serve:grpc                    Build, then serve HTTP/2 (h2c) gRPC + Protobuf\n  view:cache                    Compile templates AOT to x86-64 machine code (native)\n  view:clear                    Remove AOT compiled views\n  doc [package]                 Build or view Rustdoc-style code & README docs (native)\n  registry:build                Generate package registry & docs.rs symbol index (native)\n  test                          Run native pure-assembly tests + official spec & e2e suites\n  test:unit [--filter=TEXT]     Run native pure-assembly unit & in-process E2E tests only\n\n  AI-First Diagnostics & Agent Skills:\n  ai:diagnose [--json|--send]   Collect/send secret-scrubbed AI diagnostic bundle\n  skill:list                    List built-in AI coding agent skills\n  skill:install [dir]           Install Asmvel skills (default: .agents/skills)\n\n  Targets (cross-platform PAL — set ASMVEL_TARGET=<triple>):\n  target:list                   List OS/ISA targets (Linux, macOS, Windows, Embedded)\n\n  Packages (git & direct github.com/owner/repo[@ref]):\n  package:list                  List active packages, deps, and libraries\n  package:search [query]        Search packages & display hosted docs.rs URLs\n  package:sync                  Fetch/update framework packages via git (asmvel.packages)\n  package:install <spec> [name] Install from github.com/owner/repo[@ref] or git URL\n  package:add <name>            Enable a package in asmvel.packages\n  package:remove <name>         Disable a package in asmvel.packages\n  package:new <name>            Scaffold a new package with README.md under packages/<name>\n  package:publish               Validate package.conf/README.md & publish checklist\n\n  Generators (support nested paths like Admin/UserController):\n  make:controller Name          make:middleware Name      make:model Name\n  make:migration name           make:view dotted.name     make:job Name\n  make:event Name               make:listener Name        make:mail Name\n  make:command Name             make:seeder Name\n\n  Any other command builds and runs build/app <command>:\n"
     xor eax, eax
     call printf@PLT
     lit rdi, "build/app"
@@ -191,8 +191,22 @@ afn main, 64
     lit rsi, "package:new"
     call strcmp@PLT
     test eax, eax
-    jnz 4f
+    jnz 36f
     call cmd_package_new
+    aret
+36: mov rdi, rbx
+    lit rsi, "package:search"
+    call strcmp@PLT
+    test eax, eax
+    jnz 37f
+    call cmd_package_search
+    aret
+37: mov rdi, rbx
+    lit rsi, "package:publish"
+    call strcmp@PLT
+    test eax, eax
+    jnz 4f
+    call cmd_package_publish
     aret
 4:  # view:cache / view:clear
     mov rdi, rbx
@@ -223,15 +237,54 @@ afn main, 64
     jnz 5f
     call cmd_doc
     aret
-5:  # test
+5:  # test / test:unit
     mov rdi, rbx
+    lit rsi, "test:unit"
+    call strcmp@PLT
+    test eax, eax
+    jnz 50f
+    mov qword ptr [rip + g_include_tests], 1
+    call cmd_build
+    test eax, eax
+    jnz 51f
+    lit rax, "build/app"
+    mov [rsp], rax
+    lit rax, "test:run"
+    mov [rsp + 8], rax
+    mov qword ptr [rsp + 16], 0
+    cmp qword ptr [rip + g_argc], 3
+    jl 501f
+    mov rcx, [rip + g_argv]
+    mov rcx, [rcx + 16]
+    mov [rsp + 16], rcx
+    mov qword ptr [rsp + 24], 0
+501: mov rdi, rsp
+    call run_proc
+    aret
+50: mov rdi, rbx
     lit rsi, "test"
     call strcmp@PLT
     test eax, eax
     jnz 6f
+    mov qword ptr [rip + g_include_tests], 1
     call cmd_build
     test eax, eax
     jnz 51f
+    # 1) Run built-in pure-assembly unit & in-process E2E test suite (`test:run`)
+    lit rax, "build/app"
+    mov [rsp], rax
+    lit rax, "test:run"
+    mov [rsp + 8], rax
+    mov qword ptr [rsp + 16], 0
+    mov rdi, rsp
+    call run_proc
+    test eax, eax
+    jnz 51f
+    # 2) Run external black-box HTTP/TLS/QUIC/S3/SMTP E2E suite if present
+    lit rdi, "tests/e2e.py"
+    call file_exists
+    test eax, eax
+    jz 51f
     lit rax, "python3"
     mov [rsp], rax
     lit rax, "tests/e2e.py"

@@ -5,7 +5,7 @@ ASFLAGS      := -I tools/anvil --fatal-warnings
 ANVIL_SRCS := $(sort $(wildcard tools/anvil/*.s))
 ANVIL_OBJS := $(patsubst tools/anvil/%.s,build/anvil/%.o,$(ANVIL_SRCS))
 
-.PHONY: all anvil demo chirper realistic http-arena test clean
+.PHONY: all anvil demo chirper realistic http-arena test test-specs clean
 
 all: anvil demo
 
@@ -30,6 +30,9 @@ http-arena: anvil
 
 test: anvil
 	cd examples/demo && ../../anvil test
+
+test-specs: anvil demo http-arena
+	./tests/specs/run_specs.sh
 
 clean:
 	rm -rf build anvil examples/demo/build benchmarks/chirper/build benchmarks/realistic/build benchmarks/http-arena/build

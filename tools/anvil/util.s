@@ -46,6 +46,8 @@ stat_b:       .skip 144
 inc_mtime:    .skip 8
 .globl rebuilt_any
 rebuilt_any:  .skip 8
+.globl g_include_tests
+g_include_tests: .skip 8
 # scaffold scratch
 .globl sc_dir
 sc_dir:       .skip 256

@@ -23,6 +23,8 @@ jobs:
           make anvil demo chirper realistic http-arena
           ls -lh anvil examples/demo/build/app benchmarks/chirper/build/app benchmarks/realistic/build/app benchmarks/http-arena/build/app
           size anvil examples/demo/build/app benchmarks/chirper/build/app
+      - name: Run official standards vectors & native pure-assembly test suite (make test-specs)
+        run: make test-specs
       - name: Run full end-to-end test suite (HTTP/1.1, HTTP/2, HTTP/3 QUIC, TLS 1.3 PQ, zstd/br/gzip, AI diagnostics)
         run: make test
       - name: Verify Embedded pure-assembly runtime (<64 KiB static SRAM with AV_EMBEDDED=1)

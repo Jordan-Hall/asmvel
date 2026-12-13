@@ -1,0 +1,43 @@
+{
+  "name": "testing",
+  "version": "0.1.0",
+  "category": "Security & AI",
+  "description": "Pure-assembly unit, feature, and in-process E2E HTTP testing framework (test_case, assertions, test:run)",
+  "readme": "# `asmvel/testing`\n\nBuilt-in **100% pure-assembly testing framework** for unit tests, RFC spec vector tests, and microsecond in-process end-to-end HTTP feature tests (`anvil test` / `./build/app test:run`).\n\n## Install\n\n```bash\nanvil package:add testing\n```\n\n## Writing Pure-Assembly Unit & E2E Tests\n\nPlace `.s` test files anywhere under `tests/` (for example `tests/Feature/ApiTest.s` or `tests/Unit/CryptoTest.s`). Production builds omit `tests/` automatically; `anvil test` compiles and runs all registered `test_case` entries before external spec checks:\n\n```asm\n.include \"asmvel.inc\"\n\ntest_case \"Feature/API\", \"GET /api/health returns 200 JSON\", test_api_health\ntest_fn test_api_health\n    test_get_json \"/api/health\"\n    assert_status 200\n    assert_ctype  \"application/json\"\n    assert_body_contains \"\\\"ok\\\":true\"\nend_fn\n```\n\n## Running Tests\n\n```bash\nanvil test                          # runs native pure-assembly tests + official spec suite + e2e\n./build/app test:run                # runs all pure-assembly test_case entries directly\n./build/app test:run --filter=API   # filter tests by suite or name substring\n```\n\n## Available Assertions & HTTP Helpers\n\n- `assert_eq actual, expected, \"msg\"` / `assert_ne actual, val, \"msg\"` / `assert_true cond, \"msg\"`\n- `assert_str_eq ptr, len, \"expected\", \"msg\"` / `assert_contains ptr, len, \"substr\", \"msg\"`\n- `test_header \"Name\", \"Value\"` — queue a custom header for the next in-process request\n- `test_get \"/path\"` / `test_get_json \"/path\"` / `test_post_json \"/path\", \"{...}\"` / `test_req \"DELETE\", \"/path\", \"\"`\n- `assert_status 200` / `assert_ctype \"application/json\"` / `assert_body_contains \"text\"` / `assert_header_contains \"text\"`\n",
+  "depends": ["core", "http", "pal"],
+  "libs": [],
+  "files": ["testing.s"],
+  "lines": 507,
+  "symbol_count": 12,
+  "macro_count": 0,
+  "command_count": 1,
+  "path": "packages/testing",
+  "docs_url": "registry/docs/testing.json",
+  "install": "anvil package:add testing",
+  "symbols": [
+    {"name": "av_assert_eq", "doc": "Assert two 64-bit integers are equal: av_assert_eq(rdi=actual, rsi=expected, rdx=msg_cstr)", "file": "packages/testing/testing.s", "line": 45},
+    {"name": "av_assert_ne", "doc": "Assert two 64-bit integers are NOT equal: av_assert_ne(rdi=actual, rsi=not_expected, rdx=msg_cstr)", "file": "packages/testing/testing.s", "line": 58},
+    {"name": "av_assert_true", "doc": "Assert condition is non-zero: av_assert_true(rdi=cond, rsi=msg_cstr)", "file": "packages/testing/testing.s", "line": 71},
+    {"name": "av_assert_str_eq", "doc": "Assert slice (rdi, rsi) equals (rdx, rcx): av_assert_str_eq(rdi, rsi, rdx, rcx, r8=msg_cstr)", "file": "packages/testing/testing.s", "line": 83},
+    {"name": "av_assert_contains", "doc": "Assert haystack (rdi, rsi) contains needle (rdx, rcx): av_assert_contains(rdi, rsi, rdx, rcx, r8=msg_cstr)", "file": "packages/testing/testing.s", "line": 100},
+    {"name": "av_test_with_header", "doc": "Queue a custom request header for the next in-process HTTP test call. av_test_with_header(rdi=name_p, rsi=name_l, rdx=val_p, rcx=val_l)", "file": "packages/testing/testing.s", "line": 118},
+    {"name": "av_test_http", "doc": "Dispatch an in-process E2E HTTP request through the full Asmvel pipeline. av_test_http(rdi=method_p, rsi=method_l, rdx=path_p, rcx=path_l, r8=body_p, r9=body_l)", "file": "packages/testing/testing.s", "line": 135},
+    {"name": "av_test_http_json", "doc": "Dispatch an in-process JSON HTTP request (adds Accept & Content-Type: application/json).", "file": "packages/testing/testing.s", "line": 194},
+    {"name": "av_assert_status", "doc": "Assert last in-process HTTP response status code equals rdi.", "file": "packages/testing/testing.s", "line": 219},
+    {"name": "av_assert_body_contains", "doc": "Assert last in-process HTTP response body contains (rdi=ndl_p, rsi=ndl_l).", "file": "packages/testing/testing.s", "line": 232},
+    {"name": "av_assert_header_contains", "doc": "Assert last in-process HTTP response headers contain (rdi=ndl_p, rsi=ndl_l).", "file": "packages/testing/testing.s", "line": 242},
+    {"name": "av_assert_ctype_contains", "doc": "Assert last in-process HTTP Content-Type contains (rdi=ndl_p, rsi=ndl_l).", "file": "packages/testing/testing.s", "line": 262}
+  ],
+  "macros": [
+
+  ],
+  "commands": [
+    {"name": "test:run", "handler": "cmd_test_run", "desc": "Run all registered pure-assembly unit & E2E tests [--filter=TEXT]", "file": "packages/testing/testing.s", "line": 12}
+  ],
+  "routes": [
+
+  ],
+  "middlewares": [
+
+  ]
+}

@@ -262,6 +262,11 @@ afn reg_category
     call strcmp@PLT
     test eax, eax
     jz .Lrc_sec
+    mov rdi, rbx
+    lit rsi, "testing"
+    call strcmp@PLT
+    test eax, eax
+    jz .Lrc_sec
 
     lit rax, "Core & PAL"
     aret

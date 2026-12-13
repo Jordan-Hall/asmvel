@@ -130,12 +130,22 @@ afn cmd_build, 640
     call collect_s_dir
     inc r12
     jmp 1b
-2:  # 2) Collect .s from app/, routes/, and optional AOT compiled views
+2:  # 2) Collect .s from app/, routes/, optional tests/ (during `anvil test`), and AOT views
     lit rdi, "app"
     call collect_s_dir
     lit rdi, "routes"
     call collect_s_dir
-    lit rdi, "storage/framework/views/compiled_views.s"
+    cmp qword ptr [rip + g_include_tests], 0
+    jne 21f
+    lit rdi, "ASMVEL_TESTS"
+    call getenv@PLT
+    test rax, rax
+    jz 22f
+    cmp byte ptr [rax], '1'
+    jne 22f
+21: lit rdi, "tests"
+    call collect_s_dir
+22: lit rdi, "storage/framework/views/compiled_views.s"
     call file_exists
     test eax, eax
     jz 3f
@@ -217,7 +227,9 @@ afn cmd_build, 640
 42: inc r12
     jmp 4b
 
-5:  # 4) Link build/app if any .o rebuilt or build/app missing
+5:  # 4) Link build/app if any .o rebuilt, testing mode active, or build/app missing
+    cmp qword ptr [rip + g_include_tests], 0
+    jne 51f
     cmp qword ptr [rip + rebuilt_any], 0
     jne 51f
     lit rdi, "build/app"
