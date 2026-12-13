@@ -973,3 +973,46 @@
     strlit rdi, rsi, "event: \name\ndata: \data_text\n\n"
     call av_out
 .endm
+
+# Multi-disk Storage DSL (FILESYSTEM_DISK=public|local|s3|memory, FILESYSTEM_ROOT)
+.macro storage_write path_p, path_l, data_p, data_l
+    mov rdi, \path_p
+    mov rsi, \path_l
+    mov rdx, \data_p
+    mov rcx, \data_l
+    call av_storage_write
+.endm
+
+.macro storage_get path_p, path_l
+    mov rdi, \path_p
+    mov rsi, \path_l
+    call av_storage_get
+.endm
+
+.macro storage_exists path_p, path_l
+    mov rdi, \path_p
+    mov rsi, \path_l
+    call av_storage_exists
+.endm
+
+.macro storage_delete path_p, path_l
+    mov rdi, \path_p
+    mov rsi, \path_l
+    call av_storage_delete
+.endm
+
+# Inertia.js v1/v2 Protocol DSL
+# inertia "Dashboard", props_ptr_reg, props_len_reg
+.macro inertia component, props_p, props_l
+    mov rsi, \props_p
+    mov rdx, \props_l
+    cstr rdi, "\component"
+    call av_inertia_render
+.endm
+
+# inertia_lit "Dashboard", "{\"user\":\"Alice\"}"
+.macro inertia_lit component, props_json
+    strlit rsi, rdx, "\props_json"
+    cstr rdi, "\component"
+    call av_inertia_render
+.endm

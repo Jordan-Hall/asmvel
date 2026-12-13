@@ -1,6 +1,6 @@
 # Asmvel
 
-A Laravel-shaped web framework written in **pure x86-64 assembly** (GNU `as`, Intel syntax) — **zero Go**, modular git-backed packages (`18 packages`, ~37.7k lines), compiled native **`anvil`** CLI (`27 KiB`), SIMD SSE2 core, **full RFC 9110–9114 HTTP/1.1 + HTTP/2 (`h2`/`h2c`) + HTTP/3 over OpenSSL 3.5 QUIC**, **TLS 1.3-only Post-Quantum Hybrid (`X25519MLKEM768`)**, **`zstd` / `br` / `gzip`** content negotiation, **RFC 9457** Problem Details, **RFC 9530** `Repr-Digest`, multi-database drivers (SQLite, MySQL 8.4, PostgreSQL, Redis), AOT-compiled Blade views, JSON-RPC 2.0, HTTP/2 gRPC, **AI-first Omarchy-style diagnostics**, and **4 installable Agent Skills**.
+A Laravel-shaped web framework (`v0.1.0`) written in **pure x86-64 assembly** (GNU `as`, Intel syntax) — **zero Go**, modular git-backed packages (`20 packages`, ~39.1k lines), compiled native **`anvil`** CLI (`27 KiB`), SIMD SSE2 core, **full RFC 9110–9114 HTTP/1.1 + HTTP/2 (`h2`/`h2c`) + HTTP/3 over OpenSSL 3.5 QUIC**, **TLS 1.3-only Post-Quantum Hybrid (`X25519MLKEM768`)**, **`zstd` / `br` / `gzip`** content negotiation, **RFC 9457** Problem Details, **RFC 9530** `Repr-Digest`, multi-database drivers (SQLite, MySQL 8.4, PostgreSQL, Redis), **multi-disk storage + native AWS SigV4 S3/R2 client**, **Blade AOT views + Inertia.js v1/v2**, JSON-RPC 2.0, HTTP/2 gRPC, **AI-first Omarchy-style diagnostics**, and **4 installable Agent Skills**.
 
 **Docs, Benchmarks & Live Package Registry:** https://jordan-hall.github.io/asmvel/
 
@@ -33,13 +33,13 @@ cd examples/demo && cp .env.example .env
 ../../anvil serve:h3             # standalone HTTP/3 over QUIC (RFC 9114 + QPACK RFC 9204)
 ../../anvil ai:diagnose --json   # Omarchy-style scrubbed AI diagnostic bundle
 ../../anvil skill:install        # installs all 4 official Asmvel Agent Skills
-../../anvil test                 # runs all 296 end-to-end checks
+../../anvil test                 # runs all 303 end-to-end & official spec checks
 ```
 
 ## Repository Layout
 
 ```
-packages/               18 modular assembly packages (~37.7k lines total)
+packages/               20 modular assembly packages (~39.1k lines total)
   pal/                    cross-platform PAL (linux-x86_64/aarch64/riscv64, macos-arm64/x86_64, windows-x86_64, embedded)
   core/                   SIMD SSE2 strings/search/JSON, arena, env, fs, TCP, RSA-OAEP, asmvel.inc ergonomic DSL
   crypto/                 SHA-256 (SHA-NI), AES-256-CBC/HMAC (AES-NI), Argon2id, bcrypt, PBKDF2
@@ -56,13 +56,15 @@ packages/               18 modular assembly packages (~37.7k lines total)
   mail/                   MIME email builder + log / SMTP / SMTPS / STARTTLS transport
   lang/                   JSON and nested namespace localization (__(), locale middleware)
   rpc/                    JSON-RPC 2.0, Protobuf v3 wire codec, HTTP/2 (h2c) gRPC server
+  storage/                multi-disk storage (public/local/s3/memory) + native AWS SigV4 S3 / Cloudflare R2 / MinIO client
+  inertia/                official Inertia.js v1/v2 server protocol (data-page, X-Inertia, 409, 303, partial reloads)
   ai/                     AI-first core: Omarchy-style scrubbed `ai:diagnose --json --send` & localhost `/_ai/context`
   console/                application CLI entry point and built-in console commands
 tools/
   anvil/                  native 27 KiB x86-64 assembly CLI + portable cross-platform bootstrap (`anvil_portable.c`)
   blade_compiler.py       ahead-of-time Blade -> x86-64 machine code compiler (`anvil view:cache`)
 skills/                   4 installable AI coding agent skills (`asmvel`, `asmvel-debug`, `asmvel-packages`, `asmvel-rpc`)
-examples/demo/            full Breeze-style web & API demo app + 296 end-to-end tests
+examples/demo/            full Breeze-style web & API demo app + 303 end-to-end & official spec tests
 benchmarks/
   chirper/                Asmvel + all 7 official Laravel 2026 blog frameworks under `implementations/` (Rust, Go, PHP, Rocket, Beego, Django, Rails)
   realistic/              full-stack CRUD (GET/POST/PUT/DELETE) + 4 KiB uploads + JSON-RPC 2.0 + HTTP/2 gRPC
@@ -88,7 +90,7 @@ See [benchmarks/README.md](benchmarks/README.md) and https://jordan-hall.github.
 
 | Target | ABI / Format | I/O Engine | Status |
 | --- | --- | --- | --- |
-| `linux-x86_64` | ELF64 / SysV | `epoll` + Linux syscalls | Full runtime (**296/296 tests**) |
+| `linux-x86_64` | ELF64 / SysV | `epoll` + Linux syscalls | Full runtime (**303/303 tests**) |
 | `linux-aarch64` | ELF64 / AAPCS64 | `epoll` + `svc #0` | PAL assembled + native `anvil` built in CI |
 | `linux-riscv64` | ELF64 / LP64D | `epoll` + `ecall` | PAL assembled + native `anvil` built in CI |
 | `macos-arm64` | Mach-O / AAPCS64 | `kqueue` + `libSystem` | PAL assembled + native `anvil` built in CI |

@@ -1,16 +1,16 @@
 {
   "registry": "Asmvel Official Package & Skill Registry",
-  "version": "2.0.0",
+  "version": "0.1.0",
   "cli": "anvil",
   "repository": "https://github.com/Jordan-Hall/asmvel",
   "install_unix": "curl -fsSL https://jordan-hall.github.io/asmvel/install.sh | sh",
   "install_windows": "irm https://jordan-hall.github.io/asmvel/install.ps1 | iex",
-  "total_packages": 18,
-  "total_assembly_lines": 37706,
+  "total_packages": 20,
+  "total_assembly_lines": 39135,
   "packages": [
     {
       "name": "ai",
-      "version": "1.0.0",
+      "version": "0.1.0",
       "description": "AI-first core: Omarchy-style scrubbed diagnostics (ai:diagnose --json --send), /_ai/context debug endpoint, and crash snapshots",
       "depends": [
         "core",
@@ -26,7 +26,7 @@
     },
     {
       "name": "auth",
-      "version": "1.0.0",
+      "version": "0.1.0",
       "description": "Sessions (DB/Redis), CSRF, auth, remember-me cookies, authorization gates",
       "depends": [],
       "libs": [],
@@ -41,7 +41,7 @@
     },
     {
       "name": "cache",
-      "version": "1.0.0",
+      "version": "0.1.0",
       "description": "Database & Redis cache store, RateLimiter, ThrottleRequests middleware",
       "depends": [],
       "libs": [],
@@ -54,7 +54,7 @@
     },
     {
       "name": "console",
-      "version": "1.0.0",
+      "version": "0.1.0",
       "description": "Artisan binary entry point and built-in console commands",
       "depends": [],
       "libs": [],
@@ -68,7 +68,7 @@
     },
     {
       "name": "core",
-      "version": "1.0.0",
+      "version": "0.1.0",
       "description": "Core runtime: arena, strings, JSON, env, filesystem, TCP, crypto helpers",
       "depends": [],
       "libs": [],
@@ -79,13 +79,13 @@
         "keys.s",
         "net.s"
       ],
-      "lines": 3471,
+      "lines": 3759,
       "path": "packages/core",
       "install": "anvil package:add core"
     },
     {
       "name": "crypto",
-      "version": "1.0.0",
+      "version": "0.1.0",
       "description": "SHA-256 (SHA-NI), AES-256-CBC/HMAC encryption, Argon2id, bcrypt, PBKDF2",
       "depends": [],
       "libs": [],
@@ -101,7 +101,7 @@
     },
     {
       "name": "database",
-      "version": "1.0.0",
+      "version": "0.1.0",
       "description": "SQLite, pure-asm MySQL 8.4 & PostgreSQL wire drivers, Eloquent ORM, migrations",
       "depends": [],
       "libs": [
@@ -119,7 +119,7 @@
     },
     {
       "name": "events",
-      "version": "1.0.0",
+      "version": "0.1.0",
       "description": "Synchronous and queued (ShouldQueue) event dispatcher",
       "depends": [],
       "libs": [],
@@ -132,7 +132,7 @@
     },
     {
       "name": "http",
-      "version": "1.0.0",
+      "version": "0.1.0",
       "description": "RFC 9110/9112 HTTP/1.1 parser, gzip, router, prefork+epoll server, CORS, maintenance",
       "depends": [],
       "libs": [
@@ -154,8 +154,24 @@
       "install": "anvil package:add http"
     },
     {
+      "name": "inertia",
+      "version": "0.1.0",
+      "description": "Official Inertia.js v1/v2 server protocol: data-page HTML shell, X-Inertia JSON, Vary, 409 version-mismatch reload, 303 PUT/PATCH/DELETE redirects, and partial reloads",
+      "depends": [
+        "core",
+        "http"
+      ],
+      "libs": [],
+      "files": [
+        "inertia.s"
+      ],
+      "lines": 364,
+      "path": "packages/inertia",
+      "install": "anvil package:add inertia"
+    },
+    {
       "name": "lang",
-      "version": "1.0.0",
+      "version": "0.1.0",
       "description": "JSON & nested namespace localization (__(), locale middleware)",
       "depends": [],
       "libs": [],
@@ -168,7 +184,7 @@
     },
     {
       "name": "mail",
-      "version": "1.0.0",
+      "version": "0.1.0",
       "description": "MIME email builder and log/SMTP/SMTPS/STARTTLS transport",
       "depends": [],
       "libs": [],
@@ -181,7 +197,7 @@
     },
     {
       "name": "pal",
-      "version": "1.0.0",
+      "version": "0.1.0",
       "description": "Cross-platform Platform Abstraction Layer (Linux x86-64/ARM64/RISC-V, macOS, Windows, Embedded)",
       "depends": [],
       "libs": [],
@@ -200,7 +216,7 @@
     },
     {
       "name": "queue",
-      "version": "1.0.0",
+      "version": "0.1.0",
       "description": "Database & Redis job queues, retries, failed jobs, task scheduler",
       "depends": [],
       "libs": [],
@@ -213,7 +229,7 @@
     },
     {
       "name": "redis",
-      "version": "1.0.0",
+      "version": "0.1.0",
       "description": "Pure-assembly Redis RESP2 client",
       "depends": [],
       "libs": [],
@@ -226,7 +242,7 @@
     },
     {
       "name": "rpc",
-      "version": "1.0.0",
+      "version": "0.1.0",
       "description": "Native JSON-RPC 2.0, Protobuf v3 wire codec, and RFC 9113 HTTP/2 (h2c) gRPC server",
       "depends": [],
       "libs": [],
@@ -240,8 +256,25 @@
       "install": "anvil package:add rpc"
     },
     {
+      "name": "storage",
+      "version": "0.1.0",
+      "description": "Multi-disk storage & native AWS S3 / Cloudflare R2 / MinIO client (pure x86-64 SigV4 + TLS 1.3)",
+      "depends": [
+        "core",
+        "crypto",
+        "tls"
+      ],
+      "libs": [],
+      "files": [
+        "s3.s"
+      ],
+      "lines": 777,
+      "path": "packages/storage",
+      "install": "anvil package:add storage"
+    },
+    {
       "name": "tls",
-      "version": "1.0.0",
+      "version": "0.1.0",
       "description": "Native OpenSSL TLS 1.2/1.3 HTTPS server (serve:tls) and TLS client (SMTPS/STARTTLS)",
       "depends": [],
       "libs": [
@@ -257,7 +290,7 @@
     },
     {
       "name": "validation",
-      "version": "1.0.0",
+      "version": "0.1.0",
       "description": "37 Laravel validation rules with custom rules and localization",
       "depends": [],
       "libs": [],
@@ -270,7 +303,7 @@
     },
     {
       "name": "view",
-      "version": "1.0.0",
+      "version": "0.1.0",
       "description": "Blade-style template engine with AOT compiled view runtime",
       "depends": [],
       "libs": [],

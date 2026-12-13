@@ -24,3 +24,13 @@ controller HomeController_hello
     view "hello"
     add rsp, 8
     ret
+
+# GET /inertia-demo (official Inertia.js v1/v2 protocol demo)
+controller_fn HomeController_inertia
+    inertia_lit "Dashboard", "{\"user\":\"Alice\",\"role\":\"admin\"}"
+end_fn
+
+# PUT /inertia-demo (verifies 302 -> 303 See Other redirect conversion under X-Inertia)
+controller_fn HomeController_inertia_update
+    redirect_to "/inertia-demo"
+end_fn

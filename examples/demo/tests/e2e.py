@@ -24,6 +24,8 @@ ARTISAN = os.path.join(REPO_ROOT, "anvil")
 APP = os.path.join(ROOT, "build", "app")
 DB = os.path.join(ROOT, "database", "testing.sqlite")
 MAIL_LOG = os.path.join(ROOT, "storage", "logs", "mail.log")
+os.makedirs(os.path.join(ROOT, "storage", "logs"), exist_ok=True)
+os.makedirs(os.path.join(ROOT, "storage", "framework", "views"), exist_ok=True)
 
 
 def free_port():
@@ -1020,6 +1022,105 @@ def tls_tests():
                              cwd=ROOT, capture_output=True, text=True, timeout=15)
         check("anvil skill:list lists installable agent skills",
               rsk.returncode == 0 and "asmvel-debug" in rsk.stdout and "asmvel-rpc" in rsk.stdout, rsk.stdout)
+        # Multi-disk storage: local/custom FILESYSTEM_ROOT + built-in native S3 AWS SigV4 client
+        import hmac, threading, tempfile
+        from http.server import BaseHTTPRequestHandler, HTTPServer
+        with tempfile.TemporaryDirectory() as fs_root:
+            rloc = subprocess.run([APP, "storage:put", "nested/hello.txt", "hello-local-fs"],
+                                  cwd=ROOT, capture_output=True, text=True, timeout=15,
+                                  env=dict(ENV, FILESYSTEM_DISK="local", FILESYSTEM_ROOT=fs_root))
+            rget = subprocess.run([APP, "storage:get", "nested/hello.txt"],
+                                  cwd=ROOT, capture_output=True, text=True, timeout=15,
+                                  env=dict(ENV, FILESYSTEM_DISK="local", FILESYSTEM_ROOT=fs_root))
+            rdel = subprocess.run([APP, "storage:delete", "nested/hello.txt"],
+                                  cwd=ROOT, capture_output=True, text=True, timeout=15,
+                                  env=dict(ENV, FILESYSTEM_DISK="local", FILESYSTEM_ROOT=fs_root))
+            check("multi-disk storage: local/custom FILESYSTEM_ROOT put/get/delete",
+                  rloc.returncode == 0 and rget.returncode == 0 and rget.stdout == "hello-local-fs"
+                  and rdel.returncode == 0 and not os.path.exists(os.path.join(fs_root, "nested", "hello.txt")),
+                  rloc.stdout + rloc.stderr + rget.stdout)
+        # Built-in S3 / R2 / MinIO SigV4 verification against live mock S3 server
+        s3_store = {}
+        s3_sigs_ok = []
+        s3_key, s3_secret, s3_region, s3_bucket = "AKIAASMVELTEST", "wJalrXUtnFEMI/K7MDENG/bPxRfiCYASMVEL", "auto", "asmvel-bucket"
+        class MockS3(BaseHTTPRequestHandler):
+            def log_message(self, *a): pass
+            def _verify_sigv4(self, method, body):
+                amz_date = self.headers.get("x-amz-date", "")
+                p_hash = self.headers.get("x-amz-content-sha256", "")
+                auth = self.headers.get("Authorization", "")
+                host = self.headers.get("Host", "")
+                ymd = amz_date[:8]
+                want_phash = hashlib.sha256(body).hexdigest()
+                canon = f"{method}\n{self.path}\n\nhost:{host}\nx-amz-content-sha256:{want_phash}\nx-amz-date:{amz_date}\n\nhost;x-amz-content-sha256;x-amz-date\n{want_phash}"
+                sts = f"AWS4-HMAC-SHA256\n{amz_date}\n{ymd}/{s3_region}/s3/aws4_request\n{hashlib.sha256(canon.encode()).hexdigest()}"
+                k1 = hmac.new(("AWS4" + s3_secret).encode(), ymd.encode(), hashlib.sha256).digest()
+                k2 = hmac.new(k1, s3_region.encode(), hashlib.sha256).digest()
+                k3 = hmac.new(k2, b"s3", hashlib.sha256).digest()
+                k4 = hmac.new(k3, b"aws4_request", hashlib.sha256).digest()
+                sig = hmac.new(k4, sts.encode(), hashlib.sha256).hexdigest()
+                want_auth = f"AWS4-HMAC-SHA256 Credential={s3_key}/{ymd}/{s3_region}/s3/aws4_request, SignedHeaders=host;x-amz-content-sha256;x-amz-date, Signature={sig}"
+                ok = (p_hash == want_phash and auth == want_auth)
+                s3_sigs_ok.append((method, ok))
+                return ok
+            def do_PUT(self):
+                n = int(self.headers.get("Content-Length", "0"))
+                body = self.rfile.read(n)
+                if not self._verify_sigv4("PUT", body):
+                    self.send_response(403); self.end_headers(); return
+                s3_store[self.path] = body
+                self.send_response(200); self.send_header("Content-Length", "0"); self.end_headers()
+            def do_GET(self):
+                if not self._verify_sigv4("GET", b""):
+                    self.send_response(403); self.end_headers(); return
+                data = s3_store.get(self.path)
+                if data is None:
+                    self.send_response(404); self.send_header("Content-Length", "0"); self.end_headers(); return
+                self.send_response(200); self.send_header("Content-Length", str(len(data))); self.end_headers(); self.wfile.write(data)
+            def do_DELETE(self):
+                if not self._verify_sigv4("DELETE", b""):
+                    self.send_response(403); self.end_headers(); return
+                s3_store.pop(self.path, None)
+                self.send_response(204); self.send_header("Content-Length", "0"); self.end_headers()
+        s3_srv = HTTPServer(("127.0.0.1", 0), MockS3)
+        s3_port = s3_srv.server_address[1]
+        threading.Thread(target=s3_srv.serve_forever, daemon=True).start()
+        s3_env = dict(ENV, FILESYSTEM_DISK="s3", AWS_ACCESS_KEY_ID=s3_key, AWS_SECRET_ACCESS_KEY=s3_secret,
+                      AWS_DEFAULT_REGION=s3_region, AWS_BUCKET=s3_bucket, AWS_ENDPOINT=f"http://127.0.0.1:{s3_port}")
+        try:
+            sp = subprocess.run([APP, "storage:put", "docs/readme.txt", "hello-s3-sigv4"], cwd=ROOT, capture_output=True, text=True, timeout=15, env=s3_env)
+            sg = subprocess.run([APP, "storage:get", "docs/readme.txt"], cwd=ROOT, capture_output=True, text=True, timeout=15, env=s3_env)
+            sd = subprocess.run([APP, "storage:delete", "docs/readme.txt"], cwd=ROOT, capture_output=True, text=True, timeout=15, env=s3_env)
+            sg2 = subprocess.run([APP, "storage:get", "docs/readme.txt"], cwd=ROOT, capture_output=True, text=True, timeout=15, env=s3_env)
+        finally:
+            s3_srv.shutdown()
+        check("native S3/R2 client (AWS SigV4 PUT/GET/DELETE verified cryptographically)",
+              sp.returncode == 0 and sg.returncode == 0 and sg.stdout == "hello-s3-sigv4"
+              and sd.returncode == 0 and sg2.returncode != 0
+              and len(s3_sigs_ok) == 4 and all(ok for _, ok in s3_sigs_ok),
+              f"rc={sp.returncode}/{sg.returncode}/{sd.returncode}/{sg2.returncode} out={sg.stdout!r} sigs={s3_sigs_ok}")
+        # Official Inertia.js v1/v2 protocol spec tests
+        ri1 = get("/inertia-demo")
+        check("Inertia.js initial visit renders HTML5 data-page shell + Vary: X-Inertia",
+              ri1.status == 200 and b'id="app" data-page="' in ri1.data and b"Dashboard" in ri1.data
+              and "X-Inertia" in (ri1.getheader("Vary") or ""), str(ri1.headers) + str(ri1.data[:200]))
+        ri2 = get("/inertia-demo", headers={"X-Inertia": "true", "X-Inertia-Version": "1"})
+        j2 = json.loads(ri2.data.decode()) if ri2.status == 200 else {}
+        check("Inertia.js XHR visit returns JSON page object + X-Inertia: true",
+              ri2.status == 200 and ri2.getheader("X-Inertia") == "true" and j2.get("component") == "Dashboard"
+              and j2.get("props", {}).get("user") == "Alice" and j2.get("version") == "1", str(ri2.headers) + str(j2))
+        ri3 = get("/inertia-demo", headers={"X-Inertia": "true", "X-Inertia-Version": "stale-v0"})
+        check("Inertia.js asset version mismatch -> 409 Conflict + X-Inertia-Location",
+              ri3.status == 409 and ri3.getheader("X-Inertia-Location") == "/inertia-demo", str(ri3.status) + str(ri3.headers))
+        ri4 = get("/inertia-demo", headers={"X-Inertia": "true", "X-Inertia-Version": "1",
+                                            "X-Inertia-Partial-Component": "Dashboard",
+                                            "X-Inertia-Partial-Data": "user"})
+        j4 = json.loads(ri4.data.decode()) if ri4.status == 200 else {}
+        check("Inertia.js partial reload filters props to X-Inertia-Partial-Data",
+              ri4.status == 200 and list(j4.get("props", {}).keys()) == ["user"] and j4["props"]["user"] == "Alice", str(j4))
+        ri5 = get("/inertia-demo", method="PUT", headers={"X-Inertia": "true"})
+        check("Inertia.js PUT redirect converted 302 -> 303 See Other",
+              ri5.status == 303 and ri5.getheader("Location") == "/inertia-demo", str(ri5.status) + str(ri5.headers))
         r = get("/login", method="POST", body=b"x" * 5000, headers={"Content-Type": "application/x-www-form-urlencoded"})
         check("native TLS enforces MAX_BODY_SIZE", r.status == 413, str(r.status))
         conn = http.client.HTTPSConnection("localhost", tport, context=ctx, timeout=10)

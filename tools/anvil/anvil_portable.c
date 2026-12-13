@@ -157,7 +157,7 @@ int main(int argc, char **argv) {
         return run_cmd(sh);
     }
     if (strcmp(cmd, "version") == 0 || strcmp(cmd, "--version") == 0) {
-        printf("Asmvel anvil 2.0.0\n");
+        printf("Asmvel anvil 0.1.0\n");
         return 0;
     }
     /* Delegate app build/runtime commands cleanly when build/app exists */

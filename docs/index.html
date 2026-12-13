@@ -338,7 +338,7 @@ footer {
         </svg>
       </span>
       <span>Asmvel</span>
-      <span class="brand-tag">v2.0</span>
+      <span class="brand-tag">v0.1.0</span>
     </a>
     <nav class="topnav">
       <a href="#quickstart">Docs</a>
@@ -380,9 +380,9 @@ footer {
       </div>
 
       <div class="hero-meta">
-        <span>296/296 e2e tests</span>
+        <span>303/303 e2e &amp; spec tests</span>
         <span>HttpArena validate.sh: 95/95</span>
-        <span>18 modular packages</span>
+        <span>20 modular packages</span>
         <span>4 installable AI skills</span>
       </div>
     </div>
@@ -427,7 +427,7 @@ footer {
     </div>
     <div class="side-group">
       <div class="side-title">Ecosystem</div>
-      <a class="side-link" href="#registry">Package Registry (18)</a>
+      <a class="side-link" href="#registry">Package Registry (20)</a>
     </div>
   </aside>
 
@@ -620,6 +620,16 @@ end_fn</pre>
               <td><strong>RFC 8259 &amp; JSONTestSuite</strong><br><small style="color:var(--fg-faint)">Strict JSON DOM &amp; SIMD Escaping</small></td>
               <td>Passes official HttpArena <code>validate-json.py</code> <strong>24/24</strong> (all 188 invalid <code>n_*</code> rejected, 73 <code>y_*</code> round-tripped, 35 <code>i_*</code> survived, 1 MiB payloads, embedded NULs).</td>
               <td><span class="badge ok">24/24 Pass</span></td>
+            </tr>
+            <tr>
+              <td><strong>AWS SigV4 S3 &amp; Multi-Disk Storage</strong><br><small style="color:var(--fg-faint)">S3, Cloudflare R2, MinIO, Local, Memory</small></td>
+              <td>Native x86-64 AWS4-HMAC-SHA256 S3 client (<code>packages/storage/s3.s</code>) + multi-disk filesystem abstraction (<code>FILESYSTEM_DISK=public|local|s3|memory</code>, <code>FILESYSTEM_ROOT</code>).</td>
+              <td><span class="badge ok">Verified</span></td>
+            </tr>
+            <tr>
+              <td><strong>Inertia.js v1/v2 &amp; Blade AOT</strong><br><small style="color:var(--fg-faint)">SPA Protocol + Machine-Code Templates</small></td>
+              <td>Full Inertia protocol (<code>packages/inertia/inertia.s</code>: <code>data-page</code> HTML shell, <code>X-Inertia</code> JSON, <code>Vary</code>, <code>409</code> version reload, <code>303</code> PUT/PATCH/DELETE, partial reloads) + AOT Blade compiler.</td>
+              <td><span class="badge ok">Verified</span></td>
             </tr>
           </tbody>
         </table>
@@ -978,7 +988,7 @@ anvil skill:install .agents/skills</pre>
     <!-- 8. Package Registry -->
     <section class="doc-sec" id="registry">
       <div class="sec-kicker">08 &middot; Official Package Registry</div>
-      <h2 class="sec-title">18 modular assembly packages</h2>
+      <h2 class="sec-title">20 modular assembly packages</h2>
       <p class="sec-lead">
         Powered live by <a href="registry/index.json" style="color:var(--red);font-weight:600"><code>registry/index.json</code></a>. Click any package command to copy it straight to your clipboard.
       </p>

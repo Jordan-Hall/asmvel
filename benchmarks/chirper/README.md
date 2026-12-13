@@ -30,8 +30,8 @@ make chirper
 
 # Or standalone via git-backed packages:
 cd benchmarks/chirper
-../../artisan package:sync
-../../artisan build
+../../anvil package:sync
+../../anvil build
 DB_CONNECTION=mysql DB_HOST=127.0.0.1 DB_DATABASE=chirper DB_USERNAME=root DB_PASSWORD=secretpass \
   ./build/app migrate
 DB_CONNECTION=mysql DB_HOST=127.0.0.1 DB_DATABASE=chirper DB_USERNAME=root DB_PASSWORD=secretpass \

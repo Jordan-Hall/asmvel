@@ -7,6 +7,9 @@ throttle PasswordForgotThrottle, 6, 60    # throttle:6,1 (forgot-password)
 throttle PasswordResetThrottle, 6, 60     # throttle:6,1 (reset-password)
 throttle VerifyThrottle, 6, 60
 
+route GET, "/inertia-demo", HomeController_inertia,        "inertia.demo"
+route PUT, "/inertia-demo", HomeController_inertia_update, "inertia.update"
+
 route_group "", av_mw_session, av_mw_locale, av_mw_csrf
     route GET,  "/",             HomeController_index, "home"
     route GET,  "/hello/{name}", HomeController_hello, "hello"

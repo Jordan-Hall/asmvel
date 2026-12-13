@@ -157,7 +157,66 @@ av_safe_path:
 8:  mov eax, 1
 9:  ret
 
-# (rax,rdx) = "storage/app/public/<rel>" as a C string
+.weak av_s3_put
+.weak av_s3_get
+.weak av_s3_exists
+.weak av_s3_delete
+.weak av_s3_url
+
+# Return active disk code: 0 = public (default), 1 = local/custom root, 2 = s3, 3 = memory
+storage_disk_mode:
+    push rbx
+    push r12
+    sub rsp, 8
+    cstr rdi, "FILESYSTEM_DISK"
+    call av_env
+    test rdx, rdx
+    jz .Lsd_pub
+    mov rbx, rax
+    mov r12, rdx
+    mov rdi, rbx
+    mov rsi, r12
+    cstr rdx, "s3"
+    call av_streq_cstr
+    test eax, eax
+    jnz .Lsd_s3
+    mov rdi, rbx
+    mov rsi, r12
+    cstr rdx, "local"
+    call av_streq_cstr
+    test eax, eax
+    jnz .Lsd_loc
+    mov rdi, rbx
+    mov rsi, r12
+    cstr rdx, "memory"
+    call av_streq_cstr
+    test eax, eax
+    jnz .Lsd_mem
+.Lsd_pub:
+    xor eax, eax
+    jmp .Lsd_ret
+.Lsd_loc:
+    mov eax, 1
+    jmp .Lsd_ret
+.Lsd_s3:
+    mov eax, 2
+    jmp .Lsd_ret
+.Lsd_mem:
+    mov eax, 3
+.Lsd_ret:
+    add rsp, 8
+    pop r12
+    pop rbx
+    ret
+
+# In-memory virtual filesystem (FILESYSTEM_DISK=memory, 64 slots)
+.equ MEMFS_SLOTS, 64
+.pushsection .bss
+.balign 8
+memfs_tab: .skip MEMFS_SLOTS * 32     # key_p, key_l, val_p, val_l
+.popsection
+
+# (rax,rdx) = "<root>/<rel>" as a C string (respects FILESYSTEM_ROOT & FILESYSTEM_DISK=local|public)
 disk_path:
     push rbx
     push r12
@@ -165,13 +224,54 @@ disk_path:
     mov rbx, rdi
     mov r12, rsi
     call av_sb_reset
-    cstr rdi, "storage/app/public/"
+    cstr rdi, "FILESYSTEM_ROOT"
+    call av_env
+    test rdx, rdx
+    jz 1f
+    mov rdi, rax
+    mov rsi, rdx
+    call av_sb_mem
+    mov dil, '/'
+    call av_sb_char
+    jmp 3f
+1:  call storage_disk_mode
+    cmp eax, 1
+    jne 2f
+    cstr rdi, "storage/app/private/"
     call av_sb_cstr
-    mov rdi, rbx
+    jmp 3f
+2:  cstr rdi, "storage/app/public/"
+    call av_sb_cstr
+3:  mov rdi, rbx
     mov rsi, r12
     call av_sb_mem
     call av_sb_finish
     add rsp, 8
+    pop r12
+    pop rbx
+    ret
+
+# Ensure parent directories exist for full path C string rdi
+ensure_parent_dir:
+    push rbx
+    push r12
+    sub rsp, 8
+    mov rbx, rdi
+    call av_strlen
+    mov r12, rax
+1:  test r12, r12
+    jz 9f
+    dec r12
+    cmp byte ptr [rbx + r12], '/'
+    jne 1b
+    test r12, r12
+    jz 9f
+    mov rdi, rbx
+    mov rsi, r12
+    call av_dup
+    mov rdi, rax
+    call mkdir_p_impl
+9:  add rsp, 8
     pop r12
     pop rbx
     ret
@@ -226,13 +326,11 @@ av_storage_put:
 5:  call av_sb_finish
     mov r13, rax
     mov r14, rdx
-    mov rdi, rax
-    mov rsi, rdx
-    call disk_path
-    mov rdi, rax
-    mov rsi, [r12 + PART_DATA]
-    mov rdx, [r12 + PART_DATA + 8]
-    call av_write_file
+    mov rdi, r13
+    mov rsi, r14
+    mov rdx, [r12 + PART_DATA]
+    mov rcx, [r12 + PART_DATA + 8]
+    call av_storage_write
     test rax, rax
     jnz 8f
     mov rax, r13
@@ -247,7 +345,7 @@ av_storage_put:
     pop rbx
     ret
 
-# rax = 0 ok / -1  <- av_storage_put_contents(rel p rdi, l rsi, data p rdx, l rcx)
+# rax = 0 ok / -1  <- av_storage_write(rel p rdi, l rsi, data p rdx, l rcx)
 .globl av_storage_write
 av_storage_write:
     push rbx
@@ -262,13 +360,82 @@ av_storage_write:
     call av_safe_path
     test eax, eax
     jz 8f
+    call storage_disk_mode
+    cmp eax, 2                        # s3
+    je .Lsw_s3
+    cmp eax, 3                        # memory
+    je .Lsw_mem
     mov rdi, rbx
     mov rsi, r12
     call disk_path
+    push rax
     mov rdi, rax
+    call ensure_parent_dir
+    pop rdi
     mov rsi, r13
     mov rdx, r14
     call av_write_file
+    jmp 9f
+.Lsw_s3:
+    mov rax, [rip + av_s3_put@GOTPCREL]
+    test rax, rax
+    jz 8f
+    mov rdi, rbx
+    mov rsi, r12
+    mov rdx, r13
+    mov rcx, r14
+    call rax
+    jmp 9f
+.Lsw_mem:
+    # Store (key, val) copy in memfs_tab
+    lea r8, [rip + memfs_tab]
+    xor r9d, r9d
+    xor r10d, r10d
+.Lswm_f:
+    cmp r9, MEMFS_SLOTS
+    jae .Lswm_ins
+    mov rdi, [r8]
+    test rdi, rdi
+    jz 11f
+    push r8
+    push r9
+    push r10
+    mov rsi, [r8 + 8]
+    mov rdx, rbx
+    mov rcx, r12
+    call av_streq
+    pop r10
+    pop r9
+    pop r8
+    test eax, eax
+    jnz .Lswm_set
+    jmp 12f
+11: test r10, r10
+    jnz 12f
+    mov r10, r8
+12: add r8, 32
+    inc r9
+    jmp .Lswm_f
+.Lswm_ins:
+    test r10, r10
+    jz 8f
+    mov r8, r10
+.Lswm_set:
+    push r8
+    mov rdi, rbx
+    mov rsi, r12
+    call av_dup
+    pop r8
+    mov [r8], rax
+    mov [r8 + 8], rdx
+    push r8
+    mov rdi, r13
+    mov rsi, r14
+    call av_dup
+    pop r8
+    mov [r8 + 16], rax
+    mov [r8 + 24], rdx
+    xor eax, eax
     jmp 9f
 8:  mov rax, -1
 9:  add rsp, 8
@@ -278,7 +445,7 @@ av_storage_write:
     pop rbx
     ret
 
-# (rax,rdx) = contents of public-disk file (rdi,rsi), or (0,0)
+# (rax,rdx) = contents of active disk file (rdi,rsi), or (0,0)
 .globl av_storage_get
 av_storage_get:
     push rbx
@@ -289,12 +456,50 @@ av_storage_get:
     call av_safe_path
     test eax, eax
     jz 8f
+    call storage_disk_mode
+    cmp eax, 2
+    je .Lsg_s3
+    cmp eax, 3
+    je .Lsg_mem
     mov rdi, rbx
     mov rsi, r12
     call disk_path
     mov rdi, rax
     call av_read_file
     jmp 9f
+.Lsg_s3:
+    mov rax, [rip + av_s3_get@GOTPCREL]
+    test rax, rax
+    jz 8f
+    mov rdi, rbx
+    mov rsi, r12
+    call rax
+    jmp 9f
+.Lsg_mem:
+    lea r8, [rip + memfs_tab]
+    xor r9d, r9d
+.Lsgm_l:
+    cmp r9, MEMFS_SLOTS
+    jae 8f
+    mov rdi, [r8]
+    test rdi, rdi
+    jz 13f
+    push r8
+    push r9
+    mov rsi, [r8 + 8]
+    mov rdx, rbx
+    mov rcx, r12
+    call av_streq
+    pop r9
+    pop r8
+    test eax, eax
+    jz 13f
+    mov rax, [r8 + 16]
+    mov rdx, [r8 + 24]
+    jmp 9f
+13: add r8, 32
+    inc r9
+    jmp .Lsgm_l
 8:  xor eax, eax
     xor edx, edx
 9:  add rsp, 8
@@ -302,7 +507,7 @@ av_storage_get:
     pop rbx
     ret
 
-# rax = 1 if public-disk file (rdi,rsi) exists
+# rax = 1 if file (rdi,rsi) exists on active disk
 .globl av_storage_exists
 av_storage_exists:
     push rbx
@@ -313,17 +518,40 @@ av_storage_exists:
     call av_safe_path
     test eax, eax
     jz 9f
+    call storage_disk_mode
+    cmp eax, 2
+    je .Lse_s3
+    cmp eax, 3
+    je .Lse_mem
     mov rdi, rbx
     mov rsi, r12
     call disk_path
     mov rdi, rax
     call av_file_exists
+    jmp 9f
+.Lse_s3:
+    mov rax, [rip + av_s3_exists@GOTPCREL]
+    test rax, rax
+    jz 8f
+    mov rdi, rbx
+    mov rsi, r12
+    call rax
+    jmp 9f
+.Lse_mem:
+    mov rdi, rbx
+    mov rsi, r12
+    call av_storage_get
+    test rax, rax
+    setnz al
+    movzx eax, al
+    jmp 9f
+8:  xor eax, eax
 9:  add rsp, 8
     pop r12
     pop rbx
     ret
 
-# Delete public-disk file (rdi,rsi). rax = 1 if it was removed
+# Delete file (rdi,rsi) on active disk. rax = 1 if removed
 .globl av_storage_delete
 av_storage_delete:
     push rbx
@@ -334,6 +562,11 @@ av_storage_delete:
     call av_safe_path
     test eax, eax
     jz 9f
+    call storage_disk_mode
+    cmp eax, 2
+    je .Lsdel_s3
+    cmp eax, 3
+    je .Lsdel_mem
     mov rdi, rbx
     mov rsi, r12
     call disk_path
@@ -342,12 +575,46 @@ av_storage_delete:
     test rax, rax
     sete al
     movzx eax, al
+    jmp 9f
+.Lsdel_s3:
+    mov rax, [rip + av_s3_delete@GOTPCREL]
+    test rax, rax
+    jz 8f
+    mov rdi, rbx
+    mov rsi, r12
+    call rax
+    jmp 9f
+.Lsdel_mem:
+    lea r8, [rip + memfs_tab]
+    xor r9d, r9d
+14: cmp r9, MEMFS_SLOTS
+    jae 8f
+    mov rdi, [r8]
+    test rdi, rdi
+    jz 15f
+    push r8
+    push r9
+    mov rsi, [r8 + 8]
+    mov rdx, rbx
+    mov rcx, r12
+    call av_streq
+    pop r9
+    pop r8
+    test eax, eax
+    jz 15f
+    mov qword ptr [r8], 0
+    mov eax, 1
+    jmp 9f
+15: add r8, 32
+    inc r9
+    jmp 14b
+8:  xor eax, eax
 9:  add rsp, 8
     pop r12
     pop rbx
     ret
 
-# (rax,rdx) = public URL "/storage/<rel>" for (rdi,rsi)
+# (rax,rdx) = public URL for (rdi,rsi) ("/storage/<rel>" or S3/R2 URL)
 .globl av_storage_url
 av_storage_url:
     push rbx
@@ -355,14 +622,24 @@ av_storage_url:
     sub rsp, 8
     mov rbx, rdi
     mov r12, rsi
-    call av_sb_reset
+    call storage_disk_mode
+    cmp eax, 2
+    jne 1f
+    mov rax, [rip + av_s3_url@GOTPCREL]
+    test rax, rax
+    jz 1f
+    mov rdi, rbx
+    mov rsi, r12
+    call rax
+    jmp 9f
+1:  call av_sb_reset
     cstr rdi, "/storage/"
     call av_sb_cstr
     mov rdi, rbx
     mov rsi, r12
     call av_sb_mem
     call av_sb_finish
-    add rsp, 8
+9:  add rsp, 8
     pop r12
     pop rbx
     ret

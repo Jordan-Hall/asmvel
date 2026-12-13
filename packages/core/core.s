@@ -1602,9 +1602,20 @@ av_log:
     call av_sb_cstr
     call av_sb_finish
     mov rdi, rax
-6:  mov rsi, r12
+6:  push rdi
+    sub rsp, 8
+    mov rsi, r12
     mov rdx, r13
     call av_append_file
+    test rax, rax
+    jz 61f
+    cstr rdi, "storage/logs"
+    call av_mkdir_p
+    mov rdi, [rsp + 8]
+    mov rsi, r12
+    mov rdx, r13
+    call av_append_file
+61: add rsp, 16
 9:  add rsp, 48
     pop r13
     pop r12
