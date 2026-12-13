@@ -466,6 +466,23 @@ av_csrf_token:
 9:  pop rbx
     ret
 
+# eax = 1 if SESSION_DRIVER == "redis"
+sess_is_redis:
+    sub rsp, 8
+    cstr rdi, "SESSION_DRIVER"
+    call av_env
+    test rdx, rdx
+    jz 8f
+    mov rdi, rax
+    mov rsi, rdx
+    cstr rdx, "redis"
+    call av_streq_cstr
+    add rsp, 8
+    ret
+8:  xor eax, eax
+    add rsp, 8
+    ret
+
 # --------------------------------------------------- StartSession middleware --
 .globl av_mw_session
 av_mw_session:
@@ -487,6 +504,19 @@ av_mw_session:
     call av_is_hex
     test eax, eax
     jz .Lnew
+    call sess_is_redis
+    test eax, eax
+    jz .Lload_db
+    mov rdi, r12
+    mov esi, ID_LEN
+    cstr rdx, "session:"
+    call av_redis_key
+    mov rdi, rax
+    mov rsi, rdx
+    call av_redis_get
+    mov r13, rdx
+    jmp .Lload_done
+.Lload_db:
     mov [rsp], r12
     mov qword ptr [rsp + 8], ID_LEN
     # lifetime check
@@ -502,11 +532,24 @@ av_mw_session:
     lea rcx, [rsp + 32]
     mov [rsp + 16], rcx
     mov [rsp + 24], rax
+    call av_db_driver
+    cmp eax, 1
+    je .Lld_my
+    cmp eax, 2
+    je .Lld_pg
     cstr rdi, "SELECT payload FROM sessions WHERE id = ? AND last_activity > CAST(? AS INTEGER)"
+    jmp .Lld_q
+.Lld_my:
+    cstr rdi, "SELECT payload FROM sessions WHERE id = ? AND last_activity > CAST(? AS SIGNED)"
+    jmp .Lld_q
+.Lld_pg:
+    cstr rdi, "SELECT payload FROM sessions WHERE id = ? AND last_activity > CAST(? AS BIGINT)"
+.Lld_q:
     mov rsi, rsp
     mov edx, 2
     call av_db_value
     mov r13, rdx
+.Lload_done:
     # The row may be gone, but keep the id only when it exists (no fixation).
     test rax, rax
     jz .Lcheck_exists
@@ -533,6 +576,35 @@ av_mw_session:
     call build_payload
     mov [rsp + 16], rax
     mov [rsp + 24], rdx
+    call sess_is_redis
+    test eax, eax
+    jz .Lsave_db
+    cstr rdi, "SESSION_LIFETIME"
+    mov esi, 120
+    call av_env_int
+    imul r13, rax, 60                 # ttl seconds
+    lea rdi, [rip + sess_id]
+    mov esi, ID_LEN
+    cstr rdx, "session:"
+    call av_redis_key
+    mov rdi, rax
+    mov rsi, rdx
+    mov rdx, [rsp + 16]
+    mov rcx, [rsp + 24]
+    mov r8, r13
+    xor r9d, r9d
+    call av_redis_set
+    cmp qword ptr [rip + sess_had_old], 0
+    je 1f
+    lea rdi, [rip + sess_old_id]
+    mov esi, ID_LEN
+    cstr rdx, "session:"
+    call av_redis_key
+    mov rdi, rax
+    mov rsi, rdx
+    call av_redis_del
+    jmp 1f
+.Lsave_db:
     lea rax, [rip + sess_id]
     mov [rsp], rax
     mov qword ptr [rsp + 8], ID_LEN
@@ -551,7 +623,19 @@ av_mw_session:
     call av_session_get
     mov [rsp + 48], rax
     mov [rsp + 56], rdx
+    call av_db_driver
+    cmp eax, 1
+    je .Lsv_my
+    cmp eax, 2
+    je .Lsv_pg
     cstr rdi, "INSERT INTO sessions (id, payload, last_activity, user_id) VALUES (?, ?, CAST(? AS INTEGER), CAST(? AS INTEGER)) ON CONFLICT(id) DO UPDATE SET payload = excluded.payload, last_activity = excluded.last_activity, user_id = excluded.user_id"
+    jmp .Lsv_run
+.Lsv_my:
+    cstr rdi, "INSERT INTO sessions (id, payload, last_activity, user_id) VALUES (?, ?, CAST(? AS SIGNED), CAST(? AS SIGNED)) ON DUPLICATE KEY UPDATE payload = VALUES(payload), last_activity = VALUES(last_activity), user_id = VALUES(user_id)"
+    jmp .Lsv_run
+.Lsv_pg:
+    cstr rdi, "INSERT INTO sessions (id, payload, last_activity, user_id) VALUES (?, ?, CAST(? AS BIGINT), CAST(? AS BIGINT)) ON CONFLICT(id) DO UPDATE SET payload = excluded.payload, last_activity = excluded.last_activity, user_id = excluded.user_id"
+.Lsv_run:
     mov rsi, rsp
     mov edx, 4
     call av_db_run

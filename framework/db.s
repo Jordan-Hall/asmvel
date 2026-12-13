@@ -6,6 +6,16 @@
 
 .equ MAX_COLS,  16
 .equ MAX_MIGRATIONS, 256
+.equ DB_DRV_SQLITE, 0
+.equ DB_DRV_MYSQL,  1
+.equ DB_DRV_PGSQL,  2
+.equ RES_DRIVER,    0
+.equ RES_NCOLS,     8
+.equ RES_NROWS,     16
+.equ RES_CUR,       24
+.equ RES_NAMES,     32
+.equ RES_TYPES,     40
+.equ RES_CELLS,     48
 
 .bss
 .balign 16
@@ -17,6 +27,7 @@ binds_buf:  .skip (MAX_COLS + 1) * 16
 .data
 .balign 8
 db_handle:  .quad 0
+db_drv:     .quad -1                  # -1 = uninitialized, 0=sqlite, 1=mysql, 2=pgsql
 .globl av_db_last_error
 av_db_last_error: .quad empty_str
 
@@ -24,9 +35,236 @@ av_db_last_error: .quad empty_str
 empty_str: .asciz ""
 mig_table_sql:
     .asciz "CREATE TABLE IF NOT EXISTS migrations (id INTEGER PRIMARY KEY AUTOINCREMENT, migration TEXT NOT NULL UNIQUE, batch INTEGER NOT NULL)"
+mig_table_mysql:
+    .asciz "CREATE TABLE IF NOT EXISTS migrations (id BIGINT AUTO_INCREMENT PRIMARY KEY, migration VARCHAR(255) NOT NULL UNIQUE, batch INT NOT NULL)"
+mig_table_pgsql:
+    .asciz "CREATE TABLE IF NOT EXISTS migrations (id SERIAL PRIMARY KEY, migration VARCHAR(255) NOT NULL UNIQUE, batch INTEGER NOT NULL)"
 mig_dir:    .asciz "database/migrations"
 
 .text
+# ---------------------------------------------------------- driver detect --
+# rax = 0 (sqlite) | 1 (mysql) | 2 (pgsql)
+.globl av_db_driver
+av_db_driver:
+    mov rax, [rip + db_drv]
+    test rax, rax
+    jns 9f
+    push rbx
+    push r12
+    sub rsp, 8
+    cstr rdi, "DB_CONNECTION"
+    call av_env
+    test rdx, rdx
+    jz .Ldd_url
+    mov rbx, rax
+    mov r12, rdx
+    mov rdi, rbx
+    mov rsi, r12
+    cstr rdx, "mysql"
+    call av_streq_cstr
+    test eax, eax
+    jnz .Ldd_mysql
+    mov rdi, rbx
+    mov rsi, r12
+    cstr rdx, "mariadb"
+    call av_streq_cstr
+    test eax, eax
+    jnz .Ldd_mysql
+    mov rdi, rbx
+    mov rsi, r12
+    cstr rdx, "pgsql"
+    call av_streq_cstr
+    test eax, eax
+    jnz .Ldd_pgsql
+    mov rdi, rbx
+    mov rsi, r12
+    cstr rdx, "postgres"
+    call av_streq_cstr
+    test eax, eax
+    jnz .Ldd_pgsql
+    mov rdi, rbx
+    mov rsi, r12
+    cstr rdx, "postgresql"
+    call av_streq_cstr
+    test eax, eax
+    jnz .Ldd_pgsql
+    jmp .Ldd_sqlite
+.Ldd_url:
+    cstr rdi, "DATABASE_URL"
+    call av_env
+    test rdx, rdx
+    jz .Ldd_sqlite
+    mov rbx, rax
+    mov r12, rdx
+    mov rdi, rbx
+    mov rsi, r12
+    cstr rdx, "mysql://"
+    call av_starts_with
+    test eax, eax
+    jnz .Ldd_mysql
+    mov rdi, rbx
+    mov rsi, r12
+    cstr rdx, "postgres://"
+    call av_starts_with
+    test eax, eax
+    jnz .Ldd_pgsql
+    mov rdi, rbx
+    mov rsi, r12
+    cstr rdx, "postgresql://"
+    call av_starts_with
+    test eax, eax
+    jnz .Ldd_pgsql
+.Ldd_sqlite:
+    mov qword ptr [rip + db_drv], DB_DRV_SQLITE
+    xor eax, eax
+    jmp .Ldd_done
+.Ldd_mysql:
+    mov qword ptr [rip + db_drv], DB_DRV_MYSQL
+    mov eax, DB_DRV_MYSQL
+    jmp .Ldd_done
+.Ldd_pgsql:
+    mov qword ptr [rip + db_drv], DB_DRV_PGSQL
+    mov eax, DB_DRV_PGSQL
+.Ldd_done:
+    add rsp, 8
+    pop r12
+    pop rbx
+9:  ret
+
+# ---------------------------------------------------- unified AVStmt API --
+# av_stmt_step(rdi = AVStmt*) -> eax = SQLITE_ROW (100) or SQLITE_DONE (101)
+.globl av_stmt_step
+av_stmt_step:
+    cmp qword ptr [rdi + RES_DRIVER], 0
+    jne 1f
+    mov rdi, [rdi + RES_NCOLS]        # wrapped sqlite3_stmt*
+    jmp sqlite3_step@PLT
+1:  mov rax, [rdi + RES_CUR]
+    inc rax
+    mov [rdi + RES_CUR], rax
+    cmp rax, [rdi + RES_NROWS]
+    jb 2f
+    mov eax, SQLITE_DONE
+    ret
+2:  mov eax, SQLITE_ROW
+    ret
+
+.globl av_stmt_finalize
+av_stmt_finalize:
+    test rdi, rdi
+    jz 1f
+    cmp qword ptr [rdi + RES_DRIVER], 0
+    jne 1f
+    mov rdi, [rdi + RES_NCOLS]
+    jmp sqlite3_finalize@PLT
+1:  ret
+
+.globl av_stmt_col_count
+av_stmt_col_count:
+    cmp qword ptr [rdi + RES_DRIVER], 0
+    jne 1f
+    mov rdi, [rdi + RES_NCOLS]
+    jmp sqlite3_column_count@PLT
+1:  mov rax, [rdi + RES_NCOLS]
+    ret
+
+.globl av_stmt_col_name
+av_stmt_col_name:
+    cmp qword ptr [rdi + RES_DRIVER], 0
+    jne 1f
+    mov rdi, [rdi + RES_NCOLS]
+    jmp sqlite3_column_name@PLT
+1:  mov rax, [rdi + RES_NAMES]
+    movsxd rcx, esi
+    mov rax, [rax + rcx*8]
+    ret
+
+.globl av_stmt_col_type
+av_stmt_col_type:
+    cmp qword ptr [rdi + RES_DRIVER], 0
+    jne 1f
+    mov rdi, [rdi + RES_NCOLS]
+    jmp sqlite3_column_type@PLT
+1:  mov rax, [rdi + RES_CUR]
+    imul rax, [rdi + RES_NCOLS]
+    movsxd rcx, esi
+    add rax, rcx
+    shl rax, 4
+    add rax, [rdi + RES_CELLS]
+    cmp qword ptr [rax], 0
+    je 2f
+    mov rdx, [rdi + RES_TYPES]
+    movzx eax, byte ptr [rdx + rcx]
+    ret
+2:  mov eax, 5                        # NULL
+    ret
+
+.globl av_stmt_col_text
+av_stmt_col_text:
+    cmp qword ptr [rdi + RES_DRIVER], 0
+    jne 1f
+    mov rdi, [rdi + RES_NCOLS]
+    jmp sqlite3_column_text@PLT
+1:  mov rax, [rdi + RES_CUR]
+    imul rax, [rdi + RES_NCOLS]
+    movsxd rcx, esi
+    add rax, rcx
+    shl rax, 4
+    add rax, [rdi + RES_CELLS]
+    mov rax, [rax]
+    ret
+
+.globl av_stmt_col_bytes
+av_stmt_col_bytes:
+    cmp qword ptr [rdi + RES_DRIVER], 0
+    jne 1f
+    mov rdi, [rdi + RES_NCOLS]
+    jmp sqlite3_column_bytes@PLT
+1:  mov rax, [rdi + RES_CUR]
+    imul rax, [rdi + RES_NCOLS]
+    movsxd rcx, esi
+    add rax, rcx
+    shl rax, 4
+    add rax, [rdi + RES_CELLS]
+    mov rax, [rax + 8]
+    ret
+
+.globl av_stmt_col_int64
+av_stmt_col_int64:
+    cmp qword ptr [rdi + RES_DRIVER], 0
+    jne 1f
+    mov rdi, [rdi + RES_NCOLS]
+    jmp sqlite3_column_int64@PLT
+1:  mov rax, [rdi + RES_CUR]
+    imul rax, [rdi + RES_NCOLS]
+    movsxd rcx, esi
+    add rax, rcx
+    shl rax, 4
+    add rax, [rdi + RES_CELLS]
+    mov rdi, [rax]
+    mov rsi, [rax + 8]
+    test rdi, rdi
+    jz 2f
+    jmp av_atoi
+2:  xor eax, eax
+    ret
+
+# Create migrations table using driver-appropriate DDL
+ensure_mig_table:
+    sub rsp, 8
+    call av_db_driver
+    cmp eax, DB_DRV_MYSQL
+    je 1f
+    cmp eax, DB_DRV_PGSQL
+    je 2f
+    lea rdi, [rip + mig_table_sql]
+    jmp 3f
+1:  lea rdi, [rip + mig_table_mysql]
+    jmp 3f
+2:  lea rdi, [rip + mig_table_pgsql]
+3:  call av_db_exec
+    add rsp, 8
+    ret
 # ---------------------------------------------------------- connection ----
 .globl av_db
 av_db:
@@ -59,7 +297,12 @@ av_db:
 # forget an inherited connection after fork() (the child opens its own)
 .globl av_db_forget
 av_db_forget:
+    sub rsp, 8
     mov qword ptr [rip + db_handle], 0
+    call av_mysql_forget
+    call av_pgsql_forget
+    call av_redis_forget
+    add rsp, 8
     ret
 
 # copy sqlite3_errmsg into av_db_last_error
@@ -78,14 +321,27 @@ save_error:
     pop rbx
     ret
 
-# rax = sqlite rc  <- av_db_exec(rdi = SQL C string, may hold several statements)
+# rax = 0 ok / error code  <- av_db_exec(rdi = SQL C string, may hold several statements)
 .globl av_db_exec
 av_db_exec:
     push rbx
     push r12
     sub rsp, 24
     mov rbx, rdi
-    call av_db
+    call av_db_driver
+    cmp eax, DB_DRV_MYSQL
+    jne 10f
+    mov rdi, rbx
+    call av_mysql_exec
+    mov r12, rax
+    jmp 9f
+10: cmp eax, DB_DRV_PGSQL
+    jne 11f
+    mov rdi, rbx
+    call av_pgsql_exec
+    mov r12, rax
+    jmp 9f
+11: call av_db
     mov rdi, rax
     mov rsi, rbx
     xor edx, edx
@@ -118,7 +374,7 @@ av_db_exec:
     pop rbx
     ret
 
-# rax = stmt  <- av_db_prepare(rdi = SQL, rsi = binds, rdx = count)
+# rax = AVStmt*  <- av_db_prepare(rdi = SQL, rsi = binds, rdx = count)
 .globl av_db_prepare
 av_db_prepare:
     push rbx
@@ -130,7 +386,22 @@ av_db_prepare:
     mov rbx, rdi
     mov r12, rsi
     mov r13, rdx
-    call av_db
+    call av_db_driver
+    cmp eax, DB_DRV_MYSQL
+    jne 10f
+    mov rdi, rbx
+    mov rsi, r12
+    mov rdx, r13
+    call av_mysql_prepare
+    jmp 41f
+10: cmp eax, DB_DRV_PGSQL
+    jne 11f
+    mov rdi, rbx
+    mov rsi, r12
+    mov rdx, r13
+    call av_pgsql_prepare
+    jmp 41f
+11: call av_db
     mov rdi, rax
     mov rsi, rbx
     mov edx, -1
@@ -158,8 +429,11 @@ av_db_prepare:
 2:  call sqlite3_bind_null@PLT
 3:  inc r15
     jmp 1b
-4:  mov rax, r14
-    add rsp, 16
+4:  mov edi, 16
+    call av_alloc
+    mov qword ptr [rax], DB_DRV_SQLITE
+    mov [rax + 8], r14
+41: add rsp, 16
     pop r15
     pop r14
     pop r13
@@ -180,17 +454,38 @@ av_db_prepare:
     mov rdi, rax
     jmp av_panic
 
-# rax = 0 ok / sqlite error code, rdx = changed rows
+# rax = 0 ok / error code, rdx = changed rows
 # av_db_run(rdi = SQL, rsi = binds, rdx = count)
 .globl av_db_run
 av_db_run:
     push rbx
     push r12
     push r13
+    mov rbx, rdi
+    mov r12, rsi
+    mov r13, rdx
+    call av_db_driver
+    cmp eax, DB_DRV_MYSQL
+    jne 10f
+    mov rdi, rbx
+    mov rsi, r12
+    mov rdx, r13
+    call av_mysql_run
+    jmp 9f
+10: cmp eax, DB_DRV_PGSQL
+    jne 11f
+    mov rdi, rbx
+    mov rsi, r12
+    mov rdx, r13
+    call av_pgsql_run
+    jmp 9f
+11: mov rdi, rbx
+    mov rsi, r12
+    mov rdx, r13
     call av_db_prepare
     mov rbx, rax
     mov rdi, rbx
-    call sqlite3_step@PLT
+    call av_stmt_step
     mov r12, rax
     cmp r12d, SQLITE_DONE
     je 1f
@@ -198,12 +493,12 @@ av_db_run:
     je 1f
     call save_error
     mov rdi, rbx
-    call sqlite3_finalize@PLT
+    call av_stmt_finalize
     mov rax, r12
     xor edx, edx
     jmp 9f
 1:  mov rdi, rbx
-    call sqlite3_finalize@PLT
+    call av_stmt_finalize
     mov rdi, [rip + db_handle]
     call sqlite3_changes@PLT
     movsxd rdx, eax
@@ -216,7 +511,18 @@ av_db_run:
 .globl av_db_last_id
 av_db_last_id:
     sub rsp, 8
-    call av_db
+    call av_db_driver
+    cmp eax, DB_DRV_MYSQL
+    jne 1f
+    call av_mysql_last_id
+    add rsp, 8
+    ret
+1:  cmp eax, DB_DRV_PGSQL
+    jne 2f
+    call av_pgsql_last_id
+    add rsp, 8
+    ret
+2:  call av_db
     mov rdi, rax
     call sqlite3_last_insert_rowid@PLT
     add rsp, 8
@@ -232,33 +538,33 @@ av_db_value:
     call av_db_prepare
     mov rbx, rax
     mov rdi, rbx
-    call sqlite3_step@PLT
+    call av_stmt_step
     cmp eax, SQLITE_ROW
     jne 8f
     mov rdi, rbx
     xor esi, esi
-    call sqlite3_column_type@PLT
+    call av_stmt_col_type
     cmp eax, 5                        # NULL
     je 8f
     mov rdi, rbx
     xor esi, esi
-    call sqlite3_column_text@PLT
+    call av_stmt_col_text
     mov r12, rax
     mov rdi, rbx
     xor esi, esi
-    call sqlite3_column_bytes@PLT
+    call av_stmt_col_bytes
     movsxd rsi, eax
     mov rdi, r12
     call av_dup
     mov r12, rax
     mov r13, rdx
     mov rdi, rbx
-    call sqlite3_finalize@PLT
+    call av_stmt_finalize
     mov rax, r12
     mov rdx, r13
     jmp 9f
 8:  mov rdi, rbx
-    call sqlite3_finalize@PLT
+    call av_stmt_finalize
     xor eax, eax
     xor edx, edx
 9:  pop r13
@@ -279,14 +585,14 @@ av_db_row_json:
     mov r12, rsi
     call av_json_begin_obj
     mov rdi, rbx
-    call sqlite3_column_count@PLT
+    call av_stmt_col_count
     mov r13d, eax
     xor r14d, r14d
 1:  cmp r14d, r13d
     jae 9f
     mov rdi, rbx
     mov esi, r14d
-    call sqlite3_column_name@PLT
+    call av_stmt_col_name
     mov r15, rax
     test r12, r12
     jz 2f
@@ -302,7 +608,7 @@ av_db_row_json:
     call av_json_key
     mov rdi, rbx
     mov esi, r14d
-    call sqlite3_column_type@PLT
+    call av_stmt_col_type
     cmp eax, 5
     je 5f
     cmp eax, 3
@@ -310,22 +616,22 @@ av_db_row_json:
     # INTEGER / FLOAT -> raw number
     mov rdi, rbx
     mov esi, r14d
-    call sqlite3_column_text@PLT
+    call av_stmt_col_text
     mov r15, rax
     mov rdi, rbx
     mov esi, r14d
-    call sqlite3_column_bytes@PLT
+    call av_stmt_col_bytes
     movsxd rsi, eax
     mov rdi, r15
     call av_json_raw
     jmp 8f
 4:  mov rdi, rbx
     mov esi, r14d
-    call sqlite3_column_text@PLT
+    call av_stmt_col_text
     mov r15, rax
     mov rdi, rbx
     mov esi, r14d
-    call sqlite3_column_bytes@PLT
+    call av_stmt_col_bytes
     movsxd rsi, eax
     mov rdi, r15
     call av_json_str
@@ -359,7 +665,7 @@ av_db_json:
     jnz 1f
     call av_json_begin_arr
 1:  mov rdi, rbx
-    call sqlite3_step@PLT
+    call av_stmt_step
     cmp eax, SQLITE_ROW
     jne 3f
     mov rdi, rbx
@@ -372,7 +678,7 @@ av_db_json:
     jnz 4f
     call av_json_end_arr
 4:  mov rdi, rbx
-    call sqlite3_finalize@PLT
+    call av_stmt_finalize
     mov rax, r14
     pop r15
     pop r14
@@ -401,8 +707,7 @@ cstrcmp:
 .globl av_migration_files
 av_migration_files:
     sub rsp, 8
-    lea rdi, [rip + mig_table_sql]
-    call av_db_exec
+    call ensure_mig_table
     call list_migrations
     lea rdx, [rip + mig_names]
     add rsp, 8
@@ -620,8 +925,7 @@ av_migrate:
     push r14
     push r15
     sub rsp, 32
-    lea rdi, [rip + mig_table_sql]
-    call av_db_exec
+    call ensure_mig_table
     test eax, eax
     jnz .Lmig_fail
     cstr rdi, "SELECT COALESCE(MAX(batch), 0) + 1 FROM migrations"
@@ -712,8 +1016,7 @@ av_migrate_rollback:
     push r14
     push r15
     sub rsp, 16
-    lea rdi, [rip + mig_table_sql]
-    call av_db_exec
+    call ensure_mig_table
     cstr rdi, "SELECT MAX(batch) FROM migrations"
     xor esi, esi
     xor edx, edx
@@ -729,14 +1032,14 @@ av_migrate_rollback:
     mov rbx, rax
     xor r12d, r12d
 1:  mov rdi, rbx
-    call sqlite3_step@PLT
+    call av_stmt_step
     cmp eax, SQLITE_ROW
     jne 2f
     cmp r12, MAX_MIGRATIONS
     jae 2f
     mov rdi, rbx
     xor esi, esi
-    call sqlite3_column_text@PLT
+    call av_stmt_col_text
     mov r13, rax
     mov rdi, rax
     call av_strlen
@@ -748,7 +1051,7 @@ av_migrate_rollback:
     inc r12
     jmp 1b
 2:  mov rdi, rbx
-    call sqlite3_finalize@PLT
+    call av_stmt_finalize
     xor r13d, r13d
 3:  cmp r13, r12
     jae 6f
@@ -801,11 +1104,20 @@ av_migrate_rollback:
     pop rbx
     ret
 
-# `app migrate:fresh` - delete the database file and migrate again
+# `app migrate:fresh` - drop all tables (or unlink SQLite db) and migrate again
 .globl av_migrate_fresh
 av_migrate_fresh:
     sub rsp, 8
-    cstr rdi, "DB_DATABASE"
+    call av_db_driver
+    cmp eax, DB_DRV_MYSQL
+    jne 1f
+    call av_mysql_drop_all
+    jmp 3f
+1:  cmp eax, DB_DRV_PGSQL
+    jne 2f
+    call av_pgsql_drop_all
+    jmp 3f
+2:  cstr rdi, "DB_DATABASE"
     cstr rsi, "database/database.sqlite"
     call av_env_or
     push rax
@@ -832,7 +1144,7 @@ av_migrate_fresh:
     mov eax, 87
     syscall
     add rsp, 16
-    cstr rdi, "  INFO  Dropped the database.\n"
+3:  cstr rdi, "  INFO  Dropped the database.\n"
     call av_print_cstr
     call av_migrate
     add rsp, 8

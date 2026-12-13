@@ -396,7 +396,7 @@ q_json:
     jnz 2f
     call av_json_begin_arr
 2:  mov rdi, r13
-    call sqlite3_step@PLT
+    call av_stmt_step
     cmp eax, SQLITE_ROW
     jne 3f
     mov rdi, rbx
@@ -409,7 +409,7 @@ q_json:
     jnz 4f
     call av_json_end_arr
 4:  mov rdi, r13
-    call sqlite3_finalize@PLT
+    call av_stmt_finalize
     mov rax, r14
     pop r15
     pop r14
@@ -598,14 +598,14 @@ av_stmt_column:
     push r15
     mov rbx, rdi
     mov r12, rsi
-    call sqlite3_column_count@PLT
+    call av_stmt_col_count
     mov r13d, eax
 1:  test r13d, r13d
     jz 8f
     dec r13d
     mov rdi, rbx
     mov esi, r13d
-    call sqlite3_column_name@PLT
+    call av_stmt_col_name
     mov rdi, rax
     mov rsi, r12
     call strcmp@PLT
@@ -613,13 +613,13 @@ av_stmt_column:
     jnz 1b
     mov rdi, rbx
     mov esi, r13d
-    call sqlite3_column_text@PLT
+    call av_stmt_col_text
     test rax, rax
     jz 8f
     mov r14, rax
     mov rdi, rbx
     mov esi, r13d
-    call sqlite3_column_bytes@PLT
+    call av_stmt_col_bytes
     movsxd rsi, eax
     mov rdi, r14
     call av_dup
@@ -645,14 +645,14 @@ row_fields:
     mov rbx, rdi
     mov r12, rsi
     mov rdi, rbx
-    call sqlite3_column_count@PLT
+    call av_stmt_col_count
     mov r13d, eax
     xor r14d, r14d
 1:  cmp r14d, r13d
     jae 9f
     mov rdi, rbx
     mov esi, r14d
-    call sqlite3_column_name@PLT
+    call av_stmt_col_name
     mov r15, rax
     test r12, r12
     jz 2f
@@ -668,19 +668,19 @@ row_fields:
     call av_json_key
     mov rdi, rbx
     mov esi, r14d
-    call sqlite3_column_type@PLT
+    call av_stmt_col_type
     cmp eax, 5
     je 5f
     cmp eax, 3
     jae 4f
     mov rdi, rbx                      # INTEGER / FLOAT: raw number
     mov esi, r14d
-    call sqlite3_column_text@PLT
+    call av_stmt_col_text
     push rax
     sub rsp, 8
     mov rdi, rbx
     mov esi, r14d
-    call sqlite3_column_bytes@PLT
+    call av_stmt_col_bytes
     add rsp, 8
     pop rdi
     movsxd rsi, eax
@@ -688,12 +688,12 @@ row_fields:
     jmp 8f
 4:  mov rdi, rbx
     mov esi, r14d
-    call sqlite3_column_text@PLT
+    call av_stmt_col_text
     push rax
     sub rsp, 8
     mov rdi, rbx
     mov esi, r14d
-    call sqlite3_column_bytes@PLT
+    call av_stmt_col_bytes
     add rsp, 8
     pop rdi
     movsxd rsi, eax

@@ -21,6 +21,23 @@ tsbuf:      .skip 32
 wstatus:    .skip 8
 
 .text
+# eax = 1 if QUEUE_CONNECTION == "redis"
+queue_is_redis:
+    sub rsp, 8
+    cstr rdi, "QUEUE_CONNECTION"
+    call av_env
+    test rdx, rdx
+    jz 8f
+    mov rdi, rax
+    mov rsi, rdx
+    cstr rdx, "redis"
+    call av_streq_cstr
+    add rsp, 8
+    ret
+8:  xor eax, eax
+    add rsp, 8
+    ret
+
 # (rax,rdx) = arena copy of text column rsi of statement rdi
 col_dup:
     push rbx
@@ -28,11 +45,11 @@ col_dup:
     push r13
     mov rbx, rdi
     mov r12d, esi
-    call sqlite3_column_text@PLT
+    call av_stmt_col_text
     mov r13, rax
     mov rdi, rbx
     mov esi, r12d
-    call sqlite3_column_bytes@PLT
+    call av_stmt_col_bytes
     mov rdi, r13
     movsxd rsi, eax
     test rdi, rdi
@@ -137,15 +154,16 @@ av_dispatch:
 av_dispatch_on:
     push rbx
     push r12
-    sub rsp, 56
+    push r13
+    sub rsp, 96                       # [0..63] 4 binds, [64..87] now_str (16-byte aligned)
     mov [rsp + 32], rdx
     mov [rsp + 40], rcx
     test rdx, rdx
     jnz 1f
     lea rax, [rip + empty]
     mov [rsp + 32], rax
-1:  mov rbx, rsi
-    mov r12, rdi
+1:  mov rbx, rsi                      # job name
+    mov r12, rdi                      # queue name
     call av_strlen
     mov [rsp], r12
     mov [rsp + 8], rax
@@ -153,11 +171,47 @@ av_dispatch_on:
     call av_strlen
     mov [rsp + 16], rbx
     mov [rsp + 24], rax
-    cstr rdi, "INSERT INTO jobs (queue, job, payload, attempts, available_at, created_at) VALUES (?, ?, ?, 0, unixepoch(), unixepoch())"
+    call queue_is_redis
+    test eax, eax
+    jz .Ldo_db
+    # Redis queue: RPUSH "<prefix>queue:<queue>" "<job>\n<attempts>\n<payload>"
+    call av_sb_reset
+    mov rdi, [rsp + 16]
+    mov rsi, [rsp + 24]
+    call av_sb_mem
+    cstr rdi, "\n0\n"
+    call av_sb_cstr
+    mov rdi, [rsp + 32]
+    mov rsi, [rsp + 40]
+    call av_sb_mem
+    call av_sb_finish
+    mov rbx, rax
+    mov r13, rdx
+    mov rdi, [rsp]
+    mov rsi, [rsp + 8]
+    cstr rdx, "queue:"
+    call av_redis_key
+    mov rdi, rax
+    mov rsi, rdx
+    mov rdx, rbx
+    mov rcx, r13
+    call av_redis_rpush
+    jmp .Ldo_ret
+.Ldo_db:
+    call av_now
+    mov rdi, rax
+    lea rsi, [rsp + 64]
+    call av_itoa
+    lea rcx, [rsp + 64]
+    mov [rsp + 48], rcx
+    mov [rsp + 56], rax
+    cstr rdi, "INSERT INTO jobs (queue, job, payload, attempts, available_at, created_at) VALUES (?1, ?2, ?3, 0, ?4, ?4)"
     mov rsi, rsp
-    mov edx, 3
+    mov edx, 4
     call av_db_run
-    add rsp, 56
+.Ldo_ret:
+    add rsp, 96
+    pop r13
     pop r12
     pop rbx
     ret
@@ -225,15 +279,53 @@ av_queue_work:
 .Lq_loop:
     call av_arena_mark
     mov rbp, rax
-    cstr rdi, "UPDATE jobs SET reserved_at = unixepoch(), attempts = attempts + 1 WHERE id = (SELECT id FROM jobs WHERE (reserved_at IS NULL OR reserved_at < unixepoch() - 90) AND available_at <= unixepoch() AND instr(',' || ?1 || ',', ',' || queue || ',') > 0 ORDER BY instr(',' || ?1 || ',', ',' || queue || ','), id LIMIT 1) RETURNING id, job, payload, attempts"
-    lea rsi, [rip + q_names]
-    mov edx, 1
+    call queue_is_redis
+    test eax, eax
+    jnz .Lq_redis_pop
+    # DB queue: bind ?1 = q_names, ?2 = now, ?3 = now - 90
+    sub rsp, 96                       # [0..47] 3 binds, [48..71] now_s, [72..95] stale_s
+    mov rax, [rip + q_names]
+    mov [rsp], rax
+    mov rax, [rip + q_names + 8]
+    mov [rsp + 8], rax
+    call av_now
+    mov r12, rax
+    mov rdi, r12
+    lea rsi, [rsp + 48]
+    call av_itoa
+    lea rcx, [rsp + 48]
+    mov [rsp + 16], rcx
+    mov [rsp + 24], rax
+    lea rdi, [r12 - 90]
+    lea rsi, [rsp + 72]
+    call av_itoa
+    lea rcx, [rsp + 72]
+    mov [rsp + 32], rcx
+    mov [rsp + 40], rax
+    call av_db_driver
+    cmp eax, 1
+    je .Lq_pop_mysql
+    cmp eax, 2
+    je .Lq_pop_pgsql
+    cstr rdi, "UPDATE jobs SET reserved_at = CAST(?2 AS INTEGER), attempts = attempts + 1 WHERE id = (SELECT id FROM jobs WHERE (reserved_at IS NULL OR reserved_at < CAST(?3 AS INTEGER)) AND available_at <= CAST(?2 AS INTEGER) AND instr(',' || ?1 || ',', ',' || queue || ',') > 0 ORDER BY instr(',' || ?1 || ',', ',' || queue || ','), id LIMIT 1) RETURNING id, job, payload, attempts"
+    jmp .Lq_pop_run
+.Lq_pop_pgsql:
+    cstr rdi, "UPDATE jobs SET reserved_at = CAST(?2 AS BIGINT), attempts = attempts + 1 WHERE id = (SELECT id FROM jobs WHERE (reserved_at IS NULL OR reserved_at < CAST(?3 AS BIGINT)) AND available_at <= CAST(?2 AS BIGINT) AND strpos(',' || ?1 || ',', ',' || queue || ',') > 0 ORDER BY strpos(',' || ?1 || ',', ',' || queue || ','), id LIMIT 1 FOR UPDATE SKIP LOCKED) RETURNING id, job, payload, attempts"
+    jmp .Lq_pop_run
+.Lq_pop_mysql:
+    cstr rdi, "BEGIN"
+    call av_db_exec
+    cstr rdi, "SELECT id, job, payload, attempts + 1 FROM jobs WHERE (reserved_at IS NULL OR reserved_at < CAST(?3 AS SIGNED)) AND available_at <= CAST(?2 AS SIGNED) AND FIND_IN_SET(queue, ?1) > 0 ORDER BY FIND_IN_SET(queue, ?1), id LIMIT 1 FOR UPDATE SKIP LOCKED"
+.Lq_pop_run:
+    mov rsi, rsp
+    mov edx, 3
     call av_db_prepare
+    add rsp, 96
     mov rbx, rax
     mov rdi, rax
-    call sqlite3_step@PLT
+    call av_stmt_step
     cmp eax, SQLITE_ROW
-    jne .Lq_none
+    jne .Lq_none_db
     mov rdi, rbx
     xor esi, esi
     call col_dup
@@ -251,12 +343,103 @@ av_queue_work:
     mov [rsp + 72], rdx
     mov rdi, rbx
     mov esi, 3
-    call sqlite3_column_int64@PLT
+    call av_stmt_col_int64
     mov [rsp + 80], rax
     mov rdi, rbx
-    call sqlite3_step@PLT             # finish the statement so the write commits
+    call av_stmt_step                 # finish statement so SQLite write commits
     mov rdi, rbx
-    call sqlite3_finalize@PLT
+    call av_stmt_finalize
+    call av_db_driver
+    cmp eax, 1
+    jne .Lq_run_job
+    # MySQL: complete reservation and commit
+    sub rsp, 64                       # [0..31] 2 binds, [32..55] now_s
+    call av_now
+    mov rdi, rax
+    lea rsi, [rsp + 32]
+    call av_itoa
+    lea rcx, [rsp + 32]
+    mov [rsp], rcx
+    mov [rsp + 8], rax
+    mov rax, [rsp + 64 + 32]
+    mov [rsp + 16], rax
+    mov rax, [rsp + 64 + 40]
+    mov [rsp + 24], rax
+    cstr rdi, "UPDATE jobs SET reserved_at = CAST(?1 AS SIGNED), attempts = attempts + 1 WHERE id = ?2"
+    mov rsi, rsp
+    mov edx, 2
+    call av_db_run
+    add rsp, 64
+    cstr rdi, "COMMIT"
+    call av_db_exec
+    jmp .Lq_run_job
+
+.Lq_redis_pop:
+    # Iterate comma-separated queue names in priority order
+    mov r14, [rip + q_names]
+    mov r15, r14
+    add r15, [rip + q_names + 8]
+.Lqrp_next_q:
+    cmp r14, r15
+    jae .Lq_empty_wait
+    mov r12, r14
+1:  cmp r12, r15
+    jae 2f
+    cmp byte ptr [r12], ','
+    je 2f
+    inc r12
+    jmp 1b
+2:  mov rdi, r14
+    mov rsi, r12
+    sub rsi, r14
+    mov [rsp + 32], rdi               # save queue name (p,l)
+    mov [rsp + 40], rsi
+    cstr rdx, "queue:"
+    call av_redis_key
+    mov rdi, rax
+    mov rsi, rdx
+    call av_redis_lpop
+    test rax, rax
+    jnz .Lqrp_got
+    lea r14, [r12 + 1]
+    jmp .Lqrp_next_q
+.Lqrp_got:
+    # parse "<job>\n<attempts>\n<payload>"
+    mov rbx, rax
+    mov r12, rdx
+    mov rdi, rbx
+    mov rsi, r12
+    strlit rdx, rcx, "\n"
+    call av_find
+    test rax, rax
+    js .Lq_next
+    mov [rsp + 48], rbx               # job name p
+    mov [rsp + 56], rax               # job name l
+    lea r13, [rbx + rax + 1]
+    mov r14, r12
+    sub r14, rax
+    dec r14
+    mov rdi, r13
+    mov rsi, r14
+    strlit rdx, rcx, "\n"
+    call av_find
+    test rax, rax
+    js .Lq_next
+    mov rdi, r13
+    mov rsi, rax
+    push rax
+    call av_atoi
+    inc rax
+    mov [rsp + 8 + 80], rax           # attempts + 1
+    pop rax
+    lea rcx, [r13 + rax + 1]
+    mov [rsp + 64], rcx               # payload p
+    mov rdx, r14
+    sub rdx, rax
+    dec rdx
+    mov [rsp + 72], rdx               # payload l
+
+.Lq_run_job:
     # ---- run it
     call print_stamp
     mov rdi, [rsp + 48]
@@ -292,6 +475,9 @@ av_queue_work:
     call av_print_int
     cstr rdi, "ms\n"
     call av_print_cstr
+    call queue_is_redis
+    test eax, eax
+    jnz .Lq_next
     lea rax, [rsp + 32]
     mov rcx, [rax]
     mov [rsp], rcx
@@ -318,22 +504,56 @@ av_queue_work:
     jl .Lq_retry
     cstr rdi, " ... FAIL\n"
     call av_print_cstr
-    mov rax, [rsp + 32]
+    call queue_is_redis
+    test eax, eax
+    jz .Lq_fail_db
+    # push to Redis failed list
+    call av_sb_reset
+    mov rdi, [rsp + 48]
+    mov rsi, [rsp + 56]
+    call av_sb_mem
+    mov dil, ':'
+    call av_sb_char
+    mov rdi, r13
+    call av_sb_cstr
+    call av_sb_finish
+    mov rbx, rax
+    mov r12, rdx
+    strlit rdi, rsi, "failed"
+    cstr rdx, "queue:"
+    call av_redis_key
+    mov rdi, rax
+    mov rsi, rdx
+    mov rdx, rbx
+    mov rcx, r12
+    call av_redis_rpush
+    jmp .Lq_next
+.Lq_fail_db:
+    sub rsp, 64                       # [0..47] 3 binds, [48..63]+tsbuf
+    mov rax, [rsp + 64 + 32]
     mov [rsp], rax
-    mov rax, [rsp + 40]
+    mov rax, [rsp + 64 + 40]
     mov [rsp + 8], rax
     mov [rsp + 16], r13
     mov rdi, r13
     call av_strlen
     mov [rsp + 24], rax
-    cstr rdi, "INSERT INTO failed_jobs (queue, job, payload, exception, failed_at) SELECT queue, job, payload, ?2, datetime('now') FROM jobs WHERE id = ?1"
+    call av_now
+    mov rdi, rax
+    lea rsi, [rip + tsbuf]
+    call av_fmt_time
+    lea rcx, [rip + tsbuf]
+    mov [rsp + 32], rcx
+    mov [rsp + 40], rax
+    cstr rdi, "INSERT INTO failed_jobs (queue, job, payload, exception, failed_at) SELECT queue, job, payload, ?2, ?3 FROM jobs WHERE id = ?1"
     mov rsi, rsp
-    mov edx, 2
+    mov edx, 3
     call av_db_run
     cstr rdi, "DELETE FROM jobs WHERE id = ?"
     mov rsi, rsp
     mov edx, 1
     call av_db_run
+    add rsp, 64
     jmp .Lq_next
 .Lq_retry:
     cstr rdi, " ... RETRY (attempt "
@@ -342,19 +562,68 @@ av_queue_work:
     call av_print_int
     cstr rdi, ")\n"
     call av_print_cstr
-    mov rax, [rsp + 32]
+    call queue_is_redis
+    test eax, eax
+    jz .Lq_retry_db
+    # re-enqueue to Redis with updated attempt count
+    call av_sb_reset
+    mov rdi, [rsp + 48]
+    mov rsi, [rsp + 56]
+    call av_sb_mem
+    mov dil, 10
+    call av_sb_char
+    mov rdi, [rsp + 80]
+    call av_sb_int
+    mov dil, 10
+    call av_sb_char
+    mov rdi, [rsp + 64]
+    mov rsi, [rsp + 72]
+    call av_sb_mem
+    call av_sb_finish
+    mov rbx, rax
+    mov r12, rdx
+    mov rdi, [rsp + 32]
+    mov rsi, [rsp + 40]
+    cstr rdx, "queue:"
+    call av_redis_key
+    mov rdi, rax
+    mov rsi, rdx
+    mov rdx, rbx
+    mov rcx, r12
+    call av_redis_rpush
+    jmp .Lq_next
+.Lq_retry_db:
+    sub rsp, 64                       # [0..31] 2 binds, [32..55] avail_s
+    mov rax, [rsp + 64 + 32]
     mov [rsp], rax
-    mov rax, [rsp + 40]
+    mov rax, [rsp + 64 + 40]
     mov [rsp + 8], rax
-    cstr rdi, "UPDATE jobs SET reserved_at = NULL, available_at = unixepoch() + attempts * 5 WHERE id = ?"
+    call av_now
+    mov rcx, [rsp + 64 + 80]
+    imul rcx, rcx, 5
+    add rax, rcx
+    mov rdi, rax
+    lea rsi, [rsp + 32]
+    call av_itoa
+    lea rcx, [rsp + 32]
+    mov [rsp + 16], rcx
+    mov [rsp + 24], rax
+    cstr rdi, "UPDATE jobs SET reserved_at = NULL, available_at = ?2 WHERE id = ?1"
     mov rsi, rsp
-    mov edx, 1
+    mov edx, 2
     call av_db_run
+    add rsp, 64
     jmp .Lq_next
 
-.Lq_none:
+.Lq_none_db:
     mov rdi, rbx
-    call sqlite3_finalize@PLT
+    call av_stmt_finalize
+    call av_db_driver
+    cmp eax, 1
+    jne .Lq_empty_wait
+    cstr rdi, "ROLLBACK"
+    call av_db_exec
+.Lq_empty_wait:
     cmp qword ptr [rip + q_stop], 0
     jne .Lq_done
     mov edi, 1000

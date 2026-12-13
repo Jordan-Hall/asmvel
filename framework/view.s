@@ -922,8 +922,8 @@ coll_count:
     call av_sb_cstr
     mov rdi, [rbx + 8]
     call av_sb_cstr
-    mov dil, ')'
-    call av_sb_char
+    cstr rdi, ") AS _av_c"
+    call av_sb_cstr
     call av_sb_finish
     mov [rsp + 16], rax      # count SQL
     mov rdi, rbx
@@ -946,10 +946,10 @@ coll_has_rows:
     call coll_prepare
     mov r12, rax
     mov rdi, rax
-    call sqlite3_step@PLT
+    call av_stmt_step
     mov ebx, eax
     mov rdi, r12
-    call sqlite3_finalize@PLT
+    call av_stmt_finalize
     xor eax, eax
     cmp ebx, SQLITE_ROW
     sete al
@@ -1284,14 +1284,14 @@ row_column:
     mov rbx, rdi
     mov r12, rsi
     mov r13, rdx
-    call sqlite3_column_count@PLT
+    call av_stmt_col_count
     mov r14d, eax
 1:  test r14d, r14d
     jz 8f
     dec r14d
     mov rdi, rbx
     mov esi, r14d
-    call sqlite3_column_name@PLT
+    call av_stmt_col_name
     mov rdx, rax
     mov rdi, r12
     mov rsi, r13
@@ -1300,13 +1300,13 @@ row_column:
     jz 1b
     mov rdi, rbx
     mov esi, r14d
-    call sqlite3_column_text@PLT
+    call av_stmt_col_text
     test rax, rax
     jz 7f
     mov r15, rax
     mov rdi, rbx
     mov esi, r14d
-    call sqlite3_column_bytes@PLT
+    call av_stmt_col_bytes
     movsxd rsi, eax
     mov rdi, r15
     call av_dup
@@ -3010,7 +3010,7 @@ render:
     mov qword ptr [rdx + 24], -1
     inc qword ptr [rip + loop_n]
 7:  mov rdi, r15
-    call sqlite3_step@PLT
+    call av_stmt_step
     cmp eax, SQLITE_ROW
     jne 8f
     mov rax, [rip + loop_n]
@@ -3027,7 +3027,7 @@ render:
 8:  dec qword ptr [rip + loop_n]
 .Lfe_fin:
     mov rdi, r15
-    call sqlite3_finalize@PLT
+    call av_stmt_finalize
 .Lfe_after:
     cmp qword ptr [rsp + 64], 0
     jne 9f
@@ -3347,7 +3347,7 @@ av_cv_loop_begin:
     mov rax, rbx
     jmp 9f
 7:  mov rdi, rbx
-    call sqlite3_finalize@PLT
+    call av_stmt_finalize
 8:  xor eax, eax
 9:  add rsp, 8
     pop r12
@@ -3358,7 +3358,7 @@ av_cv_loop_begin:
 .globl av_cv_loop_next
 av_cv_loop_next:
     sub rsp, 8
-    call sqlite3_step@PLT
+    call av_stmt_step
     cmp eax, SQLITE_ROW
     jne 1f
     mov rax, [rip + loop_n]
@@ -3378,7 +3378,7 @@ av_cv_loop_next:
 av_cv_loop_end:
     sub rsp, 8
     dec qword ptr [rip + loop_n]
-    call sqlite3_finalize@PLT
+    call av_stmt_finalize
     add rsp, 8
     ret
 
