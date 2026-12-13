@@ -1,6 +1,6 @@
 {
   "name": "core",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "category": "Core & PAL",
   "description": "Core runtime: arena, strings, JSON, env, filesystem, TCP, crypto helpers",
   "readme": "# `asmvel/core`\n\nCore assembly runtime and ergonomic DSL (`asmvel.inc`): per-request arena allocator, SIMD SSE2 string and JSON primitives, `.env` loader, multi-disk filesystem abstraction, TCP networking, and structured logging.\n\n## Install\n\n```bash\nanvil package:add core\n```\n\n## Key Features\n\n- **Per-request bump arena:** `av_alloc`, `av_dup`, `av_arena_reset` (zero GC pauses, `O(1)` reset between requests).\n- **SIMD SSE2 strings:** `av_strlen`, `av_find`, `av_streq_ci`, `av_out_json_str` operating 16 bytes per iteration.\n- **Ergonomic DSL (`asmvel.inc`):** `controller`, `action_fn`, `end_fn`, `route`, `json_begin`, `json_str`, `json_int`, `json_end`, `reply_json`, `req_param`, `req_json`, `req_input`, `problem_json`, `sse_begin`, `sse_event`.\n- **Environment & Filesystem:** `.env` parser (`av_env`, `av_env_or`), multi-disk `av_storage_put/get/delete/exists`, and `av_log`.\n\n## Example\n\n```asm\n.include \"asmvel.inc\"\n\nroute GET, \"/ping\", ping_ctrl\n\naction_fn ping_ctrl\n    json_begin\n        json_str \"status\", \"ok\"\n        json_int \"uptime\", 1\n    json_end\nend_fn\n```\n",

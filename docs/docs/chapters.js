@@ -610,6 +610,20 @@ $ make test-specs                   # Run all public official RFC vector suites 
           </tbody>
         </table>
       </div>
+
+      <h2 id="conventional-commits">Conventional Commits v1.0.0 &amp; Release Standards</h2>
+      <p>Asmvel enforces <a href="https://www.conventionalcommits.org/en/v1.0.0/" target="_blank" rel="noopener" style="color:var(--red)"><strong>Conventional Commits v1.0.0</strong></a> in both CI (<code>.github/workflows/commitlint.yml</code>) and a zero-dependency local Git hook (<code>tools/hooks/commit-msg</code>), paired with branch protection on <code>master</code> and automated multi-platform GitHub Releases:</p>
+      <div class="code-window">
+        <div class="code-tabs"><div class="code-tab-list"><button class="code-tab active" type="button">Enable Conventional Commit Hook &amp; Format</button></div></div>
+        <pre class="code-body"># Enable zero-dependency Conventional Commits v1.0.0 hook locally:
+$ git config core.hooksPath tools/hooks
+
+# Format: &lt;type&gt;[(scope)][!]: &lt;short summary&gt;
+# Types:  feat | fix | perf | refactor | docs | test | build | ci | chore | style | revert
+$ git commit -m "feat(gpu): add native CUDA PTX kernel launcher"
+$ git commit -m "perf(http): vectorize header parsing with SSE2"
+$ git commit -m "fix(tls)!: reject legacy TLS 1.2 connections"</pre>
+      </div>
     `
   }
 ];

@@ -1,6 +1,6 @@
 # Asmvel
 
-An independent, full-stack web framework (`v0.1.0`) written in **100% pure assembly** — **zero C, zero Python** across the entire framework runtime and CLI toolchain. Built around modular Git-backed packages (`20 packages`, ~39.5k lines, each with its own `README.md` and self-generated API docs via `anvil doc`), a native **`anvil`** CLI (`47 KiB` pure x86-64 assembly + pure-assembly CLIs for ARM64, RISC-V 64, macOS, and Windows), a SIMD SSE2 core, **RFC 9110–9114 HTTP/1.1 + HTTP/2 (`h2`/`h2c`) + HTTP/3 over OpenSSL 3.5 QUIC**, **TLS 1.3-only Post-Quantum Hybrid (`X25519MLKEM768`)**, **`zstd` / `br` / `gzip`** content negotiation, **RFC 9457** Problem Details, **RFC 9530** `Repr-Digest`, pure-assembly multi-database drivers (SQLite, MySQL 8.4, PostgreSQL, Redis), **multi-disk storage + native AWS SigV4 S3/R2 client**, **AOT machine-code templates + Inertia.js v1/v2**, JSON-RPC 2.0, HTTP/2 gRPC, **AI-first diagnostics**, and **4 installable Agent Skills**.
+An independent, full-stack web framework (`v0.2.0`) written in **100% pure assembly** — **zero C, zero Python** across the entire framework runtime and CLI toolchain. Built around modular Git-backed packages (`20 packages`, ~39.5k lines, each with its own `README.md` and self-generated API docs via `anvil doc`), a native **`anvil`** CLI (`47 KiB` pure x86-64 assembly + pure-assembly CLIs for ARM64, RISC-V 64, macOS, and Windows), a SIMD SSE2 core, **RFC 9110–9114 HTTP/1.1 + HTTP/2 (`h2`/`h2c`) + HTTP/3 over OpenSSL 3.5 QUIC**, **TLS 1.3-only Post-Quantum Hybrid (`X25519MLKEM768`)**, **`zstd` / `br` / `gzip`** content negotiation, **RFC 9457** Problem Details, **RFC 9530** `Repr-Digest`, pure-assembly multi-database drivers (SQLite, MySQL 8.4, PostgreSQL, Redis), **multi-disk storage + native AWS SigV4 S3/R2 client**, **AOT machine-code templates + Inertia.js v1/v2**, JSON-RPC 2.0, HTTP/2 gRPC, **AI-first diagnostics**, and **4 installable Agent Skills**.
 
 **Docs, Benchmarks & Live Package Registry:** https://jordan-hall.github.io/asmvel/
 
@@ -42,13 +42,13 @@ cd examples/demo && cp .env.example .env
 Install any third-party assembly package directly from GitHub with optional tag pinning:
 
 ```sh
-anvil package:install github.com/owner/repo@v0.1.0
+anvil package:install github.com/owner/repo@v0.2.0
 ```
 
 Or declare it straight in `asmvel.packages` — `anvil build` auto-fetches into `.asmvel/pkg/` and resolves transitive dependencies and shared libraries:
 
 ```ini
-packages = pal core http database github.com/owner/repo@v0.1.0
+packages = pal core http database github.com/owner/repo@v0.2.0
 ```
 
 Write `###` doc-comments above `.globl` symbols or `.macro` definitions and add a `README.md` in your package, then run `anvil doc` (native pure x86-64 assembly) to rebuild the `docs.rs`-style registry JSON index.

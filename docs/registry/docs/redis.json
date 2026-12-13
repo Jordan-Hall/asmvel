@@ -1,6 +1,6 @@
 {
   "name": "redis",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "category": "Data & Storage",
   "description": "Pure-assembly Redis RESP2 client",
   "readme": "# `asmvel/redis`\n\nZero-dependency pure-assembly **Redis RESP2** client over TCP supporting `AUTH`, `SELECT`, `GET`, `SET` (with `EX`/`NX`), `DEL`, `INCR`, `EXPIRE`, `LPUSH`, `RPOP`, `PING`, and pipelined commands for sessions, caching, rate limiting, and queues.\n\n## Install\n\n```bash\nanvil package:add redis\n```\n\n## Configuration\n\n```env\nREDIS_HOST=127.0.0.1\nREDIS_PORT=6379\nREDIS_PASSWORD=\nREDIS_DB=0\n```\n\n## Key Symbols\n\n- `av_redis_get(key_p, key_l)` -> `(val_p, val_l)`\n- `av_redis_set(key_p, key_l, val_p, val_l, ttl_sec)`\n- `av_redis_del(key_p, key_l)` / `av_redis_incr(key_p, key_l, ttl_sec)`\n- `av_redis_lpush(list_p, list_l, val_p, val_l)` / `av_redis_rpop(list_p, list_l)`\n",

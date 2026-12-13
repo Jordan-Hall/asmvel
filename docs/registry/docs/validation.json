@@ -1,6 +1,6 @@
 {
   "name": "validation",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "category": "Auth & Views",
   "description": "37 declarative validation rules with custom rules, nested paths, and localization",
   "readme": "# `asmvel/validation`\n\nDeclarative request validation engine with **37 built-in rules**, localized error messages (`lang/*.json`), JSON `422 Unprocessable Content` responses, web redirect-with-errors + old-input flashing, and custom rule registration.\n\n## Install\n\n```bash\nanvil package:add validation\n```\n\n## Built-in Rules\n\n`required`, `nullable`, `string`, `integer`, `numeric`, `boolean`, `email`, `url`, `alpha`, `alpha_num`, `alpha_dash`, `min`, `max`, `between`, `size`, `in`, `not_in`, `confirmed`, `same`, `different`, `unique`, `exists`, `regex`, `starts_with`, `ends_with`, `date`, `before`, `after`, `ip`, `ipv4`, `uuid`, `json`, `file`, `image`, `mimes`, `gt`, `lt`.\n\n## Usage\n\n```asm\ncstr rdi, \"email:required|email|unique:users,email;password:required|string|min:8|confirmed\"\ncall av_validate\n```\n",

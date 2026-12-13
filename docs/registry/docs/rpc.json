@@ -1,6 +1,6 @@
 {
   "name": "rpc",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "category": "HTTP & TLS",
   "description": "Native JSON-RPC 2.0, Protobuf v3 wire codec, and RFC 9113 HTTP/2 (h2c) gRPC server",
   "readme": "# `asmvel/rpc`\n\nNative **JSON-RPC 2.0**, **Protocol Buffers v3** wire codec (varint, zigzag, length-delimited fields), and **HTTP/2 (`h2c`) gRPC** server (`anvil serve:grpc`) written in pure x86-64 assembly.\n\n## Install\n\n```bash\nanvil package:add rpc\n```\n\n## Features\n\n- `rpc_method \"<name>\", <handler>` — Register JSON-RPC 2.0 endpoints automatically via ELF linker sections.\n- `grpc_method \"/pkg.Service/Method\", <handler>` — Register HTTP/2 gRPC handlers with 5-byte length-prefixed Protobuf framing and `grpc-status` trailers.\n- `av_pb_encode_*` / `av_pb_decode_*` — Zero-copy Protobuf v3 wire helpers.\n",

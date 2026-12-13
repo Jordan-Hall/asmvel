@@ -1,6 +1,6 @@
 {
   "name": "mail",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "category": "Async & Mail",
   "description": "MIME email builder and log/SMTP/SMTPS/STARTTLS transport",
   "readme": "# `asmvel/mail`\n\nNative MIME email builder (RFC 5322 + quoted-printable HTML) with `log`, plain `smtp`, `smtps` (implicit TLS 1.3), and `starttls` transports plus `AUTH PLAIN` and CRLF header-injection protection.\n\n## Install\n\n```bash\nanvil package:add mail\n```\n\n## Configuration\n\n```env\nMAIL_MAILER=log          # log | smtp | smtps | starttls\nMAIL_HOST=127.0.0.1\nMAIL_PORT=587\nMAIL_USERNAME=\nMAIL_PASSWORD=\nMAIL_FROM_ADDRESS=hello@example.com\nMAIL_FROM_NAME=Asmvel\n```\n",

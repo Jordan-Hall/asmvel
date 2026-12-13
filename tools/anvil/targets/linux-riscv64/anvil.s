@@ -6,9 +6,9 @@
 .section .note.GNU-stack,"",@progbits
 
 .section .rodata
-s_ver:      .asciz "Asmvel anvil 0.1.0 (linux-riscv64 pure assembly)\n"
+s_ver:      .asciz "Asmvel anvil 0.2.0 (linux-riscv64 pure assembly)\n"
 s_usage:
-    .ascii "\nAsmvel anvil v0.1.0 (pure RISC-V 64 assembly CLI)\n\n"
+    .ascii "\nAsmvel anvil v0.2.0 (pure RISC-V 64 assembly CLI)\n\n"
     .ascii "  version                       Show anvil version\n"
     .ascii "  target:list                   List cross-platform PAL & embedded targets\n"
     .ascii "  skill:list                    List built-in AI coding agent skills\n"

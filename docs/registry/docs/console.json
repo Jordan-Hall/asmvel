@@ -1,6 +1,6 @@
 {
   "name": "console",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "category": "Core & PAL",
   "description": "Application binary entry point and built-in Anvil console commands",
   "readme": "# `asmvel/console`\n\nApplication binary `main` entry point and linker-section CLI dispatcher (`command \"<name>\", <handler>, \"<description>\"`), plus built-in maintenance (`down`/`up`), `about`, `route:list`, `env`, and `inspire` commands.\n\n## Install\n\n```bash\nanvil package:add console\n```\n\n## Registering Custom Commands\n\n```asm\n.include \"asmvel.inc\"\n\ncommand \"hello:world\", cmd_hello, \"Print a greeting\"\n\naction_fn cmd_hello\n    cstr rdi, \"Hello from Asmvel!\\n\"\n    call av_print_cstr\n    xor eax, eax\nend_fn\n```\n",

@@ -1,6 +1,6 @@
 {
   "name": "cache",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "category": "Data & Storage",
   "description": "Database & Redis cache store, RateLimiter, ThrottleRequests middleware",
   "readme": "# `asmvel/cache`\n\nKey-value cache store and fixed-window rate limiter (`ThrottleRequests` middleware) backed by **SQLite/PostgreSQL/MySQL** or **Redis** (`CACHE_STORE=database|redis`).\n\n## Install\n\n```bash\nanvil package:add cache\n```\n\n## Key Symbols & Commands\n\n- `av_cache_get(key_p, key_l)` / `av_cache_put(key_p, key_l, val_p, val_l, ttl)` / `av_cache_forget(key_p, key_l)`\n- `av_rate_limit_hit(key_p, key_l, max_attempts, decay_sec)` -> remaining attempts & `Retry-After`\n- CLI: `anvil cache:clear`\n",

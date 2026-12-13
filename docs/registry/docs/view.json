@@ -1,6 +1,6 @@
 {
   "name": "view",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "category": "Auth & Views",
   "description": "Asmvel AOT template engine compiled directly to native x86-64 machine code with layouts, sections, and directives",
   "readme": "# `asmvel/view`\n\n**Asmvel Templates** — expressive HTML template engine with layouts (`@extends`, `@section`, `@yield`, `@include`), control flow (`@if`, `@elseif`, `@else`, `@unless`, `@isset`, `@empty`, `@foreach`, `@forelse`), auth/gate directives (`@auth`, `@guest`, `@can`, `@cannot`), CSRF/method helpers (`@csrf`, `@method`), expression evaluator (`??`, `?:`, ternary, `.`, arithmetic), and a **native x86-64 AOT compiler** (`anvil view:cache`).\n\n## Install\n\n```bash\nanvil package:add view\n```\n\n## Ahead-of-Time (AOT) Compilation\n\n`anvil view:cache` compiles all `resources/views/**/*.html` files directly into x86-64 machine code (`storage/framework/views/compiled_views.s`) with zero runtime template parsing overhead:\n\n```bash\nanvil view:cache   # compile templates to native x86-64 code\nanvil view:clear   # remove compiled templates\n```\n",

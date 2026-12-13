@@ -1,0 +1,66 @@
+#!/usr/bin/env sh
+# ============================================================================
+#  tools/hooks/commit-msg - Conventional Commits v1.0.0 Linter (zero deps)
+#  Spec: https://www.conventionalcommits.org/en/v1.0.0/
+#
+#  Enable locally: git config core.hooksPath tools/hooks
+# ============================================================================
+set -eu
+
+MSG_FILE="${1:-}"
+if [ -z "$MSG_FILE" ] || [ ! -f "$MSG_FILE" ]; then
+  echo "Usage: $0 <commit-msg-file>" >&2
+  exit 1
+fi
+
+HEADER="$(head -n 1 "$MSG_FILE" | tr -d '\r')"
+
+# Allow Git auto-generated merge / revert commits
+case "$HEADER" in
+  "Merge "*|"Revert \"*\"") exit 0 ;;
+esac
+
+# Conventional Commits v1.0.0 regex:
+#   <type>[optional (scope)][optional !]: <description>
+PATTERN='^(feat|fix|perf|refactor|docs|test|build|ci|chore|style|revert)(\([a-z0-9._/-]+\))?!?: [a-zA-Z0-9`\[].{1,95}$'
+
+if ! printf '%s\n' "$HEADER" | grep -Eq "$PATTERN"; then
+  cat >&2 <<EOF
+
+  ERROR  Commit message does not follow Conventional Commits v1.0.0!
+
+  Got:
+    $HEADER
+
+  Expected:
+    <type>[(scope)][!]: <short summary>
+
+  Allowed types:
+    feat      A new feature (bumps MINOR)
+    fix       A bug fix (bumps PATCH)
+    perf      A performance or size optimization
+    refactor  Code change that neither fixes a bug nor adds a feature
+    docs      Documentation, website, or course changes
+    test      Adding or updating tests / official spec suites
+    build     Build system, Makefile, anvil, or dependency changes
+    ci        CI/CD workflow changes
+    chore     Maintenance tasks
+    style     Formatting / assembly style changes
+    revert    Revert a previous commit
+
+  Examples:
+    feat(gpu): add native NVIDIA CUDA PTX kernel launch
+    perf(http): vectorize header parsing with SSE2
+    fix(tls)!: drop legacy TLS 1.2 support
+
+EOF
+  exit 1
+fi
+
+LEN="$(printf '%s' "$HEADER" | wc -c)"
+if [ "$LEN" -gt 100 ]; then
+  echo "  ERROR  Commit header exceeds 100 characters ($LEN chars)." >&2
+  exit 1
+fi
+
+exit 0

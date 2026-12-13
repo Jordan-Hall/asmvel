@@ -1,6 +1,6 @@
 {
   "name": "events",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "category": "Async & Mail",
   "description": "Synchronous and queued (ShouldQueue) event dispatcher",
   "readme": "# `asmvel/events`\n\nCompile-time linker-section event bus supporting both synchronous listeners and queued (`ShouldQueue`) background listeners with zero runtime reflection overhead.\n\n## Install\n\n```bash\nanvil package:add events\n```\n\n## Declaring & Dispatching Events\n\n```asm\nlistener \"user.registered\", on_user_registered\nqueued_listener \"user.registered\", send_welcome_job\n\n# Dispatch from any controller:\ncstr rdi, \"user.registered\"\nmov rsi, payload_ptr\nmov rdx, payload_len\ncall av_event_dispatch\n```\n\nCLI: `anvil event:list`\n",

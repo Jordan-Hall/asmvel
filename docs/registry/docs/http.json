@@ -1,6 +1,6 @@
 {
   "name": "http",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "category": "HTTP & TLS",
   "description": "RFC 9110/9112/9113 HTTP/1.1 & HTTP/2 (h2c), HPACK, zstd/br/gzip, RFC 9457/9530/8297, prefork+epoll router & middleware",
   "readme": "# `asmvel/http`\n\nStandards-compliant **HTTP/1.1 (RFC 9110 / 9112)** and **HTTP/2 (`h2c` & `h2`, RFC 9113 + RFC 7541 HPACK)** server with prefork + `epoll` workers, onion middleware, trie/param routing, content negotiation (`zstd`, `br`, `gzip`), RFC 9457 Problem Details, RFC 9530 `Repr-Digest`, RFC 8297 `103 Early Hints`, multipart uploads, CORS, SSE, and maintenance mode.\n\n## Install\n\n```bash\nanvil package:add http\n```\n\n## Standards Supported\n\n- **RFC 9110 / 9112:** Strict framing validation (smuggling rejection, CTL rejection, `Host` checks, `Expect: 100-continue`, conditional `ETag`/`If-Match`/`If-None-Match`/`If-Modified-Since`/`If-Range`, suffix & partial `Range`, `OPTIONS *`, `HEAD`).\n- **RFC 9113 / 7541:** Full 61-entry static HPACK table + Huffman decoder + multiplexed HTTP/2 framing.\n- **RFC 8878 / 7932 / 1952:** `Accept-Encoding` q-value negotiation choosing `zstd`, `br`, or `gzip` automatically.\n- **RFC 9457 / 9530 / 8297:** Structured `application/problem+json`, SHA-256 `Repr-Digest`, and `103 Early Hints`.\n",

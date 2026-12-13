@@ -112,6 +112,21 @@ _main:
     js .Laccept
     mov r12d, eax
 
+    # Darwin optimizations: TCP_NODELAY + SO_NOSIGPIPE
+    mov dword ptr [rsp], 1
+    mov edi, r12d
+    mov esi, 6                        # IPPROTO_TCP
+    mov edx, 1                        # TCP_NODELAY
+    mov rcx, rsp
+    mov r8d, 4
+    call _setsockopt
+    mov edi, r12d
+    mov esi, 0xffff                   # SOL_SOCKET
+    mov edx, 0x1022                   # SO_NOSIGPIPE
+    mov rcx, rsp
+    mov r8d, 4
+    call _setsockopt
+
     mov edi, r12d
     lea rsi, [rip + rx_buf]
     mov edx, 4095

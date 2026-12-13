@@ -1,0 +1,34 @@
+name: Conventional Commits Lint
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+    branches: [master]
+
+jobs:
+  commitlint:
+    name: Conventional Commits v1.0.0
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Lint commit messages against Conventional Commits v1.0.0
+        run: |
+          chmod +x tools/hooks/commit-msg
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            BASE="${{ github.event.pull_request.base.sha }}"
+            HEAD="${{ github.event.pull_request.head.sha }}"
+            COMMITS="$(git rev-list "${BASE}..${HEAD}")"
+          else
+            COMMITS="$(git rev-list -n 1 HEAD)"
+          fi
+          for sha in $COMMITS; do
+            TMP="$(mktemp)"
+            git log -1 --pretty=%B "$sha" > "$TMP"
+            echo "Checking $sha: $(head -n 1 "$TMP")"
+            ./tools/hooks/commit-msg "$TMP"
+            rm -f "$TMP"
+          done
+          echo "All commits conform to Conventional Commits v1.0.0."
