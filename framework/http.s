@@ -4,17 +4,19 @@
 .include "asmvel.inc"
 
 .equ HDR_CAP,   32768
-.equ BODY_MAX,  1048576
+.equ BODY_MAX,  67108864          # hard cap; MAX_BODY_SIZE sets the limit
 .equ REQ_CAP,   HDR_CAP + BODY_MAX
 .equ MAX_HDRS,  64
 .equ MAX_PARAMS, 8
 .equ RH_CAP,    8192
+.equ MAX_PARTS, 32
 
 .bss
 .balign 16
 req_buf:     .skip REQ_CAP + 16
 req_hdrs:    .skip MAX_HDRS * 32
 req_params:  .skip MAX_PARAMS * 32
+mp_parts:    .skip MAX_PARTS * PART_SIZE
 resp_hdrs:   .skip RH_CAP
 head_buf:    .skip RH_CAP + 512
 
@@ -31,6 +33,15 @@ req_body_p:    .quad 0
 req_body_l:    .quad 0
 req_hdr_n:     .quad 0
 req_param_n:   .quad 0
+carry_off:     .quad 0
+carry_l:       .quad 0
+body_max_cached: .quad 0
+mp_state:      .quad 0
+mp_n:          .quad 0
+.globl av_http10
+av_http10:     .quad 0
+.globl av_keep_alive
+av_keep_alive: .quad 0
 .globl av_head_request
 av_head_request: .quad 0
 resp_status:   .quad 200
@@ -75,6 +86,7 @@ rxxx: .asciz "Unknown"
 
 .text
 # ============================================================ parsing =====
+# Bytes after the current request (pipelined) are carried into the next one.
 # rax = 0 ok, >0 = HTTP error status to send, -1 = drop connection
 # av_request_read(rdi = fd)
 .globl av_request_read
@@ -84,28 +96,32 @@ av_request_read:
     push r13
     push r14
     push r15
+    push rbp
+    sub rsp, 24
     mov rbx, rdi
-    xor r12d, r12d                    # bytes read
-1:  cmp r12, HDR_CAP
-    jae .Lerr431
-    mov eax, SYS_read
-    mov rdi, rbx
-    lea rsi, [rip + req_buf]
-    add rsi, r12
-    mov rdx, REQ_CAP
-    sub rdx, r12
-    syscall
-    cmp rax, -4
-    je 1b
-    test rax, rax
-    jle .Ldrop
-    add r12, rax
+    # move carried bytes to the front of the buffer
+    mov r12, [rip + carry_l]
+    mov qword ptr [rip + carry_l], 0
+    test r12, r12
+    jz 1f
     lea rdi, [rip + req_buf]
+    mov rsi, rdi
+    add rsi, [rip + carry_off]
+    mov rcx, r12
+    rep movsb
+    jmp 2f
+1:  # read until the header block is complete
+    cmp r12, HDR_CAP
+    jae .Lerr431
+    call fill_more
+    test rax, rax
+    js .Ldrop
+2:  lea rdi, [rip + req_buf]
     mov rsi, r12
     cmp rsi, HDR_CAP
-    jbe 2f
+    jbe 3f
     mov rsi, HDR_CAP
-2:  lea rdx, [rip + crlf4]
+3:  lea rdx, [rip + crlf4]
     mov ecx, 4
     call av_find
     test rax, rax
@@ -170,6 +186,10 @@ av_request_read:
     call av_starts_with
     test eax, eax
     jz .Lerr505
+    xor eax, eax
+    cmp byte ptr [r14 + 7], '0'
+    sete al
+    mov [rip + av_http10], rax
     mov rcx, r14
 7:  cmp rcx, r15
     jae .Lerr400
@@ -247,14 +267,16 @@ av_request_read:
     lea rax, [rip + req_buf]
     add rax, r13
     mov [rip + req_body_p], rax
+    call body_limit
+    mov rbp, rax
     cstr rdi, "Transfer-Encoding"
     call av_header
     test rax, rax
-    jnz .Lerr411
+    jnz .Lchunked
     cstr rdi, "Content-Length"
     call av_header
     test rax, rax
-    jz .Lok
+    jz .Lcomplete
     mov rdi, rax
     mov rsi, rdx
     call av_atoi
@@ -262,30 +284,115 @@ av_request_read:
     jz .Lerr400
     test rax, rax
     js .Lerr400
-    cmp rax, BODY_MAX
+    cmp rax, rbp
     ja .Lerr413
     mov [rip + req_body_l], rax
     lea r14, [r13 + rax]              # total bytes needed
 14: cmp r12, r14
-    jae .Lok
-    mov eax, SYS_read
-    mov rdi, rbx
-    lea rsi, [rip + req_buf]
-    add rsi, r12
-    mov rdx, r14
-    sub rdx, r12
-    syscall
-    cmp rax, -4
-    je 14b
+    jae 15f
+    call fill_more
     test rax, rax
-    jle .Ldrop
-    add r12, rax
+    js .Ldrop
     jmp 14b
+15: mov r13, r14                      # request end
+    jmp .Lcomplete
 
-.Lok:
-    # HEAD is served like GET without a body
-    lea rdi, [rip + req_method_p]
-    mov rdi, [rdi]
+.Lchunked:
+    mov rdi, rax
+    mov rsi, rdx
+    cstr rdx, "chunked"
+    mov ecx, 7
+    call av_streq_ci
+    test eax, eax
+    jz .Lerr501
+    mov r14, r13                      # src offset
+    mov r15, r13                      # dst offset
+.Lchunk_size:
+    call need_line                    # rax = offset of CRLF after r14
+    test rax, rax
+    js .Lchunk_fail
+    mov [rsp], rax
+    xor ecx, ecx                      # size
+    lea rdx, [rip + req_buf]
+    xor r8d, r8d                      # digits
+16: cmp r14, [rsp]
+    jae 17f
+    movzx eax, byte ptr [rdx + r14]
+    cmp al, ';'
+    je 17f
+    mov edi, eax
+    push rcx
+    push rdx
+    push r8
+    sub rsp, 8
+    call hexval_h
+    add rsp, 8
+    pop r8
+    pop rdx
+    pop rcx
+    test rax, rax
+    js .Lerr400
+    cmp rcx, 0x10000000
+    jae .Lerr413
+    shl rcx, 4
+    or rcx, rax
+    inc r8
+    inc r14
+    jmp 16b
+17: test r8, r8
+    jz .Lerr400
+    mov r14, [rsp]
+    add r14, 2                        # chunk data
+    test rcx, rcx
+    jz .Lchunk_trailers
+    mov rax, r15
+    sub rax, r13
+    add rax, rcx
+    cmp rax, rbp
+    ja .Lerr413
+    mov [rsp + 8], rcx
+    lea rax, [r14 + rcx + 2]
+    mov [rsp + 16], rax
+18: cmp r12, [rsp + 16]
+    jae 19f
+    call fill_more
+    test rax, rax
+    js .Ldrop
+    jmp 18b
+19: lea rdx, [rip + req_buf]
+    lea rdi, [rdx + r15]
+    lea rsi, [rdx + r14]
+    mov rcx, [rsp + 8]
+    rep movsb
+    add r15, [rsp + 8]
+    mov r14, [rsp + 16]
+    jmp .Lchunk_size
+.Lchunk_trailers:
+    call need_line
+    test rax, rax
+    js .Lchunk_fail
+    cmp rax, r14
+    lea r14, [rax + 2]
+    jne .Lchunk_trailers              # skip trailer fields until the empty line
+    mov rax, r15
+    sub rax, r13
+    mov [rip + req_body_l], rax
+    mov r13, r14                      # request end
+    jmp .Lcomplete
+.Lchunk_fail:
+    cmp rax, -2
+    je .Lerr413
+    jmp .Ldrop
+
+.Lcomplete:
+    # carry pipelined bytes into the next request
+    mov rax, r12
+    sub rax, r13
+    jbe 20f
+    mov [rip + carry_off], r13
+    mov [rip + carry_l], rax
+20: # HEAD is served like GET without a body
+    mov rdi, [rip + req_method_p]
     mov rsi, [rip + req_method_l]
     cstr rdx, "HEAD"
     call av_streq_cstr
@@ -294,18 +401,167 @@ av_request_read:
     jmp .Lret
 .Lerr400: mov eax, 400
     jmp .Lret
-.Lerr411: mov eax, 411
-    jmp .Lret
 .Lerr413: mov eax, 413
     jmp .Lret
 .Lerr431: mov eax, 431
+    jmp .Lret
+.Lerr501: mov eax, 501
     jmp .Lret
 .Lerr505: mov eax, 505
     jmp .Lret
 .Ldrop:
     mov rax, -1
 .Lret:
+    add rsp, 24
+    pop rbp
     pop r15
+    pop r14
+    pop r13
+    pop r12
+    pop rbx
+    ret
+
+# read more bytes (av_request_read frame: rbx fd, r12 count) -> rax < 0 on EOF
+fill_more:
+    mov rdx, REQ_CAP
+    sub rdx, r12
+    jz 8f
+1:  mov eax, SYS_read
+    mov rdi, rbx
+    lea rsi, [rip + req_buf]
+    add rsi, r12
+    syscall
+    cmp rax, -4
+    je 1b
+    test rax, rax
+    jle 8f
+    add r12, rax
+    ret
+8:  mov rax, -1
+    ret
+
+# rax = offset of the next CRLF at/after r14 (reads more as needed),
+# -1 on EOF, -2 when the line does not fit
+need_line:
+    sub rsp, 8
+1:  lea rdi, [rip + req_buf]
+    add rdi, r14
+    mov rsi, r12
+    sub rsi, r14
+    jbe 2f
+    strlit rdx, rcx, "\r\n"
+    call av_find
+    test rax, rax
+    js 2f
+    add rax, r14
+    jmp 9f
+2:  cmp r12, REQ_CAP
+    jae 3f
+    call fill_more
+    test rax, rax
+    jns 1b
+    jmp 9f
+3:  mov rax, -2
+9:  add rsp, 8
+    ret
+
+# rax = maximum body size (MAX_BODY_SIZE, default 8 MiB, capped by the buffer)
+body_limit:
+    mov rax, [rip + body_max_cached]
+    test rax, rax
+    jnz 9f
+    sub rsp, 8
+    cstr rdi, "MAX_BODY_SIZE"
+    mov esi, 8388608
+    call av_env_int
+    add rsp, 8
+    cmp rax, BODY_MAX
+    jbe 1f
+    mov rax, BODY_MAX
+1:  test rax, rax
+    jg 2f
+    mov eax, 8388608
+2:  mov [rip + body_max_cached], rax
+9:  ret
+
+# reset per-request parser and response state (keep-alive)
+.globl av_http_reset
+av_http_reset:
+    mov qword ptr [rip + req_hdr_n], 0
+    mov qword ptr [rip + req_param_n], 0
+    mov qword ptr [rip + req_body_l], 0
+    mov qword ptr [rip + req_query_p], 0
+    mov qword ptr [rip + req_query_l], 0
+    mov qword ptr [rip + av_head_request], 0
+    mov qword ptr [rip + resp_status], 200
+    lea rax, [rip + default_ctype]
+    mov [rip + resp_ctype], rax
+    mov qword ptr [rip + resp_hdrs_len], 0
+    mov qword ptr [rip + mp_state], 0
+    mov qword ptr [rip + mp_n], 0
+    ret
+
+# rax = 1 if the client allows keeping the connection open
+.globl av_request_keep_alive
+av_request_keep_alive:
+    sub rsp, 8
+    cstr rdi, "Connection"
+    call av_header
+    test rax, rax
+    jz 5f
+    mov rdi, rax
+    mov rsi, rdx
+    push rax
+    push rdx
+    strlit rdx, rcx, "close"
+    call find_ci
+    pop rdx
+    pop rdi
+    test rax, rax
+    jns 8f
+    mov rsi, rdx
+    strlit rdx, rcx, "keep-alive"
+    call find_ci
+    test rax, rax
+    jns 7f
+5:  cmp qword ptr [rip + av_http10], 0
+    jne 8f
+7:  mov eax, 1
+    add rsp, 8
+    ret
+8:  xor eax, eax
+    add rsp, 8
+    ret
+
+# case-insensitive find of (rdx,rcx) in (rdi,rsi) -> index or -1
+find_ci:
+    push rbx
+    push r12
+    push r13
+    push r14
+    push r15
+    mov rbx, rdi
+    mov r12, rsi
+    mov r13, rdx
+    mov r14, rcx
+    xor r15d, r15d
+1:  mov rax, r12
+    sub rax, r15
+    cmp rax, r14
+    jb 8f
+    lea rdi, [rbx + r15]
+    mov rsi, r14
+    mov rdx, r13
+    mov rcx, r14
+    call av_streq_ci
+    test eax, eax
+    jnz 2f
+    inc r15
+    jmp 1b
+2:  mov rax, r15
+    jmp 9f
+8:  mov rax, -1
+9:  pop r15
     pop r14
     pop r13
     pop r12
@@ -330,6 +586,12 @@ av_set_method:
 av_path:
     mov rax, [rip + req_path_p]
     mov rdx, [rip + req_path_l]
+    ret
+
+.globl av_query_string
+av_query_string:
+    mov rax, [rip + req_query_p]
+    mov rdx, [rip + req_query_l]
     ret
 
 .globl av_body
@@ -542,6 +804,21 @@ av_input:
     jmp 5f
 2:  mov rdi, r12
     mov rsi, r13
+    cstr rdx, "multipart/form-data"
+    call av_starts_with
+    test eax, eax
+    jz 3f
+    mov rdi, rbx
+    xor esi, esi                      # fields only
+    call mp_find
+    test rax, rax
+    jz 5f
+    mov rdi, [rax + PART_DATA]
+    mov rsi, [rax + PART_DATA + 8]
+    call av_dup
+    jmp 9f
+3:  mov rdi, r12
+    mov rsi, r13
     cstr rdx, "application/json"
     call av_starts_with
     test eax, eax
@@ -560,6 +837,357 @@ av_input:
 9:  pop r13
     pop r12
     pop rbx
+    ret
+
+
+# ======================================================= multipart =====
+# Part layout (asmvel.inc): name, filename, content type, data as (p,len)
+
+# value of parameter C string rdx (e.g. "name") in a Content-Disposition
+# header (rdi,rsi) -> (rax,rdx) without quotes, or (0,0)
+disp_param:
+    push rbx
+    push r12
+    push r13
+    push r14
+    push r15
+    mov rbx, rdi
+    lea r12, [rdi + rsi]
+    mov r13, rdx
+    mov rdi, rdx
+    call av_strlen
+    mov r14, rax
+1:  mov rax, r12
+    sub rax, rbx
+    lea rcx, [r14 + 2]
+    cmp rax, rcx
+    jb 8f
+    cmp rbx, r12
+    jae 8f
+    # must follow ' ' or ';' and be followed by '="'
+    mov rdi, rbx
+    mov rsi, r14
+    mov rdx, r13
+    call av_streq_cstr
+    test eax, eax
+    jz 2f
+    cmp byte ptr [rbx + r14], '='
+    jne 2f
+    cmp byte ptr [rbx + r14 + 1], '"'
+    jne 2f
+    movzx eax, byte ptr [rbx - 1]
+    cmp al, ' '
+    je 3f
+    cmp al, ';'
+    je 3f
+2:  inc rbx
+    jmp 1b
+3:  lea r15, [rbx + r14 + 2]          # value start
+    mov rcx, r15
+4:  cmp rcx, r12
+    jae 8f
+    cmp byte ptr [rcx], '"'
+    je 5f
+    inc rcx
+    jmp 4b
+5:  mov rax, r15
+    mov rdx, rcx
+    sub rdx, r15
+    jmp 9f
+8:  xor eax, eax
+    xor edx, edx
+9:  pop r15
+    pop r14
+    pop r13
+    pop r12
+    pop rbx
+    ret
+
+# parse the multipart body once per request
+multipart_parse:
+    cmp qword ptr [rip + mp_state], 0
+    je 0f
+    ret
+0:  push rbx
+    push r12
+    push r13
+    push r14
+    push r15
+    push rbp
+    sub rsp, 40
+    mov qword ptr [rip + mp_state], 1
+    mov qword ptr [rip + mp_n], 0
+    cstr rdi, "Content-Type"
+    call av_header
+    test rax, rax
+    jz 9f
+    mov rbx, rax
+    mov r12, rdx
+    mov rdi, rax
+    mov rsi, rdx
+    strlit rdx, rcx, "boundary="
+    call find_ci
+    test rax, rax
+    js 9f
+    lea r13, [rbx + rax + 9]          # boundary start
+    lea r12, [rbx + r12]              # header end
+    mov rcx, r13
+    cmp rcx, r12
+    jae 9f
+    cmp byte ptr [rcx], '"'
+    jne 1f
+    inc r13
+    inc rcx
+1:  cmp rcx, r12
+    jae 2f
+    movzx eax, byte ptr [rcx]
+    cmp al, '"'
+    je 2f
+    cmp al, ';'
+    je 2f
+    cmp al, ' '
+    je 2f
+    inc rcx
+    jmp 1b
+2:  mov r14, rcx
+    sub r14, r13                      # boundary length
+    jz 9f
+    cmp r14, 200
+    ja 9f
+    # delimiter = "\r\n--" + boundary
+    lea rdi, [r14 + 5]
+    call av_alloc
+    mov rbx, rax
+    mov dword ptr [rax], 0x2d2d0a0d
+    lea rdi, [rax + 4]
+    mov rsi, r13
+    mov rcx, r14
+    rep movsb
+    add r14, 4                        # delimiter length (with CRLF)
+    mov [rsp], rbx
+    mov [rsp + 8], r14
+    # body must start with "--boundary"
+    mov r12, [rip + req_body_p]
+    mov r13, [rip + req_body_l]
+    lea r15, [r12 + r13]              # body end
+    lea rcx, [r14 - 2]
+    cmp r13, rcx
+    jb 9f
+    mov rdi, r12
+    lea rsi, [rbx + 2]
+    mov rdx, rcx
+    call av_memeq
+    test eax, eax
+    jz 9f
+    lea r13, [r12 + r14 - 2]          # cursor after the first boundary
+.Lmp_part:
+    lea rax, [r13 + 2]
+    cmp rax, r15
+    ja 9f
+    cmp word ptr [r13], 0x2d2d        # "--" closes the body
+    je 9f
+    cmp word ptr [r13], 0x0a0d
+    jne 9f
+    add r13, 2
+    # headers up to CRLFCRLF
+    mov rdi, r13
+    mov rsi, r15
+    sub rsi, r13
+    lea rdx, [rip + crlf4]
+    mov ecx, 4
+    call av_find
+    test rax, rax
+    js 9f
+    lea rbp, [r13 + rax]              # header block end
+    lea r14, [rbp + 4]                # data start
+    mov rdi, r14
+    mov rsi, r15
+    sub rsi, r14
+    mov rdx, [rsp]
+    mov rcx, [rsp + 8]
+    call av_find
+    test rax, rax
+    js 9f
+    mov rax, [rip + mp_n]
+    cmp rax, MAX_PARTS
+    jae 9f
+    imul rax, rax, PART_SIZE
+    lea rbx, [rip + mp_parts]
+    add rbx, rax
+    xor eax, eax
+    mov [rbx + PART_NAME], rax
+    mov [rbx + PART_NAME + 8], rax
+    mov [rbx + PART_FILENAME], rax
+    mov [rbx + PART_FILENAME + 8], rax
+    mov [rbx + PART_CTYPE], rax
+    mov [rbx + PART_CTYPE + 8], rax
+    mov [rbx + PART_DATA], r14
+    mov rdi, r14
+    mov rsi, r15
+    sub rsi, r14
+    mov rdx, [rsp]
+    mov rcx, [rsp + 8]
+    call av_find
+    mov [rbx + PART_DATA + 8], rax
+    lea rax, [r14 + rax]
+    mov [rsp + 16], rax               # data end
+    # header lines in [r13, rbp)
+.Lmp_hline:
+    cmp r13, rbp
+    jae .Lmp_hdone
+    mov rcx, r13
+3:  cmp rcx, rbp
+    jae 4f
+    cmp word ptr [rcx], 0x0a0d
+    je 4f
+    inc rcx
+    jmp 3b
+4:  mov [rsp + 24], rcx               # line end
+    mov rdi, r13
+    mov rsi, rcx
+    sub rsi, r13
+    cstr rdx, "Content-Disposition:"
+    call starts_ci
+    test eax, eax
+    jz 5f
+    mov rdi, r13
+    mov rsi, [rsp + 24]
+    sub rsi, r13
+    cstr rdx, "name"
+    call disp_param
+    mov [rbx + PART_NAME], rax
+    mov [rbx + PART_NAME + 8], rdx
+    mov rdi, r13
+    mov rsi, [rsp + 24]
+    sub rsi, r13
+    cstr rdx, "filename"
+    call disp_param
+    mov [rbx + PART_FILENAME], rax
+    mov [rbx + PART_FILENAME + 8], rdx
+    jmp 6f
+5:  mov rdi, r13
+    mov rsi, [rsp + 24]
+    sub rsi, r13
+    cstr rdx, "Content-Type:"
+    call starts_ci
+    test eax, eax
+    jz 6f
+    lea rdi, [r13 + 13]
+    mov rsi, [rsp + 24]
+    sub rsi, rdi
+    call av_trim
+    mov [rbx + PART_CTYPE], rax
+    mov [rbx + PART_CTYPE + 8], rdx
+6:  mov r13, [rsp + 24]
+    add r13, 2
+    jmp .Lmp_hline
+.Lmp_hdone:
+    cmp qword ptr [rbx + PART_NAME], 0
+    je 7f
+    inc qword ptr [rip + mp_n]
+7:  mov r13, [rsp + 16]
+    add r13, [rsp + 8]                # skip the delimiter
+    jmp .Lmp_part
+9:  add rsp, 40
+    pop rbp
+    pop r15
+    pop r14
+    pop r13
+    pop r12
+    pop rbx
+    ret
+
+# rax = 1 if (rdi,rsi) starts with C string rdx, ignoring ASCII case
+starts_ci:
+    push rbx
+    push r12
+    push r13
+    mov rbx, rdi
+    mov r12, rsi
+    mov r13, rdx
+    mov rdi, rdx
+    call av_strlen
+    cmp rax, r12
+    ja 8f
+    mov rdi, rbx
+    mov rsi, rax
+    mov rdx, r13
+    mov rcx, rax
+    call av_streq_ci
+    jmp 9f
+8:  xor eax, eax
+9:  pop r13
+    pop r12
+    pop rbx
+    ret
+
+# rax = part for C string name rdi; rsi = 0 fields only, 1 files only
+mp_find:
+    push rbx
+    push r12
+    push r13
+    push r14
+    push r15
+    mov r12, rdi
+    mov r15, rsi
+    call multipart_parse
+    mov rdi, r12
+    call av_strlen
+    mov r13, rax
+    lea rbx, [rip + mp_parts]
+    xor r14d, r14d
+1:  cmp r14, [rip + mp_n]
+    jae 8f
+    xor eax, eax
+    cmp qword ptr [rbx + PART_FILENAME], 0
+    setne al
+    cmp rax, r15
+    jne 2f
+    mov rdi, [rbx + PART_NAME]
+    mov rsi, [rbx + PART_NAME + 8]
+    mov rdx, r12
+    mov rcx, r13
+    call av_streq
+    test eax, eax
+    jnz 3f
+2:  add rbx, PART_SIZE
+    inc r14
+    jmp 1b
+3:  mov rax, rbx
+    jmp 9f
+8:  xor eax, eax
+9:  pop r15
+    pop r14
+    pop r13
+    pop r12
+    pop rbx
+    ret
+
+# rax = uploaded file part for C string field rdi, or 0 when no file was sent
+.globl av_file
+av_file:
+    push rbx
+    mov rbx, rdi
+    cstr rdi, "Content-Type"
+    call av_header
+    test rax, rax
+    jz 8f
+    mov rdi, rax
+    mov rsi, rdx
+    cstr rdx, "multipart/form-data"
+    call av_starts_with
+    test eax, eax
+    jz 8f
+    mov rdi, rbx
+    mov esi, 1
+    call mp_find
+    test rax, rax
+    jz 9f
+    cmp qword ptr [rax + PART_FILENAME + 8], 0
+    je 8f
+    jmp 9f
+8:  xor eax, eax
+9:  pop rbx
     ret
 
 # ------------------------------------------------------------ route params --
@@ -1099,16 +1727,24 @@ av_wants_json:
 # Abort with an error page / JSON error: av_abort(rdi = status)
 .globl av_abort
 av_abort:
+    xor esi, esi
+# av_abort_msg(rdi = status, rsi = message C string or 0 for the reason phrase)
+.globl av_abort_msg
+av_abort_msg:
     push rbx
     push r12
     push r13
     sub rsp, 32
     mov rbx, rdi
+    mov r12, rsi
     call av_status
     call av_out_reset
+    test r12, r12
+    jnz 0f
     mov rdi, rbx
     call av_reason
     mov r12, rax
+0:
     call av_wants_json
     test eax, eax
     jz 1f
@@ -1198,7 +1834,14 @@ av_send:
     call av_reason
     mov rsi, rax
     call head_cstr
-    cstr rsi, "\r\nServer: Asmvel\r\nConnection: close\r\nX-Content-Type-Options: nosniff\r\nX-Frame-Options: SAMEORIGIN\r\nReferrer-Policy: strict-origin-when-cross-origin\r\n"
+    cstr rsi, "\r\nServer: Asmvel\r\nConnection: "
+    call head_cstr
+    cstr rsi, "close"
+    cmp qword ptr [rip + av_keep_alive], 0
+    je 1f
+    cstr rsi, "keep-alive"
+1:  call head_cstr
+    cstr rsi, "\r\nX-Content-Type-Options: nosniff\r\nX-Frame-Options: SAMEORIGIN\r\nReferrer-Policy: strict-origin-when-cross-origin\r\n"
     call head_cstr
     mov rax, [rip + resp_status]
     cmp rax, 204

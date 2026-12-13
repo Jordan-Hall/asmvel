@@ -1,6 +1,15 @@
 @extends('layouts.app')
-@section('title', 'Hello')
+@section('title', 'Hello ' . $name)
 @section('content')
 <h1>Hello, {{ $name }}!</h1>
+{{-- Blade expressions, compiled by nothing: evaluated by hand-written assembly --}}
+@if(strtolower($name) === 'ada')
+<p class="muted">Welcome, Countess.</p>
+@elseif($name == 'World' || $name == 'world')
+<p class="muted">Hello to everyone.</p>
+@else
 <p class="muted">Route parameters are URL-decoded and HTML-escaped.</p>
+@endif
+@unless(auth.check)<p class="muted">Psst: {{ $nickname ?? 'stranger' }}, <a href="{{ route('register') }}">join us</a>.</p>@endunless
+<p class="muted">Contact: hello@asmvel.test · {{ strtoupper(app.locale) }} · {!! '<b>raw</b>' !!} · @{{ literal }}</p>
 @endsection

@@ -26,9 +26,118 @@ k_token:       .asciz "_token"
 k_auth:        .asciz "_auth_id"
 # Fixed dummy hash, verified when a login email is unknown so the response
 # time does not reveal which emails are registered.
-dummy_hash:    .asciz "pbkdf2_sha256$600000$00000000000000000000000000000000$0000000000000000000000000000000000000000000000000000000000000000"
 
 .text
+
+# Remember the URL of a successful HTML GET page for redirect()->back()
+store_previous_url:
+    push rbx
+    push r12
+    sub rsp, 8
+    call av_method
+    mov rdi, rax
+    mov rsi, rdx
+    cstr rdx, "GET"
+    call av_streq_cstr
+    test eax, eax
+    jz 9f
+    call av_get_status
+    cmp rax, 200
+    jne 9f
+    call av_wants_json
+    test eax, eax
+    jnz 9f
+    cstr rdi, "X-Requested-With"
+    call av_header
+    test rax, rax
+    jnz 9f
+    call av_path
+    mov rbx, rax
+    mov r12, rdx
+    call av_sb_reset
+    mov rdi, rbx
+    mov rsi, r12
+    call av_sb_mem
+    call av_query_string
+    test rdx, rdx
+    jz 1f
+    mov rbx, rax
+    mov r12, rdx
+    mov dil, '?'
+    call av_sb_char
+    mov rdi, rbx
+    mov rsi, r12
+    call av_sb_mem
+1:  call av_sb_finish
+    mov rsi, rax
+    cstr rdi, "_previous_url"
+    call av_session_put
+9:  add rsp, 8
+    pop r12
+    pop rbx
+    ret
+
+# (rax,rdx) = the previous page's URL (session), else the path of the
+# Referer header, else "/"
+.globl av_previous_url
+av_previous_url:
+    push rbx
+    sub rsp, 16
+    cstr rdi, "_previous_url"
+    call av_session_get
+    test rax, rax
+    jnz 9f
+    cstr rdi, "Referer"
+    call av_header
+    test rax, rax
+    jz 8f
+    mov rdi, rax                      # keep only the path: skip scheme://host
+    mov rsi, rdx
+    strlit rdx, rcx, "://"
+    mov [rsp], rdi
+    mov [rsp + 8], rsi
+    call av_find
+    mov rdi, [rsp]
+    mov rsi, [rsp + 8]
+    test rax, rax
+    js 3f
+    add rax, 3
+1:  cmp rax, rsi
+    jae 8f
+    cmp byte ptr [rdi + rax], '/'
+    je 2f
+    inc rax
+    jmp 1b
+2:  add rdi, rax
+    sub rsi, rax
+3:  cmp rsi, 0
+    je 8f
+    cmp byte ptr [rdi], '/'
+    jne 8f
+    cmp rsi, 1                        # reject "//host" (protocol-relative)
+    je 4f
+    cmp byte ptr [rdi + 1], '/'
+    je 8f
+4:  mov rax, rdi
+    mov rdx, rsi
+    jmp 9f
+8:  cstr rax, "/"
+    mov edx, 1
+9:  add rsp, 16
+    pop rbx
+    ret
+
+on_request_reset session_reset
+session_reset:
+    xor eax, eax
+    mov [rip + sess_n], rax
+    mov [rip + sess_active], rax
+    mov [rip + sess_had_old], rax
+    mov [rip + token_uid_p], rax
+    mov [rip + token_uid_l], rax
+    mov [rip + sess_id], al
+    mov [rip + sess_old_id], al
+    ret
 # ------------------------------------------------------------ entry table --
 # rax = entry pointer for key (rdi,rsi) or 0
 find_ent:
@@ -363,7 +472,7 @@ av_mw_session:
     push rbx
     push r12
     push r13
-    sub rsp, 48                       # binds: 3 x {ptr,len}
+    sub rsp, 64                       # binds: 4 x {ptr,len}
     mov rbx, rdi                      # next
     mov qword ptr [rip + sess_n], 0
     mov qword ptr [rip + sess_had_old], 0
@@ -417,7 +526,9 @@ av_mw_session:
 .Lnew:
     call new_id
 .Lrun:
+    call av_auth_via_remember         # "remember me" cookie (remember.s)
     call rbx                          # next()
+    call store_previous_url
     # ---- persist
     call build_payload
     mov [rsp + 16], rax
@@ -436,9 +547,13 @@ av_mw_session:
     add rsp, 32
     mov [rsp + 32], rax
     mov [rsp + 40], rdx
-    cstr rdi, "INSERT INTO sessions (id, payload, last_activity) VALUES (?, ?, CAST(? AS INTEGER)) ON CONFLICT(id) DO UPDATE SET payload = excluded.payload, last_activity = excluded.last_activity"
+    lea rdi, [rip + k_auth]           # user_id column (log out other devices)
+    call av_session_get
+    mov [rsp + 48], rax
+    mov [rsp + 56], rdx
+    cstr rdi, "INSERT INTO sessions (id, payload, last_activity, user_id) VALUES (?, ?, CAST(? AS INTEGER), CAST(? AS INTEGER)) ON CONFLICT(id) DO UPDATE SET payload = excluded.payload, last_activity = excluded.last_activity, user_id = excluded.user_id"
     mov rsi, rsp
-    mov edx, 3
+    mov edx, 4
     call av_db_run
     cmp qword ptr [rip + sess_had_old], 0
     je 1f
@@ -464,12 +579,7 @@ av_mw_session:
     call av_env_int
     imul rdi, rax, 60
     call av_sb_int
-    cstr rdi, "X-Forwarded-Proto"
-    call av_header
-    mov rdi, rax
-    mov rsi, rdx
-    cstr rdx, "https"
-    call av_streq_cstr
+    call av_is_secure
     test eax, eax
     jz 2f
     cstr rdi, "; Secure"
@@ -480,7 +590,7 @@ av_mw_session:
     cstr rdi, "Set-Cookie"
     call av_add_header
     mov qword ptr [rip + sess_active], 0
-    add rsp, 48
+    add rsp, 64
     pop r13
     pop r12
     pop rbx
@@ -575,7 +685,7 @@ av_auth_validate:
     push rbx
     push r12
     push r13
-    sub rsp, 16
+    sub rsp, 48                       # [0] email bind [16] new hash bind [32] stored hash
     test rdi, rdi
     jz 8f
     test rdx, rdx
@@ -590,30 +700,46 @@ av_auth_validate:
     call av_db_value
     test rax, rax
     jnz 1f
-    lea rax, [rip + dummy_hash]       # constant-time-ish miss
-    mov rdi, rax
-    call av_strlen
-    mov rcx, rax
-    lea rdx, [rip + dummy_hash]
-    mov rdi, r12
+    mov rdi, r12                      # unknown user: spend the same time hashing
     mov rsi, r13
-    call av_verify_password
+    call av_hash_password
     jmp 8f
-1:  mov rcx, rdx
+1:  mov [rsp + 32], rax
+    mov [rsp + 40], rdx
+    mov rcx, rdx
     mov rdx, rax
     mov rdi, r12
     mov rsi, r13
     call av_verify_password
     test eax, eax
     jz 8f
-    cstr rdi, "SELECT id FROM users WHERE email = ?"
+    # Hash::needsRehash -> upgrade the stored hash (driver or cost changed)
+    mov rdi, [rsp + 32]
+    mov rsi, [rsp + 40]
+    call av_needs_rehash
+    test eax, eax
+    jz 2f
+    mov rdi, r12
+    mov rsi, r13
+    call av_hash_password
+    mov [rsp + 16], rax
+    mov [rsp + 24], rdx
+    mov rax, [rsp]                    # binds: new hash, email
+    mov rdx, [rsp + 8]
+    mov [rsp + 32], rax
+    mov [rsp + 40], rdx
+    cstr rdi, "UPDATE users SET password = ? WHERE email = ?"
+    lea rsi, [rsp + 16]
+    mov edx, 2
+    call av_db_run
+2:  cstr rdi, "SELECT id FROM users WHERE email = ?"
     mov rsi, rsp
     mov edx, 1
     call av_db_value
     jmp 9f
 8:  xor eax, eax
     xor edx, edx
-9:  add rsp, 16
+9:  add rsp, 48
     pop r13
     pop r12
     pop rbx
@@ -655,6 +781,9 @@ av_auth_attempt:
 
 .globl av_auth_logout
 av_auth_logout:
+    sub rsp, 8
+    call av_auth_forget_remember
+    add rsp, 8
     jmp av_session_invalidate
 
 # Issue a new API token for user id (rdi,rsi): stores sha256(token), returns plain
@@ -706,6 +835,32 @@ av_mw_auth:
     pop rbx
     ret
 2:  cstr rdi, "/login"
+    call av_redirect
+    pop rbx
+    ret
+
+# `verified` middleware (MustVerifyEmail): unverified users go to the notice
+# page; JSON clients get 409 "Your email address is not verified."
+.globl av_mw_verified
+av_mw_verified:
+    push rbx
+    mov rbx, rdi
+    strlit rdi, rsi, "email_verified_at"
+    call av_auth_user_col
+    test rdx, rdx
+    jz 1f
+    mov rax, rbx
+    pop rbx
+    jmp rax
+1:  call av_wants_json
+    test eax, eax
+    jz 2f
+    mov edi, 409
+    cstr rsi, "Your email address is not verified."
+    call av_abort_msg
+    pop rbx
+    ret
+2:  cstr rdi, "/verify-email"
     call av_redirect
     pop rbx
     ret

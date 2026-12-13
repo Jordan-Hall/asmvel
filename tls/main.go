@@ -2,11 +2,15 @@
 //
 // The assembly server speaks plain HTTP/1.1 on loopback. This process adds
 // TLS 1.2/1.3, HTTP/2, forwarding headers and request-body buffering (the
-// assembly server only accepts Content-Length bodies, not chunked ones).
+// assembly server only accepts Content-Length bodies, not chunked ones),
+// gzip for text assets, and keep-alive connections to the upstream.
+//
+// `asmvel-tls smtp-relay ...` runs the SMTP TLS relay instead (smtp.go).
 package main
 
 import (
 	"bytes"
+	"compress/gzip"
 	"context"
 	"crypto/ecdsa"
 	"crypto/elliptic"
@@ -26,12 +30,23 @@ import (
 	"net/url"
 	"os"
 	"os/signal"
+	"strconv"
 	"strings"
 	"syscall"
 	"time"
 )
 
-const maxBody = 1 << 20 // matches BODY_MAX in framework/http.s
+// maxBody matches body_limit in framework/http.s: MAX_BODY_SIZE, default
+// 8 MiB, capped at the server's 64 MiB buffer.
+var maxBody = envInt("MAX_BODY_SIZE", 8<<20, 64<<20)
+
+func envInt(key string, def, max int64) int64 {
+	n, err := strconv.ParseInt(os.Getenv(key), 10, 64)
+	if err != nil || n <= 0 {
+		return def
+	}
+	return min(n, max)
+}
 
 func env(key, def string) string {
 	if v := os.Getenv(key); v != "" {
@@ -41,12 +56,17 @@ func env(key, def string) string {
 }
 
 func main() {
+	if len(os.Args) > 1 && os.Args[1] == "smtp-relay" {
+		smtpRelay(os.Args[2:])
+		return
+	}
 	listen := flag.String("listen", env("TLS_LISTEN", "127.0.0.1:8443"), "HTTPS listen address")
 	upstream := flag.String("upstream", env("TLS_UPSTREAM", "http://127.0.0.1:"+env("APP_PORT", "8000")), "Asmvel server URL")
 	certFile := flag.String("cert", env("TLS_CERT", ""), "PEM certificate (self-signed if empty)")
 	keyFile := flag.String("key", env("TLS_KEY", ""), "PEM private key")
 	redirect := flag.String("redirect", env("TLS_REDIRECT", ""), "optional HTTP listen address that redirects to HTTPS")
 	hsts := flag.Bool("hsts", env("TLS_HSTS", "") == "1", "send Strict-Transport-Security (defaults on with a real certificate)")
+	gz := flag.String("gzip", env("TLS_GZIP", "assets"), "assets (CSS/JS/SVG/text), all (also HTML/JSON; see BREACH) or off")
 	flag.Parse()
 
 	target, err := url.Parse(*upstream)
@@ -80,14 +100,18 @@ func main() {
 			Proxy:                 nil,
 			DialContext:           (&net.Dialer{Timeout: 5 * time.Second}).DialContext,
 			ResponseHeaderTimeout: 60 * time.Second,
-			MaxIdleConnsPerHost:   -1, // upstream closes every connection
-			DisableCompression:    true,
+			// The server keeps a connection open for KEEPALIVE_TIMEOUT seconds
+			// (default 5); drop idle ones a second earlier so a request never
+			// races the server's close.
+			MaxIdleConnsPerHost: 16,
+			IdleConnTimeout:     time.Duration(max(envInt("KEEPALIVE_TIMEOUT", 5, 3600)-1, 1)) * time.Second,
+			DisableCompression:  true,
 		},
 		ModifyResponse: func(r *http.Response) error {
 			if *hsts {
 				r.Header.Set("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
 			}
-			return nil
+			return compress(r, *gz)
 		},
 		ErrorHandler: func(w http.ResponseWriter, r *http.Request, err error) {
 			log.Printf("upstream error: %s %s: %v", r.Method, r.URL.Path, err)
@@ -161,6 +185,59 @@ func main() {
 	if redir != nil {
 		_ = redir.Shutdown(ctx)
 	}
+}
+
+// compress gzips a response the client accepts. By default only assets:
+// compressing pages that mix secrets (CSRF tokens) with reflected input
+// enables BREACH, so HTML and JSON need -gzip all.
+func compress(r *http.Response, mode string) error {
+	if mode == "off" || r.Request.Method == http.MethodHead || r.StatusCode < 200 || r.StatusCode == 204 ||
+		r.StatusCode == 206 || r.StatusCode == 304 || r.Header.Get("Content-Encoding") != "" ||
+		strings.Contains(r.Header.Get("Cache-Control"), "no-transform") || !acceptsGzip(r.Request.Header.Get("Accept-Encoding")) {
+		return nil
+	}
+	ct := strings.ToLower(r.Header.Get("Content-Type"))
+	ok := strings.HasPrefix(ct, "text/css") || strings.Contains(ct, "javascript") || strings.HasPrefix(ct, "image/svg+xml") ||
+		strings.HasPrefix(ct, "text/plain") || strings.HasPrefix(ct, "application/xml") || strings.HasPrefix(ct, "font/ttf")
+	if mode == "all" {
+		ok = ok || strings.HasPrefix(ct, "text/html") || strings.HasPrefix(ct, "application/json")
+	}
+	if !ok {
+		return nil
+	}
+	body, err := io.ReadAll(io.LimitReader(r.Body, 64<<20))
+	r.Body.Close()
+	if err != nil {
+		return err
+	}
+	r.Header.Add("Vary", "Accept-Encoding")
+	if len(body) < 1024 { // not worth it
+		r.Body = io.NopCloser(bytes.NewReader(body))
+		return nil
+	}
+	var buf bytes.Buffer
+	zw, _ := gzip.NewWriterLevel(&buf, gzip.DefaultCompression)
+	zw.Write(body)
+	zw.Close()
+	r.Body = io.NopCloser(&buf)
+	r.ContentLength = int64(buf.Len())
+	r.Header.Set("Content-Length", strconv.Itoa(buf.Len()))
+	r.Header.Set("Content-Encoding", "gzip")
+	if etag := r.Header.Get("ETag"); strings.HasPrefix(etag, `"`) {
+		r.Header.Set("ETag", `W/`+etag) // the bytes differ from the identity ETag
+	}
+	return nil
+}
+
+func acceptsGzip(ae string) bool {
+	for _, part := range strings.Split(ae, ",") {
+		name, params, _ := strings.Cut(strings.TrimSpace(part), ";")
+		if strings.EqualFold(strings.TrimSpace(name), "gzip") || strings.TrimSpace(name) == "*" {
+			q := strings.ReplaceAll(strings.TrimSpace(params), " ", "")
+			return q != "q=0" && q != "q=0.0" && q != "q=0.00" && q != "q=0.000"
+		}
+	}
+	return false
 }
 
 // bufferBody reads a body of unknown length (HTTP/2 or chunked) so the

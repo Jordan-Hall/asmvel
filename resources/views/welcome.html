@@ -9,13 +9,13 @@
 </section>
 
 <h2>Latest posts</h2>
-@if(posts)
-<ul class="list">
-  @foreach(posts)
-  <li><strong>{{ title }}</strong> <small>{{ created_at }}</small></li>
-  @endforeach
-</ul>
-@else
+@forelse($posts as $post)
+  @if($loop->first)<ul class="list">@endif
+  <li><strong>{{ $post->title }}</strong> <small>{{ $post->created_at }}</small></li>
+  @if($loop->last)</ul>@endif
+@empty
 <p class="muted">No posts yet. Create one with <code>POST /api/posts</code>.</p>
-@endif
+@endforelse
+@if($posts->hasPages())<p class="muted">Showing {{ $posts->firstItem() }}–{{ $posts->lastItem() }} of {{ $posts->total() }}</p>@endif
+{!! $posts->links() !!}
 @endsection

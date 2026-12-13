@@ -1,4 +1,5 @@
 # app/Jobs/SendWelcomeEmail.s - queued job: rdi = payload, rsi = len. Return 0 on success.
+# Payload = the recipient address; the body is resources/views/emails/welcome.html.
 .include "asmvel.inc"
 
 job "SendWelcomeEmail", SendWelcomeEmail
@@ -10,22 +11,21 @@ action SendWelcomeEmail
     sub rsp, 8
     mov rbx, rdi
     mov r12, rsi
-    # A real app would talk SMTP here; we "send" to storage/logs/mail.log.
-    call av_sb_reset
-    cstr rdi, "To: "
-    call av_sb_cstr
+    # Mail::to($email)->send(new WelcomeMail) - the mailer comes from MAIL_MAILER
+    mov rsi, rbx
+    mov rdx, r12
+    cstr rdi, "email"
+    call av_view_with
     mov rdi, rbx
     mov rsi, r12
-    call av_sb_mem
-    cstr rdi, "\nSubject: Welcome to Asmvel!\n\nThanks for signing up.\n---\n"
-    call av_sb_cstr
-    call av_sb_finish
-    mov rsi, rax
-    cstr rdi, "storage/logs/mail.log"
-    call av_append_file
+    cstr rdx, "Welcome to Asmvel!"
+    cstr rcx, "emails.welcome"
+    call av_mail_view
+    test rax, rax
+    jnz 9f                            # failed: the worker retries with backoff
     log_info "welcome email sent"
     xor eax, eax
-    add rsp, 8
+9:  add rsp, 8
     pop r12
     pop rbx
     ret

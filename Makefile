@@ -19,7 +19,7 @@ build/app: $(OBJS)
 	$(CC) -no-pie -o $@ $(OBJS) $(SQLITE)
 
 tls: build/asmvel-tls
-build/asmvel-tls: tls/main.go tls/go.mod
+build/asmvel-tls: $(wildcard tls/*.go) tls/go.mod
 	cd tls && CGO_ENABLED=0 $(abspath $(GO)) build -trimpath -ldflags='-s -w' -o ../build/asmvel-tls .
 
 test: build/app

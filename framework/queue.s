@@ -16,6 +16,7 @@
 .balign 8
 last_run:   .skip MAX_TASKS * 8
 q_stop:     .skip 8
+q_names:    .skip 16         # --queue list (p,l)
 tsbuf:      .skip 32
 wstatus:    .skip 8
 
@@ -46,6 +47,7 @@ col_dup:
 
 .section .rodata
 empty: .byte 0
+default_q: .asciz "default"
 .text
 
 # print "  YYYY-MM-DD HH:MM:SS " prefix
@@ -124,23 +126,39 @@ sleep_ms:
 # av_dispatch(rdi = job name C string, rsi = payload, rdx = len) -> rax = 0 ok
 .globl av_dispatch
 av_dispatch:
+    mov rcx, rdx
+    mov rdx, rsi
+    mov rsi, rdi
+    lea rdi, [rip + default_q]
+    jmp av_dispatch_on
+
+# dispatch(...)->onQueue(q): av_dispatch_on(rdi = queue C string, rsi = job, rdx = payload, rcx = len)
+.globl av_dispatch_on
+av_dispatch_on:
     push rbx
-    sub rsp, 32
-    mov [rsp + 16], rsi
-    mov [rsp + 24], rdx
-    test rsi, rsi
+    push r12
+    sub rsp, 56
+    mov [rsp + 32], rdx
+    mov [rsp + 40], rcx
+    test rdx, rdx
     jnz 1f
     lea rax, [rip + empty]
-    mov [rsp + 16], rax
-1:  mov rbx, rdi
+    mov [rsp + 32], rax
+1:  mov rbx, rsi
+    mov r12, rdi
     call av_strlen
-    mov [rsp], rbx
+    mov [rsp], r12
     mov [rsp + 8], rax
-    cstr rdi, "INSERT INTO jobs (queue, job, payload, attempts, available_at, created_at) VALUES ('default', ?, ?, 0, unixepoch(), unixepoch())"
+    mov rdi, rbx
+    call av_strlen
+    mov [rsp + 16], rbx
+    mov [rsp + 24], rax
+    cstr rdi, "INSERT INTO jobs (queue, job, payload, attempts, available_at, created_at) VALUES (?, ?, ?, 0, unixepoch(), unixepoch())"
     mov rsi, rsp
-    mov edx, 2
+    mov edx, 3
     call av_db_run
-    add rsp, 32
+    add rsp, 56
+    pop r12
     pop rbx
     ret
 
@@ -188,14 +206,28 @@ av_queue_work:
     # [rsp+32]  job id (p,l)   [rsp+48] name (p,l)   [rsp+64] payload (p,l)
     # [rsp+80]  attempts       [rsp+88] start us
     mov [rip + q_stop], rdi
-    cstr rdi, "\n   INFO  Processing jobs from the [default] queue.\n\n"
+    # --queue=high,default : the queues to work, in priority order
+    cstr rdi, "--queue"
+    call av_option
+    test rdx, rdx
+    jnz 1f
+    lea rax, [rip + default_q]
+    mov edx, 7
+1:  mov [rip + q_names], rax
+    mov [rip + q_names + 8], rdx
+    cstr rdi, "\n   INFO  Processing jobs from the ["
+    call av_print_cstr
+    mov rdi, [rip + q_names]
+    mov rsi, [rip + q_names + 8]
+    call av_print
+    cstr rdi, "] queue.\n\n"
     call av_print_cstr
 .Lq_loop:
     call av_arena_mark
     mov rbp, rax
-    cstr rdi, "UPDATE jobs SET reserved_at = unixepoch(), attempts = attempts + 1 WHERE id = (SELECT id FROM jobs WHERE (reserved_at IS NULL OR reserved_at < unixepoch() - 90) AND available_at <= unixepoch() ORDER BY id LIMIT 1) RETURNING id, job, payload, attempts"
-    xor esi, esi
-    xor edx, edx
+    cstr rdi, "UPDATE jobs SET reserved_at = unixepoch(), attempts = attempts + 1 WHERE id = (SELECT id FROM jobs WHERE (reserved_at IS NULL OR reserved_at < unixepoch() - 90) AND available_at <= unixepoch() AND instr(',' || ?1 || ',', ',' || queue || ',') > 0 ORDER BY instr(',' || ?1 || ',', ',' || queue || ','), id LIMIT 1) RETURNING id, job, payload, attempts"
+    lea rsi, [rip + q_names]
+    mov edx, 1
     call av_db_prepare
     mov rbx, rax
     mov rdi, rax

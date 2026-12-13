@@ -1,11 +1,15 @@
 @extends('layouts.app')
-@section('title', 'Log in')
+@section('title', __('Log in'))
 @section('content')
-<h1>Log in</h1>
-<form method="POST" action="/login" class="card">
+<h1>{{ __('Log in') }}</h1>
+<form method="POST" action="{{ route('login') }}" class="card">
   @csrf
-  <label>Email <input type="email" name="email" value="{{ session.old_email }}" required autofocus></label>
-  <label>Password <input type="password" name="password" required></label>
-  <button class="button">Log in</button>
+  <label>{{ __('Email') }} <input type="email" name="email" value="{{ old('email') }}" required autofocus></label>
+  @error('email') <p class="error">{{ $message }}</p> @enderror
+  <label>{{ __('Password') }} <input type="password" name="password" required></label>
+  @error('password') <p class="error">{{ $message }}</p> @enderror
+  <label class="check"><input type="checkbox" name="remember" value="1"> {{ __('Remember me') }}</label>
+  <p><a href="{{ route('password.request') }}">{{ __('Forgot your password?') }}</a></p>
+  <button class="button">{{ __('Log in') }}</button>
 </form>
 @endsection

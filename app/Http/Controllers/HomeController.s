@@ -1,9 +1,17 @@
 # app/Http/Controllers/HomeController.s
 .include "asmvel.inc"
 
+# Post::latest()->paginate(5)  (soft-deleted rows excluded)
 controller HomeController_index
     sub rsp, 8
-    view_collection "posts", "SELECT id, title, created_at FROM posts ORDER BY id DESC LIMIT 5"
+    lea rdi, [rip + Post]
+    call av_model_query
+    mov rdi, rax
+    call av_q_latest
+    mov rsi, rax
+    cstr rdi, "posts"
+    mov edx, 5
+    call av_view_paginate
     view "welcome"
     add rsp, 8
     ret

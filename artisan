@@ -146,6 +146,114 @@ def make_view(args):
 """)
 
 
+def option(args, name, default=None):
+    """--name=value or a bare --name (True) from args; removes it."""
+    for a in list(args):
+        if a == f"--{name}":
+            args.remove(a)
+            return True
+        if a.startswith(f"--{name}="):
+            args.remove(a)
+            return a.split("=", 1)[1]
+    return default
+
+
+def make_event(args):
+    name = studly(need(args, "event name"))
+    write(f"app/Events/{name}.s", f"""# app/Events/{name}.s - the "{name}" event: Event::dispatch(new {name}($payload))
+.include "asmvel.inc"
+
+# {name}_dispatch(rdi = payload p, rsi = len): runs every listener registered
+# with  listen "{name}", Fn  (sync) or  listen_queued "{name}", "Job"  (queued).
+action {name}_dispatch
+    sub rsp, 8
+    event "{name}", rdi, rsi
+    add rsp, 8
+    ret
+""")
+
+
+def make_listener(args):
+    event = option(args, "event")
+    queued = option(args, "queued", False)
+    name = studly(need(args, "listener name"))
+    if queued:
+        reg = f'job "{name}", {name}\n' + (f'listen_queued "{event}", "{name}"   # implements ShouldQueue\n' if event else "")
+        doc = "Queued listener (a job): return 0 for success, anything else retries."
+    else:
+        reg = f'listen "{event}", {name}\n' if event else ""
+        doc = "Return 0 to continue; nonzero stops later listeners (like returning false)."
+    write(f"app/Listeners/{name}.s", f"""# app/Listeners/{name}.s - rdi = event payload, rsi = len.
+# {doc}
+.include "asmvel.inc"
+
+{reg}
+action {name}
+    sub rsp, 8
+    log_info "{name} handled"
+    xor eax, eax
+    add rsp, 8
+    ret
+""")
+
+
+def make_mail(args):
+    name = studly(need(args, "mailable name"))
+    view = snake(name).replace("_", "-")
+    subject = re.sub(r"(?<!^)(?=[A-Z])", " ", name)
+    write(f"app/Mail/{name}.s", f"""# app/Mail/{name}.s - Mail::to($to)->send(new {name})
+.include "asmvel.inc"
+
+# {name}_send(rdi = to p, rsi = len) -> rax = 0 sent / -1 failed.
+# Pass data to the view first with  view_with "key", reg_p, reg_l.
+action {name}_send
+    sub rsp, 8
+    cstr rdx, "{subject}"
+    cstr rcx, "emails.{view}"
+    call av_mail_view
+    add rsp, 8
+    ret
+""")
+    write(f"resources/views/emails/{view}.html", f"""<!DOCTYPE html>
+<html>
+<body style="font-family: system-ui, sans-serif; color: #1f2937; line-height: 1.5;">
+  <h1 style="font-size: 20px;">{subject}</h1>
+  <p>Thanks,<br>{{{{ env('APP_NAME') }}}}</p>
+</body>
+</html>
+""")
+
+
+def make_command(args):
+    signature = option(args, "command")
+    name = studly(need(args, "command name"))
+    signature = signature or "app:" + snake(name).replace("_", "-")
+    write(f"app/Console/Commands/{name}.s", f"""# app/Console/Commands/{name}.s - `./artisan {signature}`
+.include "asmvel.inc"
+
+command "{signature}", cmd_{snake(name)}, "Command description"
+
+# Arguments: av_arg_n(2), av_arg_n(3)... Options: av_option("--name").
+# Return the exit code in rax.
+action cmd_{snake(name)}
+    sub rsp, 8
+    cstr rdi, "{name} ran.\\n"
+    call av_print_cstr
+    xor eax, eax
+    add rsp, 8
+    ret
+""")
+
+
+def make_seeder(args):
+    name = studly(need(args, "seeder name"))
+    if not name.endswith("Seeder"):
+        name += "Seeder"
+    write(f"database/seeders/{name}.sql", f"""-- database/seeders/{name}.sql - run with: ./artisan db:seed --class={name}
+-- INSERT INTO table (column) VALUES ('value');
+""")
+
+
 # ---------------------------------------------------------------- serving --
 def serve_tls(args):
     build()
@@ -180,11 +288,11 @@ Asmvel artisan
   test                          Run the end-to-end test suite
   make:controller Name          make:middleware Name      make:job Name
   make:model Name [table] [fillable]                      make:migration name
-  make:view dotted.name
+  make:view dotted.name         make:event Name           make:seeder Name
+  make:listener Name [--event=Name] [--queued]            make:mail Name
+  make:command Name [--command=app:name]
 
-  Anything else runs the binary: migrate, migrate:fresh --seed, route:list,
-  queue:work, schedule:work, schedule:list, hash <pw>, help ...
-""")
+  Anything else runs the binary (its commands follow):""")
 
 
 def main():
@@ -195,9 +303,13 @@ def main():
         "make:controller": make_controller, "make:middleware": make_middleware,
         "make:job": make_job, "make:model": make_model,
         "make:migration": make_migration, "make:view": make_view,
+        "make:event": make_event, "make:listener": make_listener, "make:mail": make_mail,
+        "make:command": make_command, "make:seeder": make_seeder,
     }
     if cmd in ("list", "-h", "--help"):
         usage()
+        if os.path.exists(APP):
+            subprocess.run([APP, "list"], cwd=ROOT)
     elif cmd == "build":
         build()
         say("Built build/app.")

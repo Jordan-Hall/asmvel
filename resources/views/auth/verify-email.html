@@ -1,0 +1,16 @@
+@extends('layouts.app')
+@section('title', __('Verify Email'))
+@section('content')
+<h1>{{ __('Verify Email') }}</h1>
+<p class="muted">{{ __("Thanks for signing up! Before getting started, could you verify your email address by clicking on the link we just emailed to you? If you didn't receive the email, we will gladly send you another.") }}</p>
+<div class="card">
+  <form method="POST" action="{{ route('verification.send') }}" class="inline">
+    @csrf
+    <button class="button">{{ __('Resend Verification Email') }}</button>
+  </form>
+  <form method="POST" action="{{ route('logout') }}" class="inline">
+    @csrf
+    <button class="link">{{ __('Log Out') }}</button>
+  </form>
+</div>
+@endsection

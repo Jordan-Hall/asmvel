@@ -381,357 +381,6 @@ av_db_json:
     pop rbx
     ret
 
-# ============================================================== models ====
-# Model descriptor: [0] table, [8] fillable list, [16] hidden list
-
-# split the model's fillable list into col_ptrs; rax = column count
-model_columns:
-    push rbx
-    push r12
-    push r13
-    mov rbx, [rdi + 8]
-    xor r12d, r12d
-    lea r13, [rip + col_ptrs]
-1:  cmp byte ptr [rbx], 0
-    je 9f
-    cmp r12, MAX_COLS
-    jae 9f
-    mov rcx, rbx
-2:  mov al, [rcx]
-    test al, al
-    jz 3f
-    cmp al, ','
-    je 3f
-    inc rcx
-    jmp 2b
-3:  push rcx
-    sub rsp, 8
-    mov rdi, rbx
-    mov rsi, rcx
-    sub rsi, rbx
-    call av_trim
-    mov rdi, rax
-    mov rsi, rdx
-    call av_dup
-    mov rcx, r12
-    shl rcx, 4
-    mov [r13 + rcx], rax
-    mov [r13 + rcx + 8], rdx
-    inc r12
-    add rsp, 8
-    pop rcx
-    mov rbx, rcx
-    cmp byte ptr [rbx], 0
-    je 9f
-    inc rbx
-    jmp 1b
-9:  mov rax, r12
-    pop r13
-    pop r12
-    pop rbx
-    ret
-
-# bind[0] = route param "id"; rax = 0 if missing
-id_bind:
-    sub rsp, 8
-    cstr rdi, "id"
-    call av_param
-    lea rcx, [rip + binds_buf]
-    mov [rcx], rax
-    mov [rcx + 8], rdx
-    add rsp, 8
-    ret
-
-# write "SELECT * FROM <table> WHERE id = ?" JSON object; rax = found
-model_find_json:
-    push rbx
-    mov rbx, rdi
-    call av_sb_reset
-    cstr rdi, "SELECT * FROM "
-    call av_sb_cstr
-    mov rdi, [rbx]
-    call av_sb_cstr
-    cstr rdi, " WHERE id = ?"
-    call av_sb_cstr
-    call av_sb_finish
-    mov rdi, rax
-    lea rsi, [rip + binds_buf]
-    mov edx, 1
-    mov ecx, 1
-    mov r8, [rbx + 16]
-    call av_db_json
-    pop rbx
-    ret
-
-# GET /resource
-.globl av_model_index
-av_model_index:
-    push rbx
-    mov rbx, rdi
-    call av_json_header
-    call av_sb_reset
-    cstr rdi, "SELECT * FROM "
-    call av_sb_cstr
-    mov rdi, [rbx]
-    call av_sb_cstr
-    cstr rdi, " ORDER BY id"
-    call av_sb_cstr
-    call av_sb_finish
-    mov rdi, rax
-    xor esi, esi
-    xor edx, edx
-    xor ecx, ecx
-    mov r8, [rbx + 16]
-    call av_db_json
-    pop rbx
-    ret
-
-# GET /resource/{id}
-.globl av_model_show
-av_model_show:
-    push rbx
-    mov rbx, rdi
-    call av_json_header
-    call id_bind
-    mov rdi, rbx
-    call model_find_json
-    test rax, rax
-    jnz 1f
-    mov edi, 404
-    call av_abort
-1:  pop rbx
-    ret
-
-# respond 422 {"message": <last sql error>}
-db_error_422:
-    sub rsp, 8
-    mov edi, 422
-    call av_status
-    call av_out_reset
-    call av_json_header
-    call av_json_begin_obj
-    cstr rdi, "message"
-    call av_json_key
-    mov rdi, [rip + av_db_last_error]
-    call av_strlen
-    mov rsi, rax
-    mov rdi, [rip + av_db_last_error]
-    call av_json_str
-    call av_json_end_obj
-    add rsp, 8
-    ret
-
-# POST /resource  (fillable columns from request input)
-.globl av_model_store
-av_model_store:
-    push rbx
-    push r12
-    push r13
-    push r14
-    push r15
-    mov rbx, rdi
-    call av_json_header
-    mov rdi, rbx
-    call model_columns
-    mov r12, rax
-    call av_sb_reset
-    cstr rdi, "INSERT INTO "
-    call av_sb_cstr
-    mov rdi, [rbx]
-    call av_sb_cstr
-    cstr rdi, " ("
-    call av_sb_cstr
-    xor r13d, r13d
-    lea r14, [rip + col_ptrs]
-1:  cmp r13, r12
-    jae 2f
-    test r13, r13
-    jz 11f
-    mov dil, ','
-    call av_sb_char
-11: mov rax, r13
-    shl rax, 4
-    mov rdi, [r14 + rax]
-    call av_sb_cstr
-    mov rax, r13
-    shl rax, 4
-    mov rdi, [r14 + rax]
-    call av_input
-    mov rcx, r13
-    shl rcx, 4
-    lea r8, [rip + binds_buf]
-    mov [r8 + rcx], rax
-    mov [r8 + rcx + 8], rdx
-    inc r13
-    jmp 1b
-2:  cstr rdi, ") VALUES ("
-    call av_sb_cstr
-    xor r13d, r13d
-3:  cmp r13, r12
-    jae 4f
-    test r13, r13
-    jz 31f
-    mov dil, ','
-    call av_sb_char
-31: mov dil, '?'
-    call av_sb_char
-    inc r13
-    jmp 3b
-4:  mov dil, ')'
-    call av_sb_char
-    call av_sb_finish
-    mov rdi, rax
-    lea rsi, [rip + binds_buf]
-    mov rdx, r12
-    call av_db_run
-    test rax, rax
-    jz 5f
-    call db_error_422
-    jmp 9f
-5:  mov edi, 201
-    call av_status
-    call av_db_last_id
-    mov rdi, rax
-    sub rsp, 32
-    mov rsi, rsp
-    call av_utoa
-    mov rsi, rax
-    mov rdi, rsp
-    call av_dup
-    add rsp, 32
-    lea rcx, [rip + binds_buf]
-    mov [rcx], rax
-    mov [rcx + 8], rdx
-    mov rdi, rbx
-    call model_find_json
-9:  pop r15
-    pop r14
-    pop r13
-    pop r12
-    pop rbx
-    ret
-
-# PUT/PATCH /resource/{id}  (only columns present in the input change)
-.globl av_model_update
-av_model_update:
-    push rbx
-    push r12
-    push r13
-    push r14
-    push r15
-    mov rbx, rdi
-    call av_json_header
-    mov rdi, rbx
-    call model_columns
-    mov r12, rax
-    call av_sb_reset
-    cstr rdi, "UPDATE "
-    call av_sb_cstr
-    mov rdi, [rbx]
-    call av_sb_cstr
-    cstr rdi, " SET "
-    call av_sb_cstr
-    xor r13d, r13d                    # column index
-    xor r15d, r15d                    # binds used
-    lea r14, [rip + col_ptrs]
-1:  cmp r13, r12
-    jae 2f
-    mov rax, r13
-    shl rax, 4
-    mov rdi, [r14 + rax]
-    call av_input
-    test rax, rax
-    jz 12f
-    mov rcx, r15
-    shl rcx, 4
-    lea r8, [rip + binds_buf]
-    mov [r8 + rcx], rax
-    mov [r8 + rcx + 8], rdx
-    test r15, r15
-    jz 11f
-    cstr rdi, ", "
-    call av_sb_cstr
-11: mov rax, r13
-    shl rax, 4
-    mov rdi, [r14 + rax]
-    call av_sb_cstr
-    cstr rdi, " = ?"
-    call av_sb_cstr
-    inc r15
-12: inc r13
-    jmp 1b
-2:  test r15, r15
-    jz 6f                             # nothing to change: just show
-    cstr rdi, " WHERE id = ?"
-    call av_sb_cstr
-    cstr rdi, "id"
-    call av_param
-    mov rcx, r15
-    shl rcx, 4
-    lea r8, [rip + binds_buf]
-    mov [r8 + rcx], rax
-    mov [r8 + rcx + 8], rdx
-    call av_sb_finish
-    mov rdi, rax
-    lea rsi, [rip + binds_buf]
-    lea rdx, [r15 + 1]
-    call av_db_run
-    test rax, rax
-    jz 5f
-    call db_error_422
-    jmp 9f
-5:  test rdx, rdx
-    jnz 6f
-    mov edi, 404
-    call av_abort
-    jmp 9f
-6:  call id_bind
-    mov rdi, rbx
-    call model_find_json
-    test rax, rax
-    jnz 9f
-    mov edi, 404
-    call av_abort
-9:  pop r15
-    pop r14
-    pop r13
-    pop r12
-    pop rbx
-    ret
-
-# DELETE /resource/{id}
-.globl av_model_destroy
-av_model_destroy:
-    push rbx
-    mov rbx, rdi
-    call av_json_header
-    call id_bind
-    call av_sb_reset
-    cstr rdi, "DELETE FROM "
-    call av_sb_cstr
-    mov rdi, [rbx]
-    call av_sb_cstr
-    cstr rdi, " WHERE id = ?"
-    call av_sb_cstr
-    call av_sb_finish
-    mov rdi, rax
-    lea rsi, [rip + binds_buf]
-    mov edx, 1
-    call av_db_run
-    test rax, rax
-    jz 1f
-    call db_error_422
-    jmp 9f
-1:  test rdx, rdx
-    jnz 2f
-    mov edi, 404
-    call av_abort
-    jmp 9f
-2:  mov edi, 204
-    call av_status
-9:  pop rbx
-    ret
-
 # ========================================================== migrations ====
 # C string compare: rax <0, 0, >0
 cstrcmp:
@@ -745,6 +394,18 @@ cstrcmp:
     inc rsi
     jmp 1b
 2:  sub eax, ecx
+    ret
+
+# rax = count, rdx = array of sorted *.sql names in database/migrations
+# (C strings); creates the migrations table first
+.globl av_migration_files
+av_migration_files:
+    sub rsp, 8
+    lea rdi, [rip + mig_table_sql]
+    call av_db_exec
+    call list_migrations
+    lea rdx, [rip + mig_names]
+    add rsp, 8
     ret
 
 # rax = sorted count of *.sql names in database/migrations (into mig_names)
@@ -1113,7 +774,22 @@ av_migrate_fresh:
 .globl av_db_seed
 av_db_seed:
     sub rsp, 8
-    cstr rdi, "database/seeders/DatabaseSeeder.sql"
+    call av_sb_reset
+    cstr rdi, "database/seeders/"
+    call av_sb_cstr
+    cstr rdi, "--class"
+    call av_option
+    test rdx, rdx
+    jnz 3f
+    cstr rax, "DatabaseSeeder"
+    mov edx, 14
+3:  mov rdi, rax
+    mov rsi, rdx
+    call av_sb_mem
+    cstr rdi, ".sql"
+    call av_sb_cstr
+    call av_sb_finish
+    mov rdi, rax
     call av_read_file
     test rax, rax
     jz 1f
@@ -1126,9 +802,9 @@ av_db_seed:
     xor eax, eax
     add rsp, 8
     ret
-1:  cstr rdi, "  INFO  No seeder found.\n"
-    call av_print_cstr
-    xor eax, eax
+1:  cstr rdi, "  ERROR  Seeder not found.\n"
+    call av_eprint_cstr
+    mov eax, 1
     add rsp, 8
     ret
 2:  mov eax, 1

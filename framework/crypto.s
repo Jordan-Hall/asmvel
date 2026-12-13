@@ -19,6 +19,7 @@ K256:
 H256:
     .long 0x6a09e667,0xbb67ae85,0x3c6ef372,0xa54ff53a,0x510e527f,0x9b05688c,0x1f83d9ab,0x5be0cd19
 hash_prefix: .asciz "pbkdf2_sha256$"
+hash_current: .asciz "pbkdf2_sha256$600000$"
 .balign 16
 bswap_mask:  .octa 0x0c0d0e0f08090a0b0405060700010203
 
@@ -313,7 +314,8 @@ av_sha256_hex:
     pop rbx
     ret
 
-# av_hmac_sha256(rdi = key, rsi = keylen, rdx = msg, rcx = msglen (<= 192), r8 = out[32])
+# av_hmac_sha256(rdi = key, rsi = keylen, rdx = msg, rcx = msglen, r8 = out[32])
+# (messages over 192 bytes are hashed from an arena copy)
 .globl av_hmac_sha256
 av_hmac_sha256:
     push rbx
@@ -327,8 +329,6 @@ av_hmac_sha256:
     mov r13, rdx
     mov r14, rcx
     mov r15, r8
-    cmp r14, 192
-    ja 9f
     mov rdi, rsp                      # k0 = 0
     xor eax, eax
     mov ecx, 64
@@ -345,6 +345,8 @@ av_hmac_sha256:
     mov rcx, r12
     rep movsb
 2:  # inner = sha256((k0 ^ ipad) || msg)
+    cmp r14, 192
+    ja 20f
     xor ecx, ecx
 3:  mov al, [rsp + rcx]
     xor al, 0x36
@@ -360,7 +362,7 @@ av_hmac_sha256:
     lea rsi, [r14 + 64]
     lea rdx, [rsp + 320]
     call av_sha256
-    # outer = sha256((k0 ^ opad) || inner)
+21: # outer = sha256((k0 ^ opad) || inner)
     xor ecx, ecx
 4:  mov al, [rsp + rcx]
     xor al, 0x5c
@@ -383,8 +385,25 @@ av_hmac_sha256:
     pop r12
     pop rbx
     ret
-9:  cstr rdi, "hmac message too long"
-    jmp av_panic
+20: lea rdi, [r14 + 64]              # long message: arena buffer
+    call av_alloc
+    mov rbx, rax
+    xor ecx, ecx
+22: mov al, [rsp + rcx]
+    xor al, 0x36
+    mov [rbx + rcx], al
+    inc ecx
+    cmp ecx, 64
+    jb 22b
+    lea rdi, [rbx + 64]
+    mov rsi, r13
+    mov rcx, r14
+    rep movsb
+    mov rdi, rbx
+    lea rsi, [r14 + 64]
+    lea rdx, [rsp + 320]
+    call av_sha256
+    jmp 21b
 
 # HMAC key schedule: istate/ostate = SHA-256 state after (k0^ipad) / (k0^opad)
 # hmac_states(rdi = key, rsi = len, rdx = istate[32], rcx = ostate[32])
@@ -543,9 +562,137 @@ av_pbkdf2:
 9:  cstr rdi, "pbkdf2 salt too long"
     jmp av_panic
 
-# Hash a password: rax = "pbkdf2_sha256$<iter>$<salt>$<hex>" (arena), rdx = len
+# ================================================================ Hash:: ==
+# HASH_DRIVER: argon2id (default) | argon (argon2i) | bcrypt | pbkdf2
+# -> eax = 0 pbkdf2, 1 argon2i, 2 argon2id, 3 bcrypt
+hash_driver:
+    sub rsp, 8
+    cstr rdi, "HASH_DRIVER"
+    call av_env
+    mov ecx, 2
+    test rax, rax
+    jz 9f
+    mov rdi, rax
+    mov rsi, rdx
+    push rdi
+    push rsi
+    cstr rdx, "pbkdf2"
+    call av_streq_cstr
+    pop rsi
+    pop rdi
+    xor ecx, ecx
+    test eax, eax
+    jnz 9f
+    push rdi
+    push rsi
+    cstr rdx, "argon"
+    call av_streq_cstr
+    pop rsi
+    pop rdi
+    mov ecx, 1
+    test eax, eax
+    jnz 9f
+    cstr rdx, "bcrypt"
+    call av_streq_cstr
+    mov ecx, 3
+    test eax, eax
+    jnz 9f
+    mov ecx, 2
+9:  mov eax, ecx
+    add rsp, 8
+    ret
+
+# Hash::make - av_hash_password(rdi = pw, rsi = len) -> (rax, rdx) arena string
 .globl av_hash_password
 av_hash_password:
+    push rbx
+    push r12
+    sub rsp, 8
+    mov rbx, rdi
+    mov r12, rsi
+    call hash_driver
+    mov rdi, rbx
+    mov rsi, r12
+    add rsp, 8
+    pop r12
+    pop rbx
+    test eax, eax
+    jz pbkdf2_hash_password
+    cmp eax, 3
+    je av_bcrypt_hash
+    mov edx, eax
+    jmp av_argon2_hash
+
+# Hash::check - rax = 1 if password (rdi,rsi) matches stored hash (rdx,rcx);
+# accepts every supported format whatever HASH_DRIVER says
+.globl av_verify_password
+av_verify_password:
+    push rbx
+    push r12
+    push r13
+    push r14
+    sub rsp, 8
+    mov rbx, rdi
+    mov r12, rsi
+    mov r13, rdx
+    mov r14, rcx
+    mov rdi, rdx
+    mov rsi, rcx
+    cstr rdx, "$argon2"
+    call av_starts_with
+    mov [rsp], eax
+    mov rdi, r13
+    mov rsi, r14
+    cstr rdx, "$2"
+    call av_starts_with
+    add eax, eax
+    add eax, [rsp]                    # 1 argon2, 2 bcrypt, 0 pbkdf2
+    mov rdi, rbx
+    mov rsi, r12
+    mov rdx, r13
+    mov rcx, r14
+    add rsp, 8
+    pop r14
+    pop r13
+    pop r12
+    pop rbx
+    cmp eax, 1
+    je av_argon2_verify
+    cmp eax, 2
+    je av_bcrypt_verify
+    jmp pbkdf2_verify
+
+# Hash::needsRehash - rax = 1 if hash (rdi,rsi) was made with another driver
+# or other settings than today's
+.globl av_needs_rehash
+av_needs_rehash:
+    push rbx
+    push r12
+    sub rsp, 8
+    mov rbx, rdi
+    mov r12, rsi
+    call hash_driver
+    mov rdi, rbx
+    mov rsi, r12
+    test eax, eax
+    jz 1f
+    cmp eax, 3
+    je 2f
+    mov edx, eax
+    call av_argon2_params_match
+    jmp 9f
+2:  call av_bcrypt_rounds_match
+    jmp 9f
+1:  lea rdx, [rip + hash_current]
+    call av_starts_with
+9:  xor eax, 1
+    add rsp, 8
+    pop r12
+    pop rbx
+    ret
+
+# Hash a password: rax = "pbkdf2_sha256$<iter>$<salt>$<hex>" (arena), rdx = len
+pbkdf2_hash_password:
     push rbx
     push r12
     push r13
@@ -595,9 +742,8 @@ av_hash_password:
     pop rbx
     ret
 
-# rax = 1 if password (rdi,rsi) matches stored hash (rdx,rcx)
-.globl av_verify_password
-av_verify_password:
+# rax = 1 if password (rdi,rsi) matches PBKDF2 hash (rdx,rcx)
+pbkdf2_verify:
     push rbx
     push r12
     push r13

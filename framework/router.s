@@ -28,6 +28,8 @@ mime_table:
     .quad ext_css,  mt_css,  ext_js,   mt_js,   ext_html, mt_html
     .quad ext_png,  mt_png,  ext_jpg,  mt_jpg,  ext_svg,  mt_svg
     .quad ext_ico,  mt_ico,  ext_txt,  mt_txt,  ext_json, mt_json
+    .quad ext_gif,  mt_gif,  ext_webp, mt_webp, ext_pdf,  mt_pdf
+    .quad ext_jpeg, mt_jpg
     .quad ext_woff2, mt_woff2, 0, mt_bin
 ext_css:   .asciz ".css"
 ext_js:    .asciz ".js"
@@ -39,6 +41,13 @@ ext_ico:   .asciz ".ico"
 ext_txt:   .asciz ".txt"
 ext_json:  .asciz ".json"
 ext_woff2: .asciz ".woff2"
+ext_gif:   .asciz ".gif"
+ext_webp:  .asciz ".webp"
+ext_pdf:   .asciz ".pdf"
+ext_jpeg:  .asciz ".jpeg"
+mt_gif:    .asciz "image/gif"
+mt_webp:   .asciz "image/webp"
+mt_pdf:    .asciz "application/pdf"
 mt_css:    .asciz "text/css; charset=utf-8"
 mt_js:     .asciz "text/javascript; charset=utf-8"
 mt_html:   .asciz "text/html; charset=utf-8"
@@ -52,6 +61,15 @@ mt_woff2:  .asciz "font/woff2"
 mt_bin:    .asciz "application/octet-stream"
 
 .text
+
+on_request_reset router_reset
+router_reset:
+    xor eax, eax
+    mov [rip + pipe_n], rax
+    mov [rip + pipe_i], rax
+    mov [rip + path_found], rax
+    mov [rip + av_current_route], rax
+    ret
 # rax = 1 if pattern (C string rdi) matches path (rsi,rdx); captures params
 match_pattern:
     push rbx
@@ -333,8 +351,31 @@ route_fallback:
     call av_out
     mov rdi, r13
     call mime_for
-    mov rdi, rax
+    mov r13, rax
+    lea rcx, [rip + mt_svg]           # user uploads: never serve active
+    cmp rax, rcx                      # content (SVG, HTML, JS) inline
+    je 2f
+    lea rcx, [rip + mt_html]
+    cmp rax, rcx
+    je 2f
+    lea rcx, [rip + mt_js]
+    cmp rax, rcx
+    jne 3f
+2:  mov rdi, rbx
+    mov rsi, r12
+    cstr rdx, "/storage/"
+    call av_starts_with
+    test eax, eax
+    jz 3f
+    lea r13, [rip + mt_bin]
+    strlit rsi, rdx, "attachment"
+    cstr rdi, "Content-Disposition"
+    call av_add_header
+3:  mov rdi, r13
     call av_content_type
+    strlit rsi, rdx, "nosniff"
+    cstr rdi, "X-Content-Type-Options"
+    call av_add_header
     strlit rsi, rdx, "public, max-age=3600"
     cstr rdi, "Cache-Control"
     call av_add_header
@@ -464,3 +505,115 @@ av_route_list:
     pop r12
     pop rbx
     ret
+
+# ------------------------------------------------------------ route() ----
+# av_route_url(rdi,rsi = route name, rdx = params {p,l}[], rcx = count)
+# -> (rax,rdx) = the path with each {placeholder} replaced, URL-encoded, in
+# order. Parameters left over become the query string (?a&b), as in Laravel.
+.globl av_route_url
+av_route_url:
+    push rbx
+    push r12
+    push r13
+    push r14
+    push r15
+    push rbp
+    sub rsp, 8
+    mov r12, rdi
+    mov r13, rsi
+    mov r14, rdx
+    mov r15, rcx
+    lea rbx, [rip + __start_asmvel_routes]
+1:  lea rax, [rip + __stop_asmvel_routes]
+    cmp rbx, rax
+    jae .Lru_missing
+    mov rdx, [rbx + ROUTE_NAME]
+    test rdx, rdx
+    jz 2f
+    cmp byte ptr [rdx], 0
+    je 2f
+    mov rdi, r12
+    mov rsi, r13
+    call av_streq_cstr
+    test eax, eax
+    jnz 3f
+2:  add rbx, ROUTE_SIZE
+    jmp 1b
+3:  call av_sb_reset
+    mov rbx, [rbx + ROUTE_PATH]
+    xor ebp, ebp                      # next parameter
+4:  movzx eax, byte ptr [rbx]
+    test al, al
+    jz 7f
+    cmp al, '{'
+    je 5f
+    mov dil, al
+    call av_sb_char
+    inc rbx
+    jmp 4b
+5:  inc rbx                           # skip to after '}'
+    movzx eax, byte ptr [rbx]
+    test al, al
+    jz 7f
+    cmp al, '}'
+    jne 5b
+    inc rbx
+    cmp rbp, r15
+    jae .Lru_param
+    mov rax, rbp
+    shl rax, 4
+    mov rdi, [r14 + rax]
+    mov rsi, [r14 + rax + 8]
+    inc rbp
+    test rdi, rdi
+    jz .Lru_param
+    call av_sb_urlencode
+    jmp 4b
+7:  cmp rbp, r15                      # extras -> query string
+    jae 8f
+    mov dil, '?'
+71: mov rax, rbp
+    shl rax, 4
+    mov rcx, [r14 + rax]
+    test rcx, rcx
+    jz 72f
+    call av_sb_char
+    mov rax, rbp
+    shl rax, 4
+    mov rdi, [r14 + rax]
+    mov rsi, [r14 + rax + 8]
+    call av_sb_urlencode
+    mov dil, '&'
+72: inc rbp
+    cmp rbp, r15
+    jb 71b
+8:  call av_sb_finish
+    add rsp, 8
+    pop rbp
+    pop r15
+    pop r14
+    pop r13
+    pop r12
+    pop rbx
+    ret
+.Lru_param:
+    call av_sb_reset
+    cstr rdi, "Missing required parameter for [Route: "
+    call av_sb_cstr
+    mov rdi, r12
+    mov rsi, r13
+    call av_sb_mem
+    cstr rdi, "]."
+    jmp 9f
+.Lru_missing:
+    call av_sb_reset
+    cstr rdi, "Route ["
+    call av_sb_cstr
+    mov rdi, r12
+    mov rsi, r13
+    call av_sb_mem
+    cstr rdi, "] not defined."
+9:  call av_sb_cstr
+    call av_sb_finish
+    mov rdi, rax
+    jmp av_panic

@@ -1,12 +1,16 @@
 @extends('layouts.app')
-@section('title', 'Register')
+@section('title', __('Register'))
 @section('content')
-<h1>Create an account</h1>
-<form method="POST" action="/register" class="card">
+<h1>{{ __('Create an account') }}</h1>
+<form method="POST" action="{{ route('register') }}" class="card">
   @csrf
-  <label>Name <input name="name" required autofocus></label>
-  <label>Email <input type="email" name="email" required></label>
-  <label>Password <input type="password" name="password" minlength="8" required></label>
-  <button class="button">Register</button>
+  <label>{{ __('Name') }} <input name="name" value="{{ old('name') }}" required autofocus></label>
+  @error('name') <p class="error">{{ $message }}</p> @enderror
+  <label>{{ __('Email') }} <input type="email" name="email" value="{{ old('email') }}" required></label>
+  @error('email') <p class="error">{{ $message }}</p> @enderror
+  <label>{{ __('Password') }} <input type="password" name="password" minlength="8" required></label>
+  @error('password') <p class="error">{{ $message }}</p> @enderror
+  <label>{{ __('Confirm Password') }} <input type="password" name="password_confirmation" required></label>
+  <button class="button">{{ __('Register') }}</button>
 </form>
 @endsection

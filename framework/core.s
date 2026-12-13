@@ -26,6 +26,19 @@ json_depth:   .quad 0
 .section .rodata
 hexdigits: .ascii "0123456789abcdef"
 log_path:  .asciz "storage/logs/asmvel.log"
+.section .rodata.loglevels, "a"
+.balign 8
+log_levels:
+    .quad lv_debug, lv_info, lv_notice, lv_warning, lv_error, lv_critical, lv_alert, lv_emergency, 0
+.section .rodata
+lv_debug:     .asciz "debug"
+lv_info:      .asciz "info"
+lv_notice:    .asciz "notice"
+lv_warning:   .asciz "warning"
+lv_error:     .asciz "error"
+lv_critical:  .asciz "critical"
+lv_alert:     .asciz "alert"
+lv_emergency: .asciz "emergency"
 
 .text
 # ---------------------------------------------------------------- arena ----
@@ -1275,16 +1288,45 @@ av_append_file:
     ret
 
 # ---------------------------------------------------------------- logging --
-# av_log(rdi = level C string, rsi = msg, rdx = len) -> storage/logs/asmvel.log
+# av_log(rdi = level C string, rsi = msg, rdx = len)
+# Line format is Laravel's: "[2026-01-01 12:00:00] local.ERROR: message".
+#   LOG_LEVEL    debug (default) | info | notice | warning | error | critical |
+#                alert | emergency: lower levels are dropped
+#   LOG_CHANNEL  single (storage/logs/asmvel.log, default) | daily
+#                (storage/logs/asmvel-YYYY-MM-DD.log) | stderr | null
 .globl av_log
 av_log:
     push rbx
     push r12
     push r13
-    sub rsp, 32
+    sub rsp, 48                       # [0] time text  [24] rank  [32] channel
     mov rbx, rdi
     mov r12, rsi
     mov r13, rdx
+    call av_strlen
+    mov rdi, rbx
+    mov rsi, rax
+    call log_rank
+    mov [rsp + 24], rax
+    cstr rdi, "LOG_LEVEL"
+    call av_env
+    test rdx, rdx
+    jz 1f
+    mov rdi, rax
+    mov rsi, rdx
+    call log_rank
+    cmp [rsp + 24], rax
+    jb 9f
+1:  cstr rdi, "LOG_CHANNEL"
+    call av_env
+    mov [rsp + 32], rax
+    mov [rsp + 40], rdx
+    mov rdi, rax
+    mov rsi, rdx
+    cstr rdx, "null"
+    call av_streq_cstr
+    test eax, eax
+    jnz 9f
     call av_sb_reset
     mov dil, '['
     call av_sb_char
@@ -1295,11 +1337,32 @@ av_log:
     mov rdi, rsp
     mov rsi, rax
     call av_sb_mem
-    cstr rdi, "] asmvel."
+    cstr rdi, "] "
     call av_sb_cstr
-    mov rdi, rbx
-    call av_sb_cstr
-    cstr rdi, ": "
+    cstr rdi, "APP_ENV"
+    call av_env
+    test rdx, rdx
+    jnz 2f
+    strlit rax, rdx, "production"
+2:  mov rdi, rax
+    mov rsi, rdx
+    call av_sb_mem
+    mov dil, '.'
+    call av_sb_char
+    mov [rsp + 24], rbx               # level, upper-cased
+3:  mov rdi, [rsp + 24]
+    movzx eax, byte ptr [rdi]
+    test eax, eax
+    jz 4f
+    inc qword ptr [rsp + 24]
+    lea ecx, [rax - 'a']
+    cmp ecx, 25
+    ja 31f
+    sub eax, 32
+31: mov edi, eax
+    call av_sb_char
+    jmp 3b
+4:  cstr rdi, ": "
     call av_sb_cstr
     mov rdi, r12
     mov rsi, r13
@@ -1307,10 +1370,73 @@ av_log:
     mov dil, 10
     call av_sb_char
     call av_sb_finish
+    mov r12, rax                      # the line
+    mov r13, rdx
+    mov rdi, [rsp + 32]
+    mov rsi, [rsp + 40]
+    cstr rdx, "stderr"
+    call av_streq_cstr
+    test eax, eax
+    jz 5f
+    mov edi, 2
+    mov rsi, r12
+    mov rdx, r13
+    call av_write_all
+    jmp 9f
+5:  mov rdi, [rsp + 32]
+    mov rsi, [rsp + 40]
+    cstr rdx, "daily"
+    call av_streq_cstr
     lea rdi, [rip + log_path]
-    mov rsi, rax
+    test eax, eax
+    jz 6f
+    call av_sb_reset
+    cstr rdi, "storage/logs/asmvel-"
+    call av_sb_cstr
+    mov rdi, rsp                      # "YYYY-MM-DD"
+    mov esi, 10
+    call av_sb_mem
+    cstr rdi, ".log"
+    call av_sb_cstr
+    call av_sb_finish
+    mov rdi, rax
+6:  mov rsi, r12
+    mov rdx, r13
     call av_append_file
-    add rsp, 32
+9:  add rsp, 48
+    pop r13
+    pop r12
+    pop rbx
+    ret
+
+# rax = rank of level name (rdi,rsi): debug 0 ... emergency 7 (unknown: 0)
+log_rank:
+    push rbx
+    push r12
+    push r13
+    mov rbx, rdi
+    mov r12, rsi
+    xor r13d, r13d
+1:  lea rax, [rip + log_levels]
+    mov rdx, [rax + r13*8]
+    test rdx, rdx
+    jz 8f
+    push rdx
+    sub rsp, 8
+    mov rdi, rdx
+    call av_strlen
+    mov rcx, rax
+    add rsp, 8
+    pop rdx
+    mov rdi, rbx
+    mov rsi, r12
+    call av_streq_ci
+    test eax, eax
+    jnz 9f
+    inc r13
+    jmp 1b
+8:  xor r13d, r13d
+9:  mov rax, r13
     pop r13
     pop r12
     pop rbx

@@ -1,27 +1,28 @@
 @extends('layouts.app')
 @section('title', 'Dashboard')
 @section('content')
-<h1>Hello, {{ user_name }}</h1>
-<form method="POST" action="/notes" class="card">
+<h1>Hello, {{ $user_name }}</h1>
+<form method="POST" action="{{ route('notes.store') }}" class="card">
   @csrf
-  <label>New note <textarea name="body" rows="3" required></textarea></label>
+  <label>New note <textarea name="body" rows="3" required>{{ old('body') }}</textarea></label>
+  @error('body') <p class="error">{{ $message }}</p> @enderror
   <button class="button">Save note</button>
 </form>
 
-@if(notes)
 <ul class="list">
-  @foreach(notes)
+  @forelse($notes as $note)
   <li>
-    <p>{{ body }}</p>
-    <small>{{ created_at }}</small>
-    <form method="POST" action="/notes/{{ id }}" class="inline">
+    <p>{{ $note->body }}</p>
+    <small>{{ $note->created_at }}@if($loop->first) · newest @endif</small>
+    @can('delete-note', $note->id)
+    <form method="POST" action="{{ route('notes.destroy', $note->id) }}" class="inline">
       @csrf @method('DELETE')
       <button class="link danger">Delete</button>
     </form>
+    @endcan
   </li>
-  @endforeach
+  @empty
+  <li class="muted">No notes yet.</li>
+  @endforelse
 </ul>
-@else
-<p class="muted">No notes yet.</p>
-@endif
 @endsection
