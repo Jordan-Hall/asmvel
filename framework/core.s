@@ -100,21 +100,18 @@ av_strlen:
 2:  sub rax, rdi
     ret
 
-# rax = 1 if rdx bytes at rdi and rsi are equal
+# rax = 1 if rdx bytes at rdi and rsi are equal (fast ERMS repe cmpsb)
 .globl av_memeq
 av_memeq:
-    xor eax, eax
-    test rdx, rdx
-    jz 3f
-1:  mov cl, [rdi]
-    cmp cl, [rsi]
-    jne 2f
-    inc rdi
-    inc rsi
-    dec rdx
-    jnz 1b
-3:  mov eax, 1
-2:  ret
+    mov rcx, rdx
+    test rcx, rcx
+    jz 1f
+    repe cmpsb
+    sete al
+    movzx eax, al
+    ret
+1:  mov eax, 1
+    ret
 
 # Constant-time comparison: rax = 1 if equal  (rdi=a, rsi=b, rdx=len)
 .globl av_memeq_ct
@@ -709,7 +706,7 @@ av_out_html:
     pop rbx
     ret
 
-# write (rdi,rsi) as a quoted, escaped JSON string
+# write (rdi,rsi) as a quoted, escaped JSON string (bulk-copies clean runs)
 .globl av_out_json_str
 av_out_json_str:
     push rbx
@@ -721,7 +718,29 @@ av_out_json_str:
     call av_out_char
 1:  test r12, r12
     jz 9f
-    movzx r13d, byte ptr [rbx]
+    # scan maximal clean run (byte >= 0x20, not '"' and not '\\')
+    xor ecx, ecx
+10: cmp rcx, r12
+    jae 11f
+    movzx eax, byte ptr [rbx + rcx]
+    cmp al, 0x20
+    jb 11f
+    cmp al, '"'
+    je 11f
+    cmp al, 92
+    je 11f
+    inc rcx
+    jmp 10b
+11: test rcx, rcx
+    jz 12f
+    mov rdi, rbx
+    mov rsi, rcx
+    add rbx, rcx
+    sub r12, rcx
+    call av_out
+    test r12, r12
+    jz 9f
+12: movzx r13d, byte ptr [rbx]
     cmp r13b, '"'
     je 2f
     cmp r13b, 92
@@ -732,11 +751,7 @@ av_out_json_str:
     je 4f
     cmp r13b, 9
     je 5f
-    cmp r13b, 0x20
-    jb 6f
-    mov edi, r13d
-    call av_out_char
-    jmp 8f
+    jmp 6f
 2:  mov dil, 92
     call av_out_char
     mov edi, r13d
@@ -770,6 +785,41 @@ av_out_json_str:
     call av_out_char
     pop r13
     pop r12
+    pop rbx
+    ret
+
+# Temporarily capture a standalone JSON value without disturbing outer JSON state.
+# av_json_capture_begin(rdi = state[24])
+.globl av_json_capture_begin
+av_json_capture_begin:
+    mov rax, [rip + av_out_len]
+    mov [rdi], rax
+    mov rax, [rip + json_depth]
+    mov [rdi + 8], rax
+    lea rcx, [rip + json_need]
+    movzx edx, byte ptr [rcx]
+    mov [rdi + 16], rdx
+    mov qword ptr [rip + json_depth], 0
+    mov byte ptr [rcx], 0
+    ret
+
+# av_json_capture_end(rdi = state[24]) -> (rax = arena copy ptr, rdx = len)
+.globl av_json_capture_end
+av_json_capture_end:
+    push rbx
+    mov rbx, rdi
+    mov rcx, [rbx]                    # saved out_len
+    lea rdi, [rip + av_out_buf]
+    add rdi, rcx
+    mov rsi, [rip + av_out_len]
+    sub rsi, rcx
+    call av_dup
+    mov rcx, [rbx]
+    mov [rip + av_out_len], rcx
+    mov rcx, [rbx + 8]
+    mov [rip + json_depth], rcx
+    mov rcx, [rbx + 16]
+    mov byte ptr [rip + json_need], cl
     pop rbx
     ret
 

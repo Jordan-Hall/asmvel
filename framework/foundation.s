@@ -174,6 +174,12 @@ av_mw_maintenance:
     push r15
     sub rsp, 32
     mov rbx, rdi
+    mov eax, SYS_access
+    lea rdi, [rip + down_path]
+    xor esi, esi                      # F_OK
+    syscall
+    test rax, rax
+    jnz .Lmm_next
     lea rdi, [rip + down_path]
     call av_read_file
     test rax, rax

@@ -375,9 +375,546 @@ av_q_value:
     ret
 
 # ---------------------------------------------------------- JSON output ---
+# Materialize any AVStmt* rdi into an in-memory AVRes* (MySQL/PG already are!).
+# Finalizes SQLite stmt after copying into arena. Returns AVRes* in rax.
+.equ ERES_DRIVER, 0
+.equ ERES_NCOLS,  8
+.equ ERES_NROWS,  16
+.equ ERES_CUR,    24
+.equ ERES_NAMES,  32
+.equ ERES_TYPES,  40
+.equ ERES_CELLS,  48
+.equ ERES_CAP,    56
+.equ ERES_SIZE,   64
+
+materialize_stmt:
+    cmp qword ptr [rdi + ERES_DRIVER], 0
+    je 1f
+    mov rax, rdi                      # MySQL/PostgreSQL AVRes is already materialized!
+    ret
+1:  push rbx
+    push r12
+    push r13
+    push r14
+    push r15
+    push rbp
+    sub rsp, 24                       # [0] stmt, [8] res
+    mov [rsp], rdi
+    mov rbx, rdi
+    call av_stmt_col_count
+    mov r13, rax                      # ncols
+    mov edi, ERES_SIZE
+    call av_alloc
+    mov rbp, rax
+    mov [rsp + 8], rbp
+    mov qword ptr [rbp + ERES_DRIVER], 1   # in-memory AVRes layout
+    mov [rbp + ERES_NCOLS], r13
+    mov qword ptr [rbp + ERES_NROWS], 0
+    mov qword ptr [rbp + ERES_CUR], -1
+    mov qword ptr [rbp + ERES_CAP], 64
+    lea rdi, [r13 * 8]
+    call av_alloc
+    mov [rbp + ERES_NAMES], rax
+    mov rdi, r13
+    call av_alloc
+    mov [rbp + ERES_TYPES], rax
+    imul rdi, r13, 64 * 16
+    call av_alloc
+    mov [rbp + ERES_CELLS], rax
+    # copy column names
+    xor r14d, r14d
+10: cmp r14, r13
+    jae 20f
+    mov rdi, rbx
+    mov esi, r14d
+    call av_stmt_col_name
+    mov r12, rax
+    mov rdi, rax
+    call av_strlen
+    mov rdi, r12
+    mov rsi, rax
+    call av_dup
+    mov rcx, [rbp + ERES_NAMES]
+    mov [rcx + r14*8], rax
+    mov rcx, [rbp + ERES_TYPES]
+    mov byte ptr [rcx + r14], 3
+    inc r14
+    jmp 10b
+20: mov rdi, rbx
+    call av_stmt_step
+    cmp eax, SQLITE_ROW
+    jne 30f
+    mov rax, [rbp + ERES_NROWS]
+    cmp rax, [rbp + ERES_CAP]
+    jb 21f
+    mov r14, [rbp + ERES_CAP]
+    shl r14, 1
+    mov [rbp + ERES_CAP], r14
+    imul rdi, r14, 16
+    imul rdi, r13
+    call av_alloc
+    mov r15, rax
+    mov rdi, r15
+    mov rsi, [rbp + ERES_CELLS]
+    mov rcx, [rbp + ERES_NROWS]
+    imul rcx, r13
+    shl rcx, 4
+    rep movsb
+    mov [rbp + ERES_CELLS], r15
+21: mov rax, [rbp + ERES_NROWS]
+    imul rax, r13
+    shl rax, 4
+    add rax, [rbp + ERES_CELLS]
+    mov r15, rax
+    xor r14d, r14d
+22: cmp r14, r13
+    jae 25f
+    mov rdi, rbx
+    mov esi, r14d
+    call av_stmt_col_type
+    cmp eax, 5
+    jne 23f
+    mov qword ptr [r15], 0
+    mov qword ptr [r15 + 8], 0
+    jmp 24f
+23: mov rcx, [rbp + ERES_TYPES]
+    mov [rcx + r14], al               # record column type from non-null value
+    mov rdi, rbx
+    mov esi, r14d
+    call av_stmt_col_text
+    mov r12, rax
+    mov rdi, rbx
+    mov esi, r14d
+    call av_stmt_col_bytes
+    mov rdi, r12
+    movsxd rsi, eax
+    call av_dup
+    mov [r15], rax
+    mov [r15 + 8], rdx
+24: add r15, 16
+    inc r14
+    jmp 22b
+25: inc qword ptr [rbp + ERES_NROWS]
+    jmp 20b
+30: mov rdi, rbx
+    call av_stmt_finalize
+    mov rax, [rsp + 8]
+    add rsp, 24
+    pop rbp
+    pop r15
+    pop r14
+    pop r13
+    pop r12
+    pop rbx
+    ret
+
+# Find column index by C string name rsi in AVRes rdi -> rax = col idx or -1
+res_find_col:
+    push rbx
+    push r12
+    push r13
+    mov rbx, rdi
+    mov r12, rsi
+    xor r13d, r13d
+1:  cmp r13, [rbx + ERES_NCOLS]
+    jae 8f
+    mov rax, [rbx + ERES_NAMES]
+    mov rdi, [rax + r13*8]
+    mov rsi, r12
+    call strcmp@PLT
+    test eax, eax
+    jz 2f
+    inc r13
+    jmp 1b
+2:  mov rax, r13
+    jmp 9f
+8:  mov rax, -1
+9:  pop r13
+    pop r12
+    pop rbx
+    ret
+
+# Batched eager-loading list serialization for builder rdi (mode == 0, B_WITH != 0).
+# Eliminates N+1 queries: loads each relation in a single WHERE col IN (...) query
+# and serializes each related row ONCE.
+# Returns rax = rows written.
+# RelCache entry (48 bytes):
+#   +0  rel_name_p    +8  rel_name_l
+#   +16 kind (0=belongs_to, 1=has_many)
+#   +24 pk_col_idx (in primary AVRes)
+#   +32 entries_ptr ({key_p, key_l, json_p, json_l}[])
+#   +40 entry_count
+q_json_eager:
+    push rbx
+    push r12
+    push r13
+    push r14
+    push r15
+    push rbp
+    sub rsp, 328
+    # [0..191]   rel_caches[4 * 48]
+    # [192]      n_rels
+    # [200]      primary_res
+    # [208]      builder
+    # [216..239] json_capture_state[24]
+    # [240]      rel_cursor (in B_WITH)
+    # [248]      rel_ptr
+    # [256]      rel_name_p
+    # [264]      rel_name_l
+    # [272]      pk_col_idx
+    # [280]      binds_arr
+    # [288]      nbinds
+    # [296]      rel_stmt
+    # [304]      match_col_idx
+    # [312]      rc_slot
+    mov [rsp + 208], rdi
+    mov qword ptr [rsp + 192], 0
+    call av_q_stmt
+    mov rdi, rax
+    call materialize_stmt
+    mov rbp, rax
+    mov [rsp + 200], rbp
+    mov r14, [rbp + ERES_NROWS]
+    test r14, r14
+    jnz .Lqe_load_rels
+    # 0 rows: emit "[]" and return 0
+    call av_json_begin_arr
+    call av_json_end_arr
+    xor eax, eax
+    jmp .Lqe_done
+
+.Lqe_load_rels:
+    mov rbx, [rsp + 208]
+    mov rax, [rbx + B_WITH]
+    mov [rsp + 240], rax
+.Lqe_rel_loop:
+    mov rdi, [rsp + 240]
+    test rdi, rdi
+    jz .Lqe_emit
+    cmp byte ptr [rdi], 0
+    je .Lqe_emit
+    call list_next
+    mov [rsp + 240], rcx
+    test rdx, rdx
+    jz .Lqe_rel_loop
+    cmp qword ptr [rsp + 192], 4
+    jae .Lqe_emit
+    mov [rsp + 256], rax              # rel_name_p
+    mov [rsp + 264], rdx              # rel_name_l
+    mov rcx, [rsp + 208]
+    mov rdi, [rcx + B_MODEL]
+    mov rsi, rax
+    call find_relation
+    test rax, rax
+    jz .Lqe_rel_loop
+    mov [rsp + 248], rax              # rel_ptr
+    # determine primary key column name (rel.fk for belongs_to, "id" for has_many)
+    mov rsi, [rax + R_FK]
+    cmp qword ptr [rax + R_KIND], 0
+    je 1f
+    cstr rsi, "id"
+1:  mov rdi, [rsp + 200]
+    call res_find_col
+    test rax, rax
+    js .Lqe_rel_loop
+    mov [rsp + 272], rax              # pk_col_idx
+    # allocate rel_cache slot
+    mov rcx, [rsp + 192]
+    imul rcx, rcx, 48
+    lea r12, [rsp + rcx]
+    mov [rsp + 312], r12
+    mov rax, [rsp + 256]
+    mov [r12], rax
+    mov rax, [rsp + 264]
+    mov [r12 + 8], rax
+    mov rcx, [rsp + 248]
+    mov rax, [rcx + R_KIND]
+    mov [r12 + 16], rax
+    mov rax, [rsp + 272]
+    mov [r12 + 24], rax
+    mov qword ptr [r12 + 32], 0
+    mov qword ptr [r12 + 40], 0
+    inc qword ptr [rsp + 192]
+    # collect distinct non-NULL key values from primary_res into arena binds[]
+    mov rbp, [rsp + 200]
+    mov r14, [rbp + ERES_NROWS]
+    mov rdi, r14
+    shl rdi, 4
+    call av_alloc
+    mov [rsp + 280], rax              # binds_arr
+    mov qword ptr [rsp + 288], 0      # nbinds
+    xor r13d, r13d                    # row idx
+.Lqe_key_row:
+    cmp r13, r14
+    jae .Lqe_run_batch
+    mov rax, r13
+    imul rax, [rbp + ERES_NCOLS]
+    add rax, [rsp + 272]
+    shl rax, 4
+    add rax, [rbp + ERES_CELLS]
+    mov rbx, [rax]                    # key_p
+    mov r15, [rax + 8]                # key_l
+    test rbx, rbx
+    jz .Lqe_key_next
+    # check if already in binds_arr
+    xor r12d, r12d
+    mov rdx, [rsp + 280]
+.Lqe_dedup:
+    cmp r12, [rsp + 288]
+    jae .Lqe_key_add
+    mov rax, r12
+    shl rax, 4
+    mov rdi, [rdx + rax]
+    mov rsi, [rdx + rax + 8]
+    push rdx
+    mov rdx, rbx
+    mov rcx, r15
+    call av_streq
+    pop rdx
+    test eax, eax
+    jnz .Lqe_key_next
+    inc r12
+    jmp .Lqe_dedup
+.Lqe_key_add:
+    mov rax, [rsp + 288]
+    shl rax, 4
+    mov [rdx + rax], rbx
+    mov [rdx + rax + 8], r15
+    inc qword ptr [rsp + 288]
+.Lqe_key_next:
+    inc r13
+    jmp .Lqe_key_row
+
+.Lqe_run_batch:
+    mov r15, [rsp + 288]              # nbinds
+    test r15, r15
+    jz .Lqe_rel_loop
+    # Build: SELECT * FROM <target_table> WHERE [deleted_at IS NULL AND] <match_col> IN (?, ?, ...)
+    mov rbx, [rsp + 248]              # rel_ptr
+    mov r12, [rbx + R_TARGET]         # target model
+    call av_sb_reset
+    cstr rdi, "SELECT * FROM "
+    call av_sb_cstr
+    mov rdi, [r12 + M_TABLE]
+    call av_sb_cstr
+    cstr rdi, " WHERE "
+    call av_sb_cstr
+    test qword ptr [r12 + M_FLAGS], F_SOFT
+    jz 2f
+    cstr rdi, "deleted_at IS NULL AND "
+    call av_sb_cstr
+2:  cstr rdi, "id"
+    cmp qword ptr [rbx + R_KIND], 0
+    je 21f
+    mov rdi, [rbx + R_FK]
+21: call av_sb_cstr
+    cstr rdi, " IN ("
+    call av_sb_cstr
+    xor r13d, r13d
+22: cmp r13, r15
+    jae 23f
+    test r13, r13
+    jz 221f
+    mov dil, ','
+    call av_sb_char
+221: mov dil, '?'
+    call av_sb_char
+    inc r13
+    jmp 22b
+23: mov dil, ')'
+    call av_sb_char
+    call av_sb_finish
+    mov rdi, rax
+    mov rsi, [rsp + 280]
+    mov rdx, r15
+    call av_db_prepare
+    mov rdi, rax
+    call materialize_stmt
+    mov [rsp + 296], rax              # rel_stmt (AVRes*)
+    mov r14, [rax + ERES_NROWS]
+    test r14, r14
+    jz .Lqe_rel_loop
+    # find match column in rel_stmt ("id" for belongs_to, rel.fk for has_many)
+    mov rbx, [rsp + 248]
+    cstr rsi, "id"
+    cmp qword ptr [rbx + R_KIND], 0
+    je 24f
+    mov rsi, [rbx + R_FK]
+24: mov rdi, [rsp + 296]
+    call res_find_col
+    test rax, rax
+    js .Lqe_rel_loop
+    mov [rsp + 304], rax              # match_col_idx
+    # allocate entries array: r14 * 32 bytes ({key_p, key_l, json_p, json_l})
+    mov rdi, r14
+    shl rdi, 5
+    call av_alloc
+    mov r12, [rsp + 312]              # rc_slot
+    mov [r12 + 32], rax               # entries_ptr
+    mov [r12 + 40], r14               # entry_count
+    mov r13, rax                      # entry cursor
+    mov rbp, [rsp + 296]              # rel_stmt
+    mov qword ptr [rbp + ERES_CUR], -1
+    xor r15d, r15d                    # row idx
+.Lqe_ser_rel:
+    cmp r15, r14
+    jae .Lqe_rel_loop
+    mov rdi, rbp
+    call av_stmt_step
+    # extract key cell at match_col_idx
+    mov rax, r15
+    imul rax, [rbp + ERES_NCOLS]
+    add rax, [rsp + 304]
+    shl rax, 4
+    add rax, [rbp + ERES_CELLS]
+    mov rcx, [rax]
+    mov [r13], rcx
+    mov rcx, [rax + 8]
+    mov [r13 + 8], rcx
+    # serialize related row ONCE into arena JSON string
+    lea rdi, [rsp + 216]
+    call av_json_capture_begin
+    call av_json_begin_obj
+    mov rbx, [rsp + 248]
+    mov rax, [rbx + R_TARGET]
+    mov rdi, rbp
+    mov rsi, [rax + M_HIDDEN]
+    call row_fields
+    call av_json_end_obj
+    lea rdi, [rsp + 216]
+    call av_json_capture_end
+    mov [r13 + 16], rax
+    mov [r13 + 24], rdx
+    add r13, 32
+    inc r15
+    jmp .Lqe_ser_rel
+
+.Lqe_emit:
+    mov rbp, [rsp + 200]              # primary_res
+    mov qword ptr [rbp + ERES_CUR], -1
+    mov r14, [rbp + ERES_NROWS]
+    call av_json_begin_arr
+    xor r15d, r15d                    # row idx
+.Lqe_row:
+    cmp r15, r14
+    jae .Lqe_end_arr
+    mov rdi, rbp
+    call av_stmt_step
+    call av_json_begin_obj
+    mov rcx, [rsp + 208]
+    mov rax, [rcx + B_MODEL]
+    mov rdi, rbp
+    mov rsi, [rax + M_HIDDEN]
+    call row_fields
+    # emit each eager-loaded relation from pre-serialized cache
+    xor r13d, r13d                    # rel index
+.Lqe_row_rel:
+    cmp r13, [rsp + 192]
+    jae .Lqe_row_end
+    imul r12, r13, 48
+    lea r12, [rsp + r12]              # rc_slot
+    mov rdi, [r12]
+    mov rsi, [r12 + 8]
+    call av_json_key_n
+    # get primary row's key cell
+    mov rax, r15
+    imul rax, [rbp + ERES_NCOLS]
+    add rax, [r12 + 24]               # pk_col_idx
+    shl rax, 4
+    add rax, [rbp + ERES_CELLS]
+    mov rbx, [rax]                    # key_p
+    mov [rsp + 256], rbx
+    mov rax, [rax + 8]                # key_l
+    mov [rsp + 264], rax
+    cmp qword ptr [r12 + 16], 0       # belongs_to?
+    jne .Lqe_emit_hm
+    test rbx, rbx
+    jz .Lqe_emit_null
+    # search entries for matching key
+    mov rbx, [r12 + 32]
+    mov [rsp + 272], rbx
+    xor ebx, ebx
+.Lqe_bt_find:
+    cmp rbx, [r12 + 40]
+    jae .Lqe_emit_null
+    mov rax, rbx
+    shl rax, 5
+    add rax, [r12 + 32]
+    mov rdi, [rax]
+    mov rsi, [rax + 8]
+    test rdi, rdi
+    jz 31f
+    mov rdx, [rsp + 256]
+    mov rcx, [rsp + 264]
+    push rax
+    call av_streq
+    pop rcx
+    test eax, eax
+    jz 31f
+    mov rdi, [rcx + 16]
+    mov rsi, [rcx + 24]
+    call av_json_raw
+    jmp .Lqe_row_rel_next
+31: inc rbx
+    jmp .Lqe_bt_find
+.Lqe_emit_null:
+    call av_json_null
+    jmp .Lqe_row_rel_next
+.Lqe_emit_hm:
+    call av_json_begin_arr
+    cmp qword ptr [rsp + 256], 0
+    je 33f
+    xor ebx, ebx
+32: cmp rbx, [r12 + 40]
+    jae 33f
+    mov rax, rbx
+    shl rax, 5
+    add rax, [r12 + 32]
+    mov rdi, [rax]
+    mov rsi, [rax + 8]
+    test rdi, rdi
+    jz 321f
+    mov rdx, [rsp + 256]
+    mov rcx, [rsp + 264]
+    push rax
+    call av_streq
+    pop rcx
+    test eax, eax
+    jz 321f
+    mov rdi, [rcx + 16]
+    mov rsi, [rcx + 24]
+    call av_json_raw
+321: inc rbx
+    jmp 32b
+33: call av_json_end_arr
+.Lqe_row_rel_next:
+    inc r13
+    jmp .Lqe_row_rel
+.Lqe_row_end:
+    call av_json_end_obj
+    inc r15
+    jmp .Lqe_row
+.Lqe_end_arr:
+    call av_json_end_arr
+    mov rax, r14
+.Lqe_done:
+    add rsp, 328
+    pop rbp
+    pop r15
+    pop r14
+    pop r13
+    pop r12
+    pop rbx
+    ret
+
 # write builder rdi's rows: rsi = 0 an array, 1 the first row only
 # rax = rows written
 q_json:
+    test rsi, rsi
+    jnz .Lqj_slow
+    cmp qword ptr [rdi + B_WITH], 0
+    jne q_json_eager
+.Lqj_slow:
     push rbx
     push r12
     push r13
