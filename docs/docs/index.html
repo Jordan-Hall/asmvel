@@ -4,44 +4,130 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Documentation — Asmvel v0.1.0</title>
-<meta name="description" content="Complete Asmvel documentation: pure-assembly anvil CLI, Assembly DSL, Routing, Body & JSON parsing, Asmvel ORM, AOT Views, Inertia.js, S3/R2 storage, HTTP/3 QUIC, HTTP/2, TLS 1.3 PQ, and Cross-Platform PAL.">
+<meta name="description" content="Complete 14-chapter Asmvel documentation: Installation, Architecture, Anvil CLI, Assembly DSL, Routing, Requests & JSON, HTTP/3 QUIC & TLS 1.3 PQ, ORM, Auth, AOT Views, Inertia.js, S3/R2, Queues, gRPC, and Cross-Platform PAL.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="../assets/site.css">
 <style>
-.docs-layout {
-  max-width: 1320px; margin: 0 auto; padding: 0 24px;
-  display: grid; grid-template-columns: 240px minmax(0, 1fr); gap: 44px;
+/* 3-Column Laravel.com / Bun.sh Gold-Standard Docs Shell */
+.docs-shell {
+  max-width: 1380px; margin: 0 auto; padding: 0 24px;
+  display: grid;
+  grid-template-columns: 260px minmax(0, 1fr) 220px;
+  gap: 44px;
+  align-items: start;
 }
-.sidebar {
-  position: sticky; top: 60px; align-self: start;
-  padding: 28px 16px 40px 0; border-right: 1px solid var(--border);
+.docs-left {
+  position: sticky; top: 60px;
+  padding: 28px 18px 40px 0;
+  border-right: 1px solid var(--border);
+  max-height: calc(100% - 60px);
 }
-.side-group { margin-bottom: 22px; }
-.side-title {
-  font: 600 11px/1 var(--mono); text-transform: uppercase; letter-spacing: 0.08em;
+.docs-filter {
+  width: 100%; padding: 8px 10px; margin-bottom: 18px;
+  border: 1px solid var(--border); border-radius: 5px;
+  background: var(--bg-subtle); color: var(--fg);
+  font: 13px/1 var(--sans);
+}
+.docs-filter:focus { outline: none; border-color: var(--red); background: var(--bg); }
+.nav-group { margin-bottom: 20px; }
+.nav-group-title {
+  font: 700 11px/1 var(--mono); text-transform: uppercase; letter-spacing: 0.07em;
   color: var(--fg-faint); margin: 0 0 8px 10px;
 }
-.side-link {
-  display: block; padding: 6px 10px; border-radius: 4px;
-  font-size: 13.5px; font-weight: 500; color: var(--fg-muted);
-  border-left: 2px solid transparent;
+.nav-link {
+  display: block; padding: 7px 10px; border-radius: 5px;
+  font-size: 13.5px; color: var(--fg-muted); border-left: 2px solid transparent;
+  transition: background 0.12s ease, color 0.12s ease;
 }
-.side-link:hover { color: var(--fg); background: var(--bg-subtle); }
-.side-link.active { color: var(--red); background: var(--red-soft); border-left-color: var(--red); }
-.docs-main { padding: 36px 0 88px; min-width: 0; }
-.doc-sec { padding: 34px 0; border-bottom: 1px solid var(--border); scroll-margin-top: 72px; }
-.doc-sec:first-child { padding-top: 0; }
-.doc-sec:last-child { border-bottom: 0; }
-.doc-sec h1 { margin: 0 0 12px; font-size: 2.2rem; font-weight: 700; letter-spacing: -0.03em; }
-.doc-sec h2 { margin: 0 0 10px; font-size: 1.55rem; font-weight: 700; letter-spacing: -0.025em; }
-.doc-sec p { margin: 0 0 14px; color: var(--fg-muted); max-width: 74ch; }
-@media (max-width: 960px) {
-  .docs-layout { grid-template-columns: 1fr; gap: 0; }
-  .sidebar { position: static; border-right: 0; border-bottom: 1px solid var(--border); padding: 14px 0; display: flex; flex-wrap: wrap; gap: 6px; }
-  .side-group { margin: 0; display: flex; flex-wrap: wrap; gap: 4px; }
-  .side-title { display: none; }
+.nav-link:hover { color: var(--fg); background: var(--bg-subtle); }
+.nav-link.active {
+  color: var(--red); background: var(--red-soft);
+  font-weight: 600; border-left-color: var(--red);
+}
+
+/* Center Article */
+.docs-article { padding: 36px 0 84px; max-width: 780px; min-width: 0; }
+.doc-crumb {
+  font: 600 11.5px/1 var(--mono); color: var(--red);
+  text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 10px;
+}
+.docs-article h1 {
+  margin: 0 0 14px; font-size: clamp(2rem, 3.2vw, 2.55rem);
+  font-weight: 700; letter-spacing: -0.04em; line-height: 1.08;
+}
+.doc-lead {
+  margin: 0 0 28px; padding-bottom: 24px; border-bottom: 1px solid var(--border);
+  font-size: 16.5px; line-height: 1.65; color: var(--fg-muted);
+}
+.docs-article h2 {
+  margin: 40px 0 12px; font-size: 1.45rem; font-weight: 700;
+  letter-spacing: -0.025em; line-height: 1.25; scroll-margin-top: 84px;
+  padding-bottom: 8px; border-bottom: 1px solid var(--border);
+}
+.docs-article h3 {
+  margin: 26px 0 8px; font-size: 1.1rem; font-weight: 700; scroll-margin-top: 84px;
+}
+.docs-article p { margin: 0 0 14px; color: var(--fg-muted); font-size: 15px; line-height: 1.72; }
+.docs-article ul, .docs-article ol { margin: 0 0 16px; padding-left: 22px; color: var(--fg-muted); }
+.docs-article li { margin: 6px 0; line-height: 1.65; }
+.docs-article strong { color: var(--fg); }
+
+/* Prev / Next Pager */
+.doc-pager {
+  margin-top: 52px; padding-top: 24px; border-top: 1px solid var(--border);
+  display: grid; grid-template-columns: 1fr 1fr; gap: 14px;
+}
+.pager-card {
+  border: 1px solid var(--border); border-radius: 7px; padding: 14px 16px;
+  background: var(--bg); transition: border-color 0.14s ease;
+}
+.pager-card:hover { border-color: var(--red); }
+.pager-dir { font: 600 11px/1 var(--mono); color: var(--fg-faint); text-transform: uppercase; letter-spacing: 0.05em; }
+.pager-title { margin-top: 5px; font: 600 14.5px/1.2 var(--sans); color: var(--fg); }
+.pager-card.next { text-align: right; }
+
+/* Right Sticky TOC */
+.docs-right {
+  position: sticky; top: 60px;
+  padding: 36px 0 40px;
+  font-size: 12.5px;
+}
+.toc-title {
+  font: 700 11px/1 var(--mono); text-transform: uppercase; letter-spacing: 0.07em;
+  color: var(--fg); margin: 0 0 10px;
+}
+.toc-list { display: grid; gap: 4px; border-left: 1px solid var(--border); padding-left: 12px; }
+.toc-link { color: var(--fg-muted); padding: 3px 0; line-height: 1.4; }
+.toc-link:hover { color: var(--red); }
+.toc-extras {
+  margin-top: 24px; padding-top: 16px; border-top: 1px solid var(--border);
+  display: grid; gap: 8px;
+}
+.toc-extras a { color: var(--fg-faint); font: 500 12px/1.3 var(--mono); }
+.toc-extras a:hover { color: var(--red); }
+
+/* Mobile Chapter Bar */
+.mobile-chapters {
+  display: none; padding: 12px 24px; border-bottom: 1px solid var(--border);
+  background: var(--bg-subtle);
+}
+.mobile-chapters select {
+  width: 100%; padding: 9px 10px; border-radius: 5px;
+  border: 1px solid var(--border-strong); background: var(--bg); color: var(--fg);
+  font: 500 14px/1.2 var(--sans);
+}
+
+@media (max-width: 1180px) {
+  .docs-shell { grid-template-columns: 240px minmax(0, 1fr); gap: 32px; }
+  .docs-right { display: none; }
+}
+@media (max-width: 860px) {
+  .docs-shell { grid-template-columns: 1fr; }
+  .docs-left { display: none; }
+  .mobile-chapters { display: block; }
+  .doc-pager { grid-template-columns: 1fr; }
 }
 </style>
 </head>
@@ -68,260 +154,115 @@
   </div>
 </header>
 
-<div class="docs-layout">
-  <aside class="sidebar">
-    <div class="side-group">
-      <div class="side-title">Getting Started</div>
-      <a class="side-link active" href="#install">Installation &amp; anvil</a>
-      <a class="side-link" href="#dsl">Ergonomic Assembly DSL</a>
-      <a class="side-link" href="#routing">Routing &amp; Nested Groups</a>
-    </div>
-    <div class="side-group">
-      <div class="side-title">HTTP, Views &amp; Data</div>
-      <a class="side-link" href="#requests">Bodies, JSON &amp; Validation</a>
-      <a class="side-link" href="#orm">Asmvel ORM &amp; Multi-DB</a>
-      <a class="side-link" href="#storage">S3/R2 &amp; Multi-Disk Storage</a>
-      <a class="side-link" href="#views">AOT Views &amp; Inertia.js</a>
-    </div>
-    <div class="side-group">
-      <div class="side-title">Standards &amp; Platforms</div>
-      <a class="side-link" href="#protocols">HTTP/1.1, 2 &amp; 3 + TLS 1.3</a>
-      <a class="side-link" href="#rpc">JSON-RPC 2.0 &amp; gRPC</a>
-      <a class="side-link" href="#pal">Cross-Platform PAL &amp; CI</a>
-    </div>
+<div class="mobile-chapters">
+  <select id="mobileSelect" aria-label="Select documentation chapter"></select>
+</div>
+
+<div class="docs-shell">
+  <aside class="docs-left">
+    <input class="docs-filter" id="navFilter" type="search" placeholder="Filter 14 chapters...">
+    <nav id="docsNav"></nav>
   </aside>
 
-  <main class="docs-main">
-    <section class="doc-sec" id="install">
-      <div class="sec-kicker">Getting Started</div>
-      <h1>Documentation</h1>
-      <p>Install the native <code>anvil</code> CLI without cloning GitHub directly, then scaffold, build, and run your application in milliseconds.</p>
-
-      <div class="install-box">
-        <div class="install-tabs" role="tablist">
-          <button class="install-tab active" data-os="unix" type="button">Linux / macOS</button>
-          <button class="install-tab" data-os="win" type="button">Windows (PowerShell)</button>
-          <button class="install-tab" data-os="emb" type="button">Embedded (&lt;64 KiB)</button>
-        </div>
-        <div class="install-cmd-row">
-          <code><span class="prompt">$</span><span id="installCmd">curl -fsSL https://jordan-hall.github.io/asmvel/install.sh | sh</span></code>
-          <button class="copy-btn" id="copyInstall" type="button">Copy</button>
-        </div>
-      </div>
-
-      <div class="code-window" style="margin-top:20px">
-        <div class="code-tabs">
-          <div class="code-tab-list"><button class="code-tab active" type="button">anvil CLI Reference</button></div>
-        </div>
-        <pre class="code-body">anvil build                             # Incremental assemble + dead-stripped link (--gc-sections -s)
-anvil serve                             # Prefork + epoll HTTP/1.1 &amp; HTTP/2 (h2c) server
-anvil serve:tls                         # TLS 1.3 PQ (X25519MLKEM768) + HTTP/2 (h2) + co-hosted HTTP/3 (QUIC)
-anvil serve:h3                          # Standalone HTTP/3 over QUIC (RFC 9114 + QPACK RFC 9204)
-anvil serve:grpc                        # HTTP/2 (h2c) gRPC + Protobuf v3 server
-anvil migrate --seed                    # Run migrations &amp; seeders (SQLite, MySQL 8.4, PostgreSQL)
-anvil view:cache                        # Compile templates AOT into x86-64 machine code (pure assembly)
-anvil doc [package]                     # Build or view README + ### doc-comment API docs (pure assembly)
-anvil package:install github.com/u/pkg  # Direct GitHub package install (supports @tag/@branch)
-anvil ai:diagnose [--json|--send]       # Secret-scrubbed AI diagnostic bundle (native TLS 1.3 --send)
-anvil skill:install [.agents/skills]    # Install all 4 official AI coding agent skills
-anvil target:list                       # Inspect all 7 cross-platform PAL &amp; embedded targets
-anvil make:controller Admin/Users       # Nested folder generators for all app types</pre>
-      </div>
-    </section>
-
-    <section class="doc-sec" id="dsl">
-      <div class="sec-kicker">Assembly Ergonomics</div>
-      <h2>Ergonomic Assembly DSL (<code>asmvel.inc</code>)</h2>
-      <p>Every `.s` file includes <code>.include "asmvel.inc"</code>. High-level macros handle 16-byte SysV stack alignment, callee-saved registers, JSON encoding, uploads, caching, SSE, S3 storage, and Inertia responses cleanly.</p>
-      <div class="code-window">
-        <div class="code-tabs">
-          <div class="code-tab-list">
-            <button class="code-tab active" data-group="dsl" data-tab="ctrl" type="button">Controller + JSON</button>
-            <button class="code-tab" data-group="dsl" data-tab="sse" type="button">Early Hints &amp; SSE</button>
-            <button class="code-tab" data-group="dsl" data-tab="err" type="button">RFC 9457 Errors</button>
-          </div>
-          <a class="code-file-link" href="../packages/#pkg=core">Browse all macros in docs.rs &rarr;</a>
-        </div>
-        <pre class="code-body code-pane active" data-group="dsl" data-pane="ctrl">.include "asmvel.inc"
-
-controller_fn UserController_store
-    validate "name:required|string|max:120;email:required|email", .Lfail
-    json_input "name"                  # reads JSON, form-urlencoded, or multipart transparently
-    mov        r12, rax
-    mov        r13, rdx
-    respond_status 201
-    respond_json
-    cache_control "no-store"
-    json_obj
-        json_field_lit  "status", "created"
-        json_field_str  "name", r12, r13
-        json_field_bool "active", 1
-    json_end
-.Lfail:
-end_fn</pre>
-        <pre class="code-body code-pane" data-group="dsl" data-pane="sse">controller_fn FeedController_stream
-    early_hints "&lt;/css/app.css&gt;; rel=preload; as=style"
-    sse_begin
-    sse_event "connected", "{\"transport\":\"http/3\"}"
-end_fn</pre>
-        <pre class="code-body code-pane" data-group="dsl" data-pane="err">controller_fn ItemController_show
-    param "id"
-    abort_if_zero rdx, 404
-    # When client sends Accept: application/problem+json, emits RFC 9457 JSON automatically!
-    problem_abort 404, "Item not found"
-end_fn</pre>
-      </div>
-    </section>
-
-    <section class="doc-sec" id="routing">
-      <div class="sec-kicker">Routing</div>
-      <h2>Nested Route Groups &amp; Resource Routes</h2>
-      <p><code>route_group</code> nests up to 6 levels deep, inheriting path prefixes and middleware automatically into a linker-collected <code>asmvel_routes</code> table (retained via <code>SHF_GNU_RETAIN</code>).</p>
-      <div class="code-window">
-        <div class="code-tabs"><div class="code-tab-list"><button class="code-tab active" type="button">routes/api.s</button></div></div>
-        <pre class="code-body">route_group "/api"
-    route_group "/v1", av_mw_api_throttle
-        api_resource "/posts", PostController, "posts", av_mw_auth_token
-        route "GET",  "/chirps",         ChirpController_index, "chirps.index"
-        route "GET",  "/chirps/{chirp}", ChirpController_show,  "chirps.show"
-        route "POST", "/rpc",            av_rpc_dispatch,       "rpc"
-    end_group
-end_group</pre>
-      </div>
-    </section>
-
-    <section class="doc-sec" id="requests">
-      <div class="sec-kicker">Request Bodies &amp; JSON</div>
-      <h2>Full Request Body &amp; Strict RFC 8259 JSON Parsing</h2>
-      <p>Asmvel parses every standard HTTP body format natively with zero third-party C parsers:</p>
-      <div class="table-wrap">
-        <table>
-          <thead><tr><th>Content-Type / Encoding</th><th>Accessor / DSL</th><th>Details</th></tr></thead>
-          <tbody>
-            <tr><td><code>application/json</code></td><td><code>json_input "key"</code>, <code>av_json_get</code>, <code>Dom.s</code></td><td>SIMD SSE2 JSON escaping; full RFC 8259 DOM passes official <code>validate-json.py</code> <strong>24/24</strong> (188 <code>n_*</code>, 73 <code>y_*</code>, 35 <code>i_*</code>).</td></tr>
-            <tr><td><code>application/x-www-form-urlencoded</code></td><td><code>input "key"</code>, <code>av_input</code></td><td>Full percent-decoding, `+` decoding, method spoofing (`_method=DELETE`).</td></tr>
-            <tr><td><code>multipart/form-data</code></td><td><code>file_upload "avatar"</code>, <code>av_file</code></td><td>Streaming boundary parser, magic-byte MIME sniffing, XSS-safe upload storage.</td></tr>
-            <tr><td><code>application/octet-stream</code> / raw</td><td><code>raw_body</code>, <code>av_body</code></td><td>Zero-copy pointer + length up to <code>MAX_BODY_SIZE</code> (demand-paged `mmap`).</td></tr>
-            <tr><td><code>Transfer-Encoding: chunked</code></td><td>Automatic in <code>http.s</code></td><td>RFC 9112 &sect;7.1 hex chunk decoding with strict CRLF checks and trailer support.</td></tr>
-          </tbody>
-        </table>
-      </div>
-    </section>
-
-    <section class="doc-sec" id="orm">
-      <div class="sec-kicker">Data Layer</div>
-      <h2>Asmvel ORM &amp; Pure-Assembly Multi-Database Drivers</h2>
-      <p>Switch between <strong>SQLite (WAL)</strong>, <strong>MySQL 8.4</strong> (pure-assembly wire protocol with <code>caching_sha2_password</code> + RSA-OAEP), <strong>PostgreSQL</strong> (pure-assembly wire protocol with SCRAM-SHA-256), and <strong>Redis</strong> (RESP2 for cache, sessions, and queues) via <code>DB_CONNECTION</code>.</p>
-      <div class="code-window">
-        <div class="code-tabs"><div class="code-tab-list"><button class="code-tab active" type="button">Asmvel Models &amp; Eager Loading</button></div></div>
-        <pre class="code-body">model Author, "authors", fillable="username"
-model Chirp,  "chirps",  fillable="text,author_id", soft_deletes=1, per_page=50
-belongs_to Chirp, "author", Author, "author_id"
-
-controller_fn ChirpController_index
-    respond_json
-    query           Chirp
-    mov             rbx, rax
-    q_with          rbx, "author"      # single batched IN (...) query, zero N+1
-    q_order_by      rbx, "id", 1
-    q_paginate_json rbx, 50            # paginated JSON response with metadata
-end_fn</pre>
-      </div>
-    </section>
-
-    <section class="doc-sec" id="storage">
-      <div class="sec-kicker">Filesystem &amp; Object Storage</div>
-      <h2>Multi-Disk Storage &amp; Built-In Native S3 / R2 / MinIO Client</h2>
-      <p>Switch seamlessly between <code>public</code>, <code>local</code> (or any mounted path via <code>FILESYSTEM_ROOT</code>), <code>memory</code>, and <code>s3</code> via <code>FILESYSTEM_DISK</code>. The built-in <code>packages/storage/s3.s</code> driver implements full <strong>AWS Signature Version 4 (<code>AWS4-HMAC-SHA256</code>)</strong> over native OpenSSL 3.5 TLS 1.3 with zero external SDKs.</p>
-      <div class="code-window">
-        <div class="code-tabs"><div class="code-tab-list"><button class="code-tab active" type="button">S3 / Cloudflare R2 / Local Usage</button></div></div>
-        <pre class="code-body"># .env for Cloudflare R2, AWS S3, or MinIO:
-FILESYSTEM_DISK=s3
-AWS_ACCESS_KEY_ID=...
-AWS_SECRET_ACCESS_KEY=...
-AWS_DEFAULT_REGION=auto
-AWS_BUCKET=my-bucket
-AWS_ENDPOINT=https://&lt;account-id&gt;.r2.cloudflarestorage.com
-
-# CLI &amp; Assembly DSL:
-anvil storage:put reports/q4.json '{"ok":true}'
-anvil storage:get reports/q4.json
-anvil storage:delete reports/q4.json
-
-# In controllers:
-storage_write r12, r13, r14, r15       # writes to active disk (public/local/s3/memory)
-storage_get   r12, r13                 # returns (rax=ptr, rdx=len)</pre>
-      </div>
-    </section>
-
-    <section class="doc-sec" id="views">
-      <div class="sec-kicker">Frontend &amp; Templates</div>
-      <h2>AOT Machine-Code Templates &amp; Inertia.js v1/v2</h2>
-      <p>Use server-rendered <strong>Asmvel Templates</strong> (compiled ahead-of-time into native x86-64 machine code via <code>anvil view:cache</code>, written in 100% pure assembly) or build modern React/Vue/Svelte SPAs with the built-in <strong>Inertia.js v1/v2 server protocol</strong> (<code>packages/inertia</code>).</p>
-      <div class="code-window">
-        <div class="code-tabs"><div class="code-tab-list"><button class="code-tab active" type="button">Inertia.js Controller &amp; Protocol Spec</button></div></div>
-        <pre class="code-body"># Full Inertia.js v1/v2 spec automatically handled by packages/inertia:
-#  - Initial GET -&gt; HTML5 &lt;div id="app" data-page="..."&gt;&lt;/div&gt; + Vary: X-Inertia
-#  - X-Inertia: true -&gt; JSON Page Object + X-Inertia: true + Vary: X-Inertia
-#  - Stale X-Inertia-Version -&gt; 409 Conflict + X-Inertia-Location
-#  - X-Inertia-Partial-Component + X-Inertia-Partial-Data -&gt; filtered partial props
-#  - PUT/PATCH/DELETE 302 redirect -&gt; automatic 303 See Other (av_mw_inertia)
-
-controller_fn DashboardController_show
-    inertia_lit "Dashboard", "{\"user\":\"Alice\",\"plan\":\"bare-metal\"}"
-end_fn</pre>
-      </div>
-    </section>
-
-    <section class="doc-sec" id="protocols">
-      <div class="sec-kicker">Latest Standards Only</div>
-      <h2>HTTP/1.1, HTTP/2, HTTP/3 (QUIC) &amp; TLS 1.3 Post-Quantum</h2>
-      <p>Legacy TLS 1.0/1.1/1.2 is rejected. All modern standards are tested in CI (<strong>303/303</strong> checks + official HttpArena <strong>95/95</strong>):</p>
-      <div class="table-wrap">
-        <table>
-          <thead><tr><th>Spec</th><th>Capability</th></tr></thead>
-          <tbody>
-            <tr><td><strong>RFC 9114 / 9000 / 9204</strong></td><td>Native OpenSSL 3.5 HTTP/3 over QUICv1 + QPACK (<code>serve:h3</code> &amp; co-hosted on <code>serve:tls</code> with <code>Alt-Svc: h3</code>).</td></tr>
-            <tr><td><strong>RFC 9113 / 7541</strong></td><td>Full HTTP/2 (<code>h2</code> ALPN &amp; <code>h2c</code> prior knowledge) + 61-entry HPACK + Huffman for all routes &amp; gRPC.</td></tr>
-            <tr><td><strong>RFC 8446 / FIPS 203</strong></td><td>TLS 1.3 ONLY + Post-Quantum Hybrid <code>X25519MLKEM768</code> + ECDSA P-256 certs + HSTS preload.</td></tr>
-            <tr><td><strong>RFC 8878 / 7932 / 1952</strong></td><td><code>Accept-Encoding</code> q-value negotiation preferring <code>zstd</code> &gt; <code>br</code> &gt; <code>gzip</code>.</td></tr>
-            <tr><td><strong>RFC 9457 / 9530 / 8297</strong></td><td><code>application/problem+json</code> errors, SHA-NI <code>Repr-Digest: sha-256=:...:</code>, <code>103 Early Hints</code>, COOP/CORP.</td></tr>
-          </tbody>
-        </table>
-      </div>
-    </section>
-
-    <section class="doc-sec" id="rpc">
-      <div class="sec-kicker">RPC &amp; Microservices</div>
-      <h2>JSON-RPC 2.0 &amp; Native HTTP/2 gRPC + Protobuf v3</h2>
-      <p>Register RPC methods with <code>rpc_method</code> and gRPC unary services with <code>grpc_method</code>. Compatible with <code>k6/net/grpc</code>, <code>grpcurl</code>, <code>grpc-go</code>, and <code>tonic</code>.</p>
-    </section>
-
-    <section class="doc-sec" id="pal">
-      <div class="sec-kicker">Cross-Platform Runtime &amp; CI</div>
-      <h2>Platform Abstraction Layer (PAL) &amp; Embedded (&lt;64 KiB SRAM)</h2>
-      <p><code>packages/pal/targets/</code> isolates OS syscalls, filesystem ops, I/O polling (<code>epoll</code>, <code>kqueue</code>, <code>WSAPoll</code>, embedded weak HAL), clocks, and CSPRNG across all 7 targets—verified automatically on every push in <a href="https://github.com/Jordan-Hall/asmvel/actions" target="_blank" rel="noopener" style="color:var(--red);font-weight:600">GitHub Actions CI</a>.</p>
-    </section>
+  <main class="docs-article">
+    <div class="doc-crumb" id="docCrumb"></div>
+    <h1 id="docTitle"></h1>
+    <p class="doc-lead" id="docLead"></p>
+    <div id="docBody"></div>
+    <div class="doc-pager" id="docPager"></div>
   </main>
+
+  <aside class="docs-right">
+    <div class="toc-title">On This Page</div>
+    <div class="toc-list" id="tocList"></div>
+    <div class="toc-extras">
+      <a href="../packages/">API Reference (docs.rs) &rarr;</a>
+      <a href="../benchmarks/">Benchmark Report &rarr;</a>
+      <a href="../skills/">AI Diagnostics &amp; Skills &rarr;</a>
+      <a href="https://github.com/Jordan-Hall/asmvel" target="_blank" rel="noopener">Edit on GitHub &nearr;</a>
+    </div>
+  </aside>
 </div>
 
 <footer>
   <div class="footer-bottom" style="margin-top:0;padding-top:0;border-top:0">
-    <span><strong>Asmvel v0.1.0</strong> &middot; Documentation</span>
+    <span><strong>Asmvel v0.1.0</strong> &middot; Complete 14-Chapter Documentation</span>
     <span style="display:flex;gap:16px"><a href="../">Overview</a><a href="../benchmarks/">Benchmarks</a><a href="../packages/">Packages</a><a href="../skills/">AI &amp; Skills</a></span>
   </div>
 </footer>
 
+<script src="chapters.js"></script>
 <script src="../assets/site.js"></script>
 <script>
-const secs = [...document.querySelectorAll('section.doc-sec')];
-const links = [...document.querySelectorAll('.side-link')];
-const obs = new IntersectionObserver(es => {
-  es.forEach(e => {
-    if (e.isIntersecting) links.forEach(a => a.classList.toggle('active', a.getAttribute('href') === '#' + e.target.id));
+const ALIASES = {
+  install: 'installation',
+  dsl: 'assembly-dsl',
+  storage: 'storage-s3',
+  views: 'views-inertia',
+  rpc: 'async-rpc',
+  pal: 'platforms-ai'
+};
+
+const chapters = window.ASMVEL_DOCS || [];
+let currentSlug = chapters[0].slug;
+
+function renderSidebar(filter = '') {
+  const q = filter.trim().toLowerCase();
+  const groups = [];
+  const byGroup = new Map();
+  chapters.forEach(c => {
+    if (q && !(c.title + ' ' + c.lead + ' ' + c.group).toLowerCase().includes(q)) return;
+    if (!byGroup.has(c.group)) { byGroup.set(c.group, []); groups.push(c.group); }
+    byGroup.get(c.group).push(c);
   });
-}, { rootMargin: '-15% 0px -70% 0px' });
-secs.forEach(s => obs.observe(s));
+  document.getElementById('docsNav').innerHTML = groups.map(g => `
+    <div class="nav-group">
+      <div class="nav-group-title">${g}</div>
+      ${byGroup.get(g).map(c => `<a class="nav-link ${c.slug === currentSlug ? 'active' : ''}" href="#${c.slug}">${c.title}</a>`).join('')}
+    </div>`).join('');
+
+  const sel = document.getElementById('mobileSelect');
+  if (!filter) {
+    sel.innerHTML = chapters.map(c => `<option value="${c.slug}" ${c.slug === currentSlug ? 'selected' : ''}>${c.group} — ${c.title}</option>`).join('');
+  }
+}
+
+function loadChapter(rawSlug) {
+  const slug = ALIASES[rawSlug] || rawSlug;
+  const idx = Math.max(0, chapters.findIndex(c => c.slug === slug));
+  const ch = chapters[idx];
+  currentSlug = ch.slug;
+  document.title = `${ch.title} — Asmvel Docs`;
+  document.getElementById('docCrumb').textContent = `Docs / ${ch.group}`;
+  document.getElementById('docTitle').textContent = ch.title;
+  document.getElementById('docLead').textContent = ch.lead;
+  const body = document.getElementById('docBody');
+  body.innerHTML = ch.html;
+
+  // Syntax highlight & inject copy buttons
+  if (window.enhanceCodeWindows) window.enhanceCodeWindows(body);
+
+  // Build right-hand "On This Page" TOC
+  const headings = [...body.querySelectorAll('h2[id], h3[id]')];
+  document.getElementById('tocList').innerHTML = headings.map(h =>
+    `<a class="toc-link" href="#${ch.slug}" onclick="event.preventDefault();document.getElementById('${h.id}').scrollIntoView({behavior:'smooth'})">${h.textContent}</a>`
+  ).join('');
+
+  // Prev / Next cards
+  const prev = chapters[idx - 1];
+  const next = chapters[idx + 1];
+  document.getElementById('docPager').innerHTML = `
+    ${prev ? `<a class="pager-card" href="#${prev.slug}"><div class="pager-dir">&larr; Previous</div><div class="pager-title">${prev.title}</div></a>` : '<div></div>'}
+    ${next ? `<a class="pager-card next" href="#${next.slug}"><div class="pager-dir">Next &rarr;</div><div class="pager-title">${next.title}</div></a>` : '<div></div>'}`;
+
+  renderSidebar(document.getElementById('navFilter').value);
+  window.scrollTo({ top: 0, behavior: 'instant' });
+}
+
+document.getElementById('navFilter').addEventListener('input', e => renderSidebar(e.target.value));
+document.getElementById('mobileSelect').addEventListener('change', e => { location.hash = e.target.value; });
+window.addEventListener('hashchange', () => loadChapter(location.hash.replace(/^#/, '')));
+loadChapter(location.hash.replace(/^#/, '') || chapters[0].slug);
 </script>
 </body>
 </html>

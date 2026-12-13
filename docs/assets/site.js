@@ -1,7 +1,162 @@
-// Shared theme toggle, code tabs, installer switcher, and clipboard helpers
+// Shared theme toggle, syntax highlighter, copy buttons, Cmd+K search palette, tabs & installer
 (function () {
   const saved = localStorage.getItem('asmvel-theme');
   if (saved) document.documentElement.setAttribute('data-theme', saved);
+
+  const DOC_INDEX = [
+    { title: 'Installation & Quickstart', desc: 'Install pure-assembly anvil on Linux, macOS, Windows, or Embedded', slug: 'installation', tag: 'Docs' },
+    { title: 'Architecture & Request Lifecycle', desc: 'Prefork + epoll workers, bump arena, SHF_GNU_RETAIN sections, dead-stripping', slug: 'architecture', tag: 'Docs' },
+    { title: 'Anvil CLI & Generators', desc: 'build, serve:tls, view:cache, doc, package:install, ai:diagnose, nested make:*', slug: 'anvil-cli', tag: 'Docs' },
+    { title: 'Assembly DSL (asmvel.inc)', desc: 'controller_fn, action_fn, json_obj, route_group, validate, SysV ABI rules', slug: 'assembly-dsl', tag: 'Docs' },
+    { title: 'Routing & Middleware', desc: '6-level nested route_group, params {id}, api_resource, onion middleware, CORS', slug: 'routing', tag: 'Docs' },
+    { title: 'Requests, Bodies & JSON', desc: 'RFC 8259 DOM, SIMD JSON, form-urlencoded, multipart uploads, chunked bodies', slug: 'requests', tag: 'Docs' },
+    { title: 'HTTP/1.1, HTTP/2, HTTP/3 & TLS 1.3', desc: 'OpenSSL 3.5 QUICv1 + QPACK, ALPN h2, X25519MLKEM768, zstd/br/gzip, RFC 9457/9530', slug: 'protocols', tag: 'Docs' },
+    { title: 'Validation & Localization', desc: 'All 37 validation rules, custom rules, 422 JSON, lang/*.json & locale middleware', slug: 'validation', tag: 'Docs' },
+    { title: 'Asmvel ORM & Multi-Database', desc: 'SQLite WAL, pure-asm MySQL 8.4 & PostgreSQL SCRAM-SHA-256, eager loading, migrations', slug: 'orm', tag: 'Docs' },
+    { title: 'Authentication, Security & Crypto', desc: 'Argon2id RFC 9106, bcrypt, AES-256-CBC/HMAC, sessions, CSRF, gates, signed URLs', slug: 'auth-crypto', tag: 'Docs' },
+    { title: 'AOT Templates & Inertia.js v1/v2', desc: 'Pure x86-64 AOT view compiler (view:cache), directives, full Inertia server spec', slug: 'views-inertia', tag: 'Docs' },
+    { title: 'Storage & Native S3 / R2 Client', desc: 'public/local/memory/s3 disks, content-sniffed uploads, AWS SigV4 S3/R2/MinIO', slug: 'storage-s3', tag: 'Docs' },
+    { title: 'Queues, Events, Mail, Cache & RPC', desc: 'DB/Redis queues, scheduler, sync/queued events, SMTPS/STARTTLS, JSON-RPC 2.0 & gRPC', slug: 'async-rpc', tag: 'Docs' },
+    { title: 'Cross-Platform Runtime, AI & Packages', desc: 'All 7 live pure-assembly OS/ISA targets, Embedded <64K, ai:diagnose, direct GitHub', slug: 'platforms-ai', tag: 'Docs' }
+  ];
+
+  // Lightweight safe syntax highlighter for Asmvel .s, Bash/CLI, ENV/INI, HTML
+  window.highlightCode = function (pre) {
+    if (!pre || pre.dataset.hl === '1') return;
+    const raw = pre.textContent;
+    const esc = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    const lines = raw.split('\n').map(line => {
+      // Split comment at # (outside quotes)
+      let inQ = false, qCh = '', cIdx = -1;
+      for (let i = 0; i < line.length; i++) {
+        const ch = line[i];
+        if (inQ) {
+          if (ch === '\\') { i++; continue; }
+          if (ch === qCh) inQ = false;
+        } else if (ch === '"' || ch === "'") {
+          inQ = true; qCh = ch;
+        } else if (ch === '#' && (i === 0 || line[i - 1] === ' ' || line[i - 1] === '\t')) {
+          cIdx = i; break;
+        }
+      }
+      const codePart = cIdx >= 0 ? line.slice(0, cIdx) : line;
+      const cmtPart = cIdx >= 0 ? `<span class="tok-cmt">${esc(line.slice(cIdx))}</span>` : '';
+
+      // Tokenize strings first so keywords inside strings aren't recolored
+      const tokens = [];
+      let s = esc(codePart).replace(/(&quot;|")([^"\\]*(\\.[^"\\]*)*)(&quot;|")|(&#39;|')([^'\\]*(\\.[^'\\]*)*)(&#39;|')/g, m => {
+        const idx = tokens.push(`<span class="tok-str">${m}</span>`) - 1;
+        return `\x00S${idx}\x00`;
+      });
+
+      // Directives (.include, .globl, .section, .text, .rodata, .macro)
+      s = s.replace(/(^|\s)(\.(?:include|globl|section|text|rodata|bss|data|equ|macro|endm|weak|asciz|ascii|byte|quad|balign))\b/g, '$1<span class="tok-dir">$2</span>');
+      // Asmvel DSL & CLI commands
+      s = s.replace(/\b(controller_fn|action_fn|controller|end_fn|route_group|end_group|api_resource|route|model|belongs_to|has_many|command|listener|queued_listener|global_middleware|rpc_method|grpc_method|query|q_with|q_where|q_order_by|q_latest|q_limit|q_paginate_json|respond_json|respond_status|json_obj|json_begin|json_end|json_field_lit|json_field_str|json_field_int|json_field_bool|json_str|json_int|json_input|validate|param|input|file_upload|raw_body|abort_if_zero|problem_abort|early_hints|sse_begin|sse_event|cache_control|storage_write|storage_get|inertia_lit|inertia_render|strlit|cstr|fn_begin|pub|async|fn|func|class|public|function|return|let|if|else)\b/g, '<span class="tok-kw">$1</span>');
+      // Shell prompt & anvil/curl/git commands
+      s = s.replace(/(^|\s)(\$|anvil|curl|make|git|irm)\b/g, '$1<span class="tok-cmd">$2</span>');
+      // CPU Registers & x86-64/ARM64/RISC-V instructions
+      s = s.replace(/\b(rax|rbx|rcx|rdx|rsi|rdi|rbp|rsp|r8|r9|r10|r11|r12|r13|r14|r15|eax|ebx|ecx|edx|esi|edi|mov|lea|call|ret|push|pop|sub|add|cmp|test|jmp|jz|jnz|je|jne|syscall|svc|ecall)\b/g, '<span class="tok-reg">$1</span>');
+      // Numbers
+      s = s.replace(/\b(0x[0-9a-fA-F]+|\d+(?:\.\d+)?)\b/g, '<span class="tok-num">$1</span>');
+
+      s = s.replace(/\x00S(\d+)\x00/g, (_, i) => tokens[+i]);
+      return s + cmtPart;
+    });
+    pre.innerHTML = lines.join('\n');
+    pre.dataset.hl = '1';
+  };
+
+  window.enhanceCodeWindows = function (root) {
+    (root || document).querySelectorAll('.code-window').forEach(win => {
+      win.querySelectorAll('pre.code-body').forEach(pre => window.highlightCode(pre));
+      const bar = win.querySelector('.code-tabs');
+      if (bar && !bar.querySelector('.code-copy-inline') && !bar.querySelector('#symFilter')) {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'code-copy-inline';
+        btn.textContent = 'Copy';
+        btn.onclick = () => {
+          const active = win.querySelector('pre.code-pane.active') || win.querySelector('pre.code-body');
+          if (!active) return;
+          navigator.clipboard?.writeText(active.textContent);
+          btn.textContent = 'Copied';
+          btn.classList.add('copied');
+          setTimeout(() => { btn.textContent = 'Copy'; btn.classList.remove('copied'); }, 1200);
+        };
+        bar.appendChild(btn);
+      }
+    });
+  };
+
+  function getBasePath() {
+    const p = location.pathname;
+    if (/\/(docs|benchmarks|packages|skills)(\/|$)/.test(p)) return '../';
+    return './';
+  }
+
+  function setupCmdK() {
+    const actions = document.querySelector('.top-actions');
+    if (!actions) return;
+    const base = getBasePath();
+    const trigger = document.createElement('button');
+    trigger.type = 'button';
+    trigger.className = 'search-trigger';
+    trigger.innerHTML = '<span>Search docs &amp; packages</span><span class="search-kbd">&#8984;K</span>';
+    actions.insertBefore(trigger, actions.firstChild);
+
+    const backdrop = document.createElement('div');
+    backdrop.className = 'cmdk-backdrop';
+    backdrop.innerHTML = `
+      <div class="cmdk-modal" role="dialog" aria-modal="true">
+        <div class="cmdk-head">
+          <input class="cmdk-input" id="cmdkInput" type="search" placeholder="Search 14 docs guides, 20 packages, protocols, macros...">
+          <button class="btn-ghost" id="cmdkClose" type="button" style="padding:4px 8px;font-size:11.5px">ESC</button>
+        </div>
+        <div class="cmdk-list" id="cmdkList"></div>
+      </div>`;
+    document.body.appendChild(backdrop);
+
+    let items = DOC_INDEX.map(d => ({
+      title: d.title, desc: d.desc, tag: d.tag,
+      href: `${base}docs/#${d.slug}`
+    }));
+
+    fetch(`${base}registry/index.json`).then(r => r.json()).then(reg => {
+      (reg.packages || []).forEach(p => {
+        items.push({
+          title: `asmvel/${p.name}`,
+          desc: p.description,
+          tag: `${p.symbol_count} syms`,
+          href: `${base}packages/#pkg=${encodeURIComponent(p.name)}`
+        });
+      });
+    }).catch(() => {});
+
+    const input = backdrop.querySelector('#cmdkInput');
+    const list = backdrop.querySelector('#cmdkList');
+    const render = () => {
+      const q = (input.value || '').trim().toLowerCase();
+      const hits = items.filter(it => !q || (it.title + ' ' + it.desc + ' ' + it.tag).toLowerCase().includes(q)).slice(0, 14);
+      list.innerHTML = hits.length ? hits.map(it => `
+        <a class="cmdk-item" href="${it.href}">
+          <div><strong>${it.title}</strong><span>${it.desc}</span></div>
+          <span class="cmdk-tag">${it.tag}</span>
+        </a>`).join('') : '<div style="padding:18px;color:var(--fg-faint);font-size:13px">No matching docs or packages.</div>';
+      list.querySelectorAll('a').forEach(a => a.addEventListener('click', () => close()));
+    };
+    const open = () => { backdrop.classList.add('open'); input.value = ''; render(); setTimeout(() => input.focus(), 10); };
+    const close = () => backdrop.classList.remove('open');
+
+    trigger.onclick = open;
+    backdrop.querySelector('#cmdkClose').onclick = close;
+    backdrop.addEventListener('click', e => { if (e.target === backdrop) close(); });
+    input.addEventListener('input', render);
+    document.addEventListener('keydown', e => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); backdrop.classList.contains('open') ? close() : open(); }
+      else if (e.key === 'Escape' && backdrop.classList.contains('open')) close();
+    });
+  }
 
   document.addEventListener('DOMContentLoaded', () => {
     const tbtn = document.getElementById('themeBtn');
@@ -53,6 +208,9 @@
         document.querySelectorAll(`.code-pane[data-group="${g}"]`).forEach(p => p.classList.toggle('active', p.dataset.pane === t));
       };
     });
+
+    window.enhanceCodeWindows(document);
+    setupCmdK();
   });
 
   window.copyText = function (el, txt) {

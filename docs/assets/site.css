@@ -174,10 +174,26 @@ p code, li code, td code {
 .code-tab.active { color: #fff; border-bottom-color: var(--red); }
 .code-file-link { font: 12px/1 var(--mono); color: #a1a1aa; padding: 6px 8px; white-space: nowrap; }
 .code-file-link:hover { color: #fff; }
+/* Syntax Highlighting (Bun / Laravel Dark Code Theme) */
+.code-window { position: relative; }
+.code-copy-inline {
+  background: #27272a; color: #d4d4d8; border: 1px solid #3f3f46;
+  border-radius: 4px; padding: 4px 9px; font: 500 11.5px/1 var(--sans);
+  cursor: pointer; margin-left: auto;
+}
+.code-copy-inline:hover { background: #3f3f46; color: #fff; }
+.code-copy-inline.copied { background: var(--green); border-color: var(--green); color: #fff; }
 pre.code-body {
   margin: 0; padding: 18px 20px; overflow-x: auto;
-  font: 13px/1.62 var(--mono); color: #e4e4e7;
+  font: 13px/1.68 var(--mono); color: #e4e4e7; tab-size: 4;
 }
+.tok-cmt { color: #71717a; font-style: italic; }
+.tok-str { color: #86efac; }
+.tok-kw  { color: #ff6b63; font-weight: 600; }
+.tok-dir { color: #c084fc; font-weight: 500; }
+.tok-reg { color: #7dd3fc; }
+.tok-num { color: #fcd34d; }
+.tok-cmd { color: #38bdf8; font-weight: 600; }
 .code-pane { display: none; }
 .code-pane.active { display: block; }
 
@@ -204,10 +220,65 @@ tr.hl td:first-child { font-weight: 700; color: var(--red); }
 .badge.red { background: var(--red-soft); color: var(--red); border-color: var(--red-border); }
 .callout {
   border: 1px solid var(--border); border-left: 3px solid var(--red);
-  background: var(--bg-subtle); border-radius: 4px; padding: 15px 18px; margin: 20px 0;
+  background: var(--bg-subtle); border-radius: 5px; padding: 15px 18px; margin: 20px 0;
   font-size: 14px; color: var(--fg-muted);
 }
 .callout strong { color: var(--fg); }
+
+/* Callout Variants (Tip / Note / Warning) */
+.callout.tip { border-left-color: var(--green); background: var(--green-soft); }
+.callout.warn { border-left-color: var(--amber); background: color-mix(in srgb, var(--amber) 9%, var(--bg)); }
+.callout-title { font: 700 12px/1 var(--mono); text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 6px; color: var(--fg); }
+
+/* Universal Cmd+K Search Button & Modal */
+.search-trigger {
+  display: inline-flex; align-items: center; gap: 8px;
+  background: var(--bg-subtle); color: var(--fg-muted);
+  border: 1px solid var(--border); border-radius: 5px;
+  padding: 6px 10px; font: 500 12.5px/1 var(--sans); cursor: pointer;
+}
+.search-trigger:hover { border-color: var(--border-strong); color: var(--fg); }
+.search-kbd {
+  font: 600 10.5px/1 var(--mono); padding: 2px 5px; border-radius: 3px;
+  border: 1px solid var(--border-strong); background: var(--bg); color: var(--fg-faint);
+}
+.cmdk-backdrop {
+  position: fixed; inset: 0; z-index: 200;
+  background: rgba(9, 9, 11, 0.56); backdrop-filter: blur(4px);
+  display: none; align-items: flex-start; justify-content: center; padding: 90px 16px 24px;
+}
+.cmdk-backdrop.open { display: flex; }
+.cmdk-modal {
+  width: 100%; max-width: 620px; background: var(--bg);
+  border: 1px solid var(--border-strong); border-radius: 10px;
+  box-shadow: 0 24px 64px -16px rgba(0, 0, 0, 0.45); overflow: hidden;
+}
+.cmdk-head {
+  display: flex; align-items: center; gap: 10px; padding: 14px 16px;
+  border-bottom: 1px solid var(--border);
+}
+.cmdk-input {
+  flex: 1; border: 0; outline: none; background: transparent;
+  color: var(--fg); font: 15px/1.2 var(--sans);
+}
+.cmdk-list { max-height: 420px; overflow-y: auto; padding: 8px; }
+.cmdk-item {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  padding: 10px 12px; border-radius: 6px; cursor: pointer;
+}
+.cmdk-item:hover, .cmdk-item.active { background: var(--bg-subtle); }
+.cmdk-item strong { display: block; font-size: 14px; color: var(--fg); }
+.cmdk-item span { display: block; font-size: 12.5px; color: var(--fg-muted); }
+.cmdk-tag { font: 600 10.5px/1 var(--mono); color: var(--red); background: var(--red-soft); padding: 3px 6px; border-radius: 3px; white-space: nowrap; }
+
+/* Metric Tabs (Hero & Benchmarks) */
+.metric-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 16px; }
+.metric-tab {
+  background: var(--bg-subtle); border: 1px solid var(--border); border-radius: 4px;
+  padding: 6px 11px; font: 500 12px/1 var(--mono); color: var(--fg-muted); cursor: pointer;
+}
+.metric-tab:hover { color: var(--fg); border-color: var(--border-strong); }
+.metric-tab.active { background: var(--fg); color: var(--bg); border-color: var(--fg); font-weight: 600; }
 
 /* Metric Bars (Bun / Laravel Blog Style) */
 .chart-card {
@@ -219,16 +290,17 @@ tr.hl td:first-child { font-weight: 700; color: var(--red); }
 }
 .chart-head h3 { margin: 0; font-size: 15px; font-weight: 700; letter-spacing: -0.015em; }
 .chart-head span { font: 12px/1 var(--mono); color: var(--fg-faint); }
-.bar-row { margin-bottom: 12px; }
+.bar-row { margin-bottom: 13px; }
 .bar-row:last-child { margin-bottom: 0; }
-.bar-label { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; font-size: 13px; margin-bottom: 5px; }
-.bar-label strong { font-weight: 600; }
-.bar-label .sub { color: var(--fg-faint); font-size: 12px; margin-left: 6px; font-weight: 400; }
-.bar-label .val { font-family: var(--mono); font-size: 12.5px; color: var(--fg-muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.bar-label { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; font-size: 13px; margin-bottom: 5px; }
+.bar-label strong { font-weight: 600; color: var(--fg); }
+.bar-label span, .bar-label .sub { color: var(--fg-faint); font-size: 11.5px; font-family: var(--mono); font-weight: 400; }
+.bar-val { font-family: var(--mono); font-size: 12px; color: var(--fg-muted); font-variant-numeric: tabular-nums; margin-top: 4px; text-align: right; font-weight: 600; }
 .bar-label.is-asmvel strong, .bar-label.is-asmvel .val { color: var(--red); font-weight: 700; }
-.bar-track { height: 11px; background: var(--bg-subtle); border: 1px solid var(--border); border-radius: 2px; overflow: hidden; }
-.bar-fill { height: 100%; background: var(--border-strong); transition: width 0.3s ease; }
-.bar-fill.is-asmvel { background: var(--red); }
+.bar-track { height: 11px; background: var(--bg-subtle); border: 1px solid var(--border); border-radius: 3px; overflow: hidden; }
+.bar-fill { height: 100%; background: var(--border-strong); transition: width 0.3s ease; border-radius: 2px; }
+.bar-fill.is-asmvel, .bar-fill.is-asm { background: var(--red); }
+.bar-fill.is-asm2 { background: #fb7185; }
 .bar-fill.is-rust { background: #ea580c; }
 .bar-fill.is-go { background: #0284c7; }
 .bar-fill.is-dyn { background: #71717a; }
