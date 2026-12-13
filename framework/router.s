@@ -13,12 +13,17 @@
 .bss
 .balign 16
 pipe_list: .skip MAX_PIPE * 8
+allow_buf: .skip 128
+stat_buf:  .skip 144
+etag_buf:  .skip 64
+lm_buf:    .skip 48
 
 .data
 .balign 8
 pipe_n:     .quad 0
 pipe_i:     .quad 0
 path_found: .quad 0
+allow_len:  .quad 0
 .globl av_current_route
 av_current_route: .quad 0
 
@@ -68,7 +73,98 @@ router_reset:
     mov [rip + pipe_n], rax
     mov [rip + pipe_i], rax
     mov [rip + path_found], rax
+    mov [rip + allow_len], rax
     mov [rip + av_current_route], rax
+    ret
+
+# Append method C string rdi to allow_buf if not already present (comma-separated)
+allow_add:
+    push rbx
+    push r12
+    push r13
+    mov rbx, rdi
+    call av_strlen
+    mov r12, rax
+    mov r13, [rip + allow_len]
+    # check if already in allow_buf
+    test r13, r13
+    jz 1f
+    lea rdi, [rip + allow_buf]
+    mov rsi, r13
+    mov rdx, rbx
+    mov rcx, r12
+    call av_find
+    test rax, rax
+    jns 9f
+1:  lea rax, [r13 + r12 + 3]
+    cmp rax, 127
+    jae 9f
+    lea rdi, [rip + allow_buf]
+    add rdi, r13
+    test r13, r13
+    jz 2f
+    mov byte ptr [rdi], ','
+    mov byte ptr [rdi + 1], ' '
+    add rdi, 2
+    add r13, 2
+2:  mov rsi, rbx
+    mov rcx, r12
+    rep movsb
+    add r13, r12
+    mov byte ptr [rdi], 0
+    mov [rip + allow_len], r13
+9:  pop r13
+    pop r12
+    pop rbx
+    ret
+
+# Collect all allowed HTTP methods for path (rdi, rsi) into allow_buf (plus HEAD if GET, plus OPTIONS)
+collect_allowed_methods:
+    push rbx
+    push r12
+    push r13
+    push r14
+    push r15
+    mov r12, rdi
+    mov r13, rsi
+    mov qword ptr [rip + allow_len], 0
+    cmp r13, 1
+    jbe 0f
+    cmp byte ptr [r12 + r13 - 1], '/'
+    jne 0f
+    dec r13
+0:  lea rbx, [rip + __start_asmvel_routes]
+    lea r14, [rip + __stop_asmvel_routes]
+1:  cmp rbx, r14
+    jae 3f
+    call av_params_clear
+    mov rdi, [rbx + ROUTE_PATH]
+    mov rsi, r12
+    mov rdx, r13
+    call match_pattern
+    test eax, eax
+    jz 2f
+    mov rdi, [rbx + ROUTE_METHOD]
+    call allow_add
+    mov rdi, [rbx + ROUTE_METHOD]
+    cstr rsi, "GET"
+    call strcmp@PLT
+    test eax, eax
+    jnz 2f
+    cstr rdi, "HEAD"
+    call allow_add
+2:  add rbx, ROUTE_SIZE
+    jmp 1b
+3:  cmp qword ptr [rip + allow_len], 0
+    je 4f
+    cstr rdi, "OPTIONS"
+    call allow_add
+4:  call av_params_clear
+    pop r15
+    pop r14
+    pop r13
+    pop r12
+    pop rbx
     ret
 # rax = 1 if pattern (C string rdi) matches path (rsi,rdx); captures params
 match_pattern:
@@ -304,15 +400,62 @@ av_dispatch_request:
     pop rbx
     ret
 
-# No route matched: 405, a file from public/, or 404
+# No route matched: OPTIONS *, OPTIONS <path>, 405+Allow, static file (with ETag/304/Range), or 404
 route_fallback:
     push rbx
     push r12
     push r13
+    push r14
+    push r15
+    sub rsp, 32                       # [0] file_ptr, [8] file_len, [16] range_start, [24] range_end
+    # RFC 9110 §9.3.7: OPTIONS * HTTP/1.1 -> 200 OK + Allow
+    cmp qword ptr [rip + av_req_asterisk], 0
+    je .Lrf_not_star
+    call av_method
+    mov rdi, rax
+    mov rsi, rdx
+    cstr rdx, "OPTIONS"
+    call av_streq_cstr
+    test eax, eax
+    jz 8f
+    mov edi, 200
+    call av_status
+    cstr rdi, "Allow"
+    strlit rsi, rdx, "GET, HEAD, POST, PUT, PATCH, DELETE, OPTIONS"
+    call av_add_header
+    jmp 9f
+.Lrf_not_star:
     cmp qword ptr [rip + path_found], 0
     je 1f
+    # Collect Allow header for this path
+    call av_path
+    mov rdi, rax
+    mov rsi, rdx
+    call collect_allowed_methods
+    # Non-CORS OPTIONS on a valid route -> 204 No Content + Allow (RFC 9110 §9.3.7)
+    call av_method
+    mov rdi, rax
+    mov rsi, rdx
+    cstr rdx, "OPTIONS"
+    call av_streq_cstr
+    test eax, eax
+    jz .Lrf_405
+    mov edi, 204
+    call av_status
+    cstr rdi, "Allow"
+    lea rsi, [rip + allow_buf]
+    mov rdx, [rip + allow_len]
+    call av_add_header
+    jmp 9f
+.Lrf_405:
     mov edi, 405
     call av_abort
+    cmp qword ptr [rip + allow_len], 0
+    je 9f
+    cstr rdi, "Allow"
+    lea rsi, [rip + allow_buf]
+    mov rdx, [rip + allow_len]
+    call av_add_header
     jmp 9f
 1:  call av_method
     mov rdi, rax
@@ -328,9 +471,16 @@ route_fallback:
     mov r12, rdx
     cmp r12, 1
     jbe 8f
+    # Reject traversal: "..", "%2e", "%2E", "\\"
     mov rdi, rbx
     mov rsi, r12
     strlit rdx, rcx, ".."
+    call av_find
+    test rax, rax
+    jns 8f
+    mov rdi, rbx
+    mov rsi, r12
+    strlit rdx, rcx, "\\"
     call av_find
     test rax, rax
     jns 8f
@@ -341,27 +491,92 @@ route_fallback:
     mov rsi, r12
     call av_sb_mem
     call av_sb_finish
-    mov r13, rax
+    mov r13, rax                      # disk path
+    # stat() for ETag + Last-Modified
+    mov eax, SYS_stat
+    mov rdi, r13
+    lea rsi, [rip + stat_buf]
+    syscall
+    test rax, rax
+    js 8f
+    # Ensure regular file ((st_mode & 0170000) == 0100000)
+    mov eax, [rip + stat_buf + 24]
+    and eax, 0170000
+    cmp eax, 0100000
+    jne 8f
+    # Build ETag: "<mtime>-<size>"
+    call av_sb_reset
+    mov dil, '"'
+    call av_sb_char
+    mov rdi, [rip + stat_buf + 88]    # st_mtime
+    call av_sb_int
+    mov dil, '-'
+    call av_sb_char
+    mov rdi, [rip + stat_buf + 48]    # st_size
+    call av_sb_int
+    mov dil, '"'
+    call av_sb_char
+    call av_sb_finish
+    mov r14, rax                      # etag ptr
+    mov r15, rdx                      # etag len
+    cstr rdi, "ETag"
+    mov rsi, r14
+    mov rdx, r15
+    call av_add_header
+    # Last-Modified
+    mov rdi, [rip + stat_buf + 88]
+    lea rsi, [rip + lm_buf]
+    call av_http_date
+    cstr rdi, "Last-Modified"
+    lea rsi, [rip + lm_buf]
+    mov rdx, rax
+    call av_add_header
+    cstr rdi, "Accept-Ranges"
+    strlit rsi, rdx, "bytes"
+    call av_add_header
+    # RFC 9110 §13.1.2: If-None-Match -> 304 Not Modified
+    cstr rdi, "If-None-Match"
+    call av_header
+    test rax, rax
+    jz .Lrf_read_file
     mov rdi, rax
+    mov rsi, rdx
+    mov rdx, r14
+    mov rcx, r15
+    call av_streq
+    test eax, eax
+    jnz .Lrf_304
+    cstr rdi, "If-None-Match"
+    call av_header
+    cmp rdx, 1
+    jne .Lrf_read_file
+    cmp byte ptr [rax], '*'
+    jne .Lrf_read_file
+.Lrf_304:
+    mov edi, 304
+    call av_status
+    jmp 9f
+.Lrf_read_file:
+    mov rdi, r13
     call av_read_file
     test rax, rax
     jz 8f
-    mov rdi, rax
-    mov rsi, rdx
-    call av_out
+    mov [rsp], rax                    # file_ptr
+    mov [rsp + 8], rdx                # file_len
+    # MIME & security headers
     mov rdi, r13
     call mime_for
     mov r13, rax
     lea rcx, [rip + mt_svg]           # user uploads: never serve active
     cmp rax, rcx                      # content (SVG, HTML, JS) inline
-    je 2f
+    je 22f
     lea rcx, [rip + mt_html]
     cmp rax, rcx
-    je 2f
+    je 22f
     lea rcx, [rip + mt_js]
     cmp rax, rcx
     jne 3f
-2:  mov rdi, rbx
+22: mov rdi, rbx
     mov rsi, r12
     cstr rdx, "/storage/"
     call av_starts_with
@@ -373,16 +588,136 @@ route_fallback:
     call av_add_header
 3:  mov rdi, r13
     call av_content_type
-    strlit rsi, rdx, "nosniff"
-    cstr rdi, "X-Content-Type-Options"
-    call av_add_header
     strlit rsi, rdx, "public, max-age=3600"
     cstr rdi, "Cache-Control"
     call av_add_header
+    # RFC 9110 §14.2: Range: bytes=start-end -> 206 Partial Content / 416
+    cstr rdi, "Range"
+    call av_header
+    test rax, rax
+    jz .Lrf_full
+    mov r14, rax
+    mov r15, rdx
+    mov rdi, r14
+    mov rsi, r15
+    cstr rdx, "bytes="
+    call av_starts_with
+    test eax, eax
+    jz .Lrf_full
+    add r14, 6
+    sub r15, 6
+    mov rdi, r14
+    mov rsi, r15
+    strlit rdx, rcx, "-"
+    call av_find
+    test rax, rax
+    js .Lrf_full
+    mov rbx, rax                      # dash offset
+    mov r12, [rsp + 8]                # total file_len
+    test r12, r12
+    jz .Lrf_416
+    test rbx, rbx
+    jz .Lrf_suffix_range
+    # bytes=start-[end]
+    mov rdi, r14
+    mov rsi, rbx
+    call av_atoi
+    test edx, edx
+    jz .Lrf_416
+    mov [rsp + 16], rax               # start
+    lea rcx, [rbx + 1]
+    cmp rcx, r15
+    jae 31f
+    lea rdi, [r14 + rbx + 1]
+    mov rsi, r15
+    sub rsi, rbx
+    dec rsi
+    call av_atoi
+    test edx, edx
+    jz .Lrf_416
+    mov [rsp + 24], rax               # end
+    jmp 32f
+31: lea rax, [r12 - 1]
+    mov [rsp + 24], rax
+    jmp 32f
+.Lrf_suffix_range:
+    # bytes=-N (last N bytes)
+    lea rdi, [r14 + 1]
+    lea rsi, [r15 - 1]
+    call av_atoi
+    test edx, edx
+    jz .Lrf_416
+    test rax, rax
+    jle .Lrf_416
+    cmp rax, r12
+    jbe 311f
+    mov rax, r12
+311: mov rcx, r12
+    sub rcx, rax
+    mov [rsp + 16], rcx               # start = total - N
+    lea rax, [r12 - 1]
+    mov [rsp + 24], rax               # end = total - 1
+32: mov rax, [rsp + 16]               # start
+    mov rdx, [rsp + 24]               # end
+    cmp rax, r12
+    jae .Lrf_416
+    cmp rdx, r12
+    jb 33f
+    lea rdx, [r12 - 1]
+    mov [rsp + 24], rdx
+33: cmp rax, rdx
+    ja .Lrf_416
+    mov edi, 206
+    call av_status
+    # Content-Range: bytes start-end/total
+    call av_sb_reset
+    cstr rdi, "bytes "
+    call av_sb_cstr
+    mov rdi, [rsp + 16]
+    call av_sb_int
+    mov dil, '-'
+    call av_sb_char
+    mov rdi, [rsp + 24]
+    call av_sb_int
+    mov dil, '/'
+    call av_sb_char
+    mov rdi, r12
+    call av_sb_int
+    call av_sb_finish
+    cstr rdi, "Content-Range"
+    mov rsi, rax
+    call av_add_header
+    mov rdi, [rsp]
+    add rdi, [rsp + 16]
+    mov rsi, [rsp + 24]
+    sub rsi, [rsp + 16]
+    inc rsi
+    call av_out
+    jmp 9f
+.Lrf_416:
+    mov edi, 416
+    call av_status
+    call av_sb_reset
+    cstr rdi, "bytes */"
+    call av_sb_cstr
+    mov rdi, [rsp + 8]
+    call av_sb_int
+    call av_sb_finish
+    cstr rdi, "Content-Range"
+    mov rsi, rax
+    call av_add_header
+    jmp 9f
+.Lrf_full:
+    mov rdi, [rsp]
+    mov rsi, [rsp + 8]
+    call av_out
     jmp 9f
 8:  mov edi, 404
     call av_abort
-9:  pop r13
+9:  add rsp, 32
+    pop r15
+    pop r14
+    pop r13
     pop r12
     pop rbx
     ret
