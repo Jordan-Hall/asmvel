@@ -391,6 +391,22 @@ av_serve:
     lea r10, [rip + one]
     mov r8d, 4
     syscall
+    # Inherit TCP_NODELAY onto every accepted socket automatically (saves 1 syscall/accept!)
+    mov eax, SYS_setsockopt
+    mov rdi, rbx
+    mov esi, 6                        # IPPROTO_TCP
+    mov edx, 1                        # TCP_NODELAY
+    lea r10, [rip + one]
+    mov r8d, 4
+    syscall
+    # TCP_DEFER_ACCEPT: wake worker only when HTTP request bytes arrive (best-effort)
+    mov eax, SYS_setsockopt
+    mov rdi, rbx
+    mov esi, 6                        # IPPROTO_TCP
+    mov edx, 9                        # TCP_DEFER_ACCEPT
+    lea r10, [rip + one]
+    mov r8d, 4
+    syscall
     # sockaddr_in
     mov word ptr [rsp], 2
     mov eax, r13d
@@ -703,14 +719,7 @@ worker_loop:
     jmp .Lwl_accept
 .Lwl_acc_add:
     mov r12, rax                      # slot
-    # set TCP_NODELAY, SO_RCVTIMEO, SO_SNDTIMEO
-    mov eax, SYS_setsockopt
-    mov rdi, rbp
-    mov esi, 6
-    mov edx, 1
-    lea r10, [rip + one]
-    mov r8d, 4
-    syscall
+    # TCP_NODELAY is already inherited from listen_fd; only set SO_RCVTIMEO / SO_SNDTIMEO
     mov eax, SYS_setsockopt
     mov rdi, rbp
     mov esi, 1
@@ -753,7 +762,10 @@ worker_loop:
     mov eax, [rbx + 8]
     mov [rip + peer_ip], rax
     mov byte ptr [rip + peer_buf], 0  # invalidate cached peer string
-    # RFC 9113 §3.3 h2c prior knowledge detection on fresh connections (peek "PRI ")
+    # RFC 9113 §3.3 h2c prior knowledge detection on fresh connections (only when HTTP/2 is linked!)
+    mov rax, [rip + av_h2_serve_conn@GOTPCREL]
+    test rax, rax
+    jz .Lwl_h1_start
     cmp qword ptr [rbx + 24], 0
     jne .Lwl_h1_start
     mov eax, [rbx + 12]
@@ -772,8 +784,6 @@ worker_loop:
     cmp dword ptr [rsp + 24], 0x20495250  # "PRI "
     jne .Lwl_h1_start
     mov rax, [rip + av_h2_serve_conn@GOTPCREL]
-    test rax, rax
-    jz .Lwl_h1_start
     mov rdi, rbp
     xor esi, esi                      # plaintext h2c
     xor edx, edx                      # preface not yet consumed

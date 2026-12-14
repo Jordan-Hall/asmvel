@@ -30,6 +30,8 @@ codecs_probed:  .quad 0
 fn_zstd_cctx:   .quad 0               # ZSTD_CCtx*
 fn_zstd_comp:   .quad 0               # ZSTD_compressCCtx
 fn_br_comp:     .quad 0               # BrotliEncoderCompress
+fn_ldef_ctx:    .quad 0               # libdeflate_compressor*
+fn_ldef_gzip:   .quad 0               # libdeflate_gzip_compress
 
 .section .rodata
 enc_name_gzip:  .asciz "gzip"
@@ -69,15 +71,36 @@ probe_modern_codecs:
     mov esi, RTLD_LAZY
     call dlopen@PLT
     test rax, rax
-    jz 8f
+    jz 3f
     mov rdi, rax
     cstr rsi, "BrotliEncoderCompress"
     call dlsym@PLT
     mov [rip + fn_br_comp], rax
+3:  # 3) Try libdeflate.so.0 (2.5x-3.5x faster RFC 1952 gzip than stock libz!)
+    cstr rdi, "libdeflate.so.0"
+    mov esi, RTLD_LAZY
+    call dlopen@PLT
+    test rax, rax
+    jz 8f
+    mov rbx, rax
+    mov rdi, rbx
+    cstr rsi, "libdeflate_alloc_compressor"
+    call dlsym@PLT
+    test rax, rax
+    jz 8f
+    mov edi, 1                        # level 1 = ultra-fast SIMD RFC 1952 gzip
+    call rax
+    test rax, rax
+    jz 8f
+    mov [rip + fn_ldef_ctx], rax
+    mov rdi, rbx
+    cstr rsi, "libdeflate_gzip_compress"
+    call dlsym@PLT
+    mov [rip + fn_ldef_gzip], rax
 8:  pop rbx
 9:  ret
 
-# Compress (rdi, rsi) with RFC 1952 gzip via persistent z_stream -> rax = len (or 0 on fail)
+# Compress (rdi, rsi) with RFC 1952 gzip via libdeflate (fast path) or persistent z_stream -> rax = len (or 0)
 .globl av_gzip_compress
 av_gzip_compress:
     push rbx
@@ -85,6 +108,29 @@ av_gzip_compress:
     sub rsp, 8
     mov rbx, rdi
     mov r12, rsi
+    cmp qword ptr [rip + codecs_probed], 0
+    jne .Lgz_chk_ldef
+    call probe_modern_codecs
+.Lgz_chk_ldef:
+    mov rax, [rip + fn_ldef_gzip]
+    test rax, rax
+    jz .Lgz_zlib
+    mov rdi, [rip + fn_ldef_ctx]
+    test rdi, rdi
+    jz .Lgz_zlib
+    # size_t libdeflate_gzip_compress(compressor, in, in_nbytes, out, out_nbytes_avail)
+    mov rsi, rbx
+    mov rdx, r12
+    lea rcx, [rip + av_gzip_buf]
+    mov r8d, GZIP_CAP
+    call rax
+    test rax, rax
+    jz 8f
+    add rsp, 8
+    pop r12
+    pop rbx
+    ret
+.Lgz_zlib:
     cmp qword ptr [rip + gzip_ready], 0
     jne 1f
     lea rdi, [rip + z_stream]
@@ -380,6 +426,15 @@ av_compress_negotiate:
     test rax, rax
     jns 0f
     mov qword ptr [rip + gzip_mode], 1
+    cstr rdi, "COMPRESS_ENABLED"
+    call av_env
+    test rdx, rdx
+    jz .Lcn_chk_gr
+    cmp byte ptr [rax], '0'
+    je 10f
+    cmp byte ptr [rax], 'f'
+    je 10f
+.Lcn_chk_gr:
     cstr rdi, "GZIP_RESPONSES"
     call av_env
     test rdx, rdx

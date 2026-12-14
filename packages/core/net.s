@@ -96,8 +96,17 @@ av_tcp_connect:
     mov edx, [r15 + 16]               # ai_addrlen
     syscall
     test rax, rax
-    jz 5f
-    mov eax, SYS_close
+    jnz 39f
+    # Enable TCP_QUICKACK to eliminate delayed-ACK latency spikes on DB/RPC round-trips
+    mov eax, SYS_setsockopt
+    mov rdi, rbx
+    mov esi, 6                        # IPPROTO_TCP
+    mov edx, 12                       # TCP_QUICKACK
+    lea r10, [rsp + 72]
+    mov r8d, 4
+    syscall
+    jmp 5f
+39: mov eax, SYS_close
     mov rdi, rbx
     syscall
     mov rbx, -1

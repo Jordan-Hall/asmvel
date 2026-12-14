@@ -3,7 +3,21 @@
 # ============================================================================
 .include "asmvel.inc"
 
+.ifdef AV_TINY
+.equ MAX_PIPE, 16
+.equ ROUTE_HT_CAP, 32
+.equ ROUTE_HT_MASK, 31
+.else
+.ifdef AV_EMBEDDED
+.equ MAX_PIPE, 32
+.equ ROUTE_HT_CAP, 64
+.equ ROUTE_HT_MASK, 63
+.else
 .equ MAX_PIPE, 64
+.equ ROUTE_HT_CAP, 512
+.equ ROUTE_HT_MASK, 511
+.endif
+.endif
 
 .weak __start_asmvel_routes
 .weak __stop_asmvel_routes
@@ -16,6 +30,8 @@
 .balign 16
 pipe_list: .skip MAX_PIPE * 8
 allow_buf: .skip 128
+.balign 16
+route_ht:  .skip ROUTE_HT_CAP * 8     # O(1) FNV-1a open-addressed table of static routes
 
 .data
 .balign 8
@@ -23,6 +39,7 @@ pipe_n:     .quad 0
 pipe_i:     .quad 0
 path_found: .quad 0
 allow_len:  .quad 0
+route_ht_ready: .quad 0
 .globl av_current_route
 av_current_route: .quad 0
 
@@ -188,6 +205,72 @@ match_pattern:
     pop rbx
     ret
 
+# FNV-1a hash of (method_first_byte in dil, path ptr in rsi, path len in rdx) -> rax
+route_hash:
+    movabs rax, 0xcbf29ce484222325
+    movabs r8,  0x100000001b3
+    movzx ecx, dil
+    xor rax, rcx
+    imul rax, r8
+    xor r9d, r9d
+1:  cmp r9, rdx
+    jae 2f
+    movzx ecx, byte ptr [rsi + r9]
+    xor rax, rcx
+    imul rax, r8
+    inc r9
+    jmp 1b
+2:  ret
+
+# Lazily build the 512-slot O(1) static route hash table (routes without '{')
+router_build_ht:
+    push rbx
+    push r12
+    push r13
+    push r14
+    sub rsp, 8
+    mov qword ptr [rip + route_ht_ready], 1
+    lea rbx, [rip + __start_asmvel_routes]
+    lea r12, [rip + __stop_asmvel_routes]
+1:  cmp rbx, r12
+    jae 9f
+    mov r13, [rbx + ROUTE_PATH]
+    # Check for '{' (dynamic param route -> skip from static HT) and measure length
+    xor r14d, r14d
+2:  movzx eax, byte ptr [r13 + r14]
+    test al, al
+    jz 3f
+    cmp al, '{'
+    je 6f
+    inc r14
+    jmp 2b
+3:  # Hash static route by (method[0], path, path_len) and insert into first empty slot
+    mov rax, [rbx + ROUTE_METHOD]
+    movzx edi, byte ptr [rax]
+    mov rsi, r13
+    mov rdx, r14
+    call route_hash
+    and eax, ROUTE_HT_MASK
+    lea rcx, [rip + route_ht]
+    xor edx, edx
+4:  cmp edx, ROUTE_HT_CAP
+    jae 6f
+    cmp qword ptr [rcx + rax*8], 0
+    je 5f
+    inc eax
+    and eax, ROUTE_HT_MASK
+    inc edx
+    jmp 4b
+5:  mov [rcx + rax*8], rbx
+6:  add rbx, ROUTE_SIZE
+    jmp 1b
+9:  add rsp, 8
+    pop r14
+    pop r13
+    pop r12
+    pop rbx
+    ret
+
 # rax = matching route entry or 0   <- av_route_match(rdi,rsi = method, rdx,rcx = path)
 .globl av_route_match
 av_route_match:
@@ -197,7 +280,7 @@ av_route_match:
     push r14
     push r15
     push rbp
-    sub rsp, 8
+    sub rsp, 24                       # [0]=candidate route ptr (16-byte aligned!)
     mov r12, rdi
     mov r13, rsi
     mov r14, rdx
@@ -209,7 +292,47 @@ av_route_match:
     cmp byte ptr [r14 + r15 - 1], '/'
     jne 1f
     dec r15
-1:  lea rbx, [rip + __start_asmvel_routes]
+1:  # O(1) static route hash lookup first (0 param clearing, 0 linear scan!)
+    cmp qword ptr [rip + route_ht_ready], 0
+    jne 10f
+    call router_build_ht
+10: test r13, r13
+    jz 19f
+    movzx edi, byte ptr [r12]
+    mov rsi, r14
+    mov rdx, r15
+    call route_hash
+    and eax, ROUTE_HT_MASK
+    mov ebp, eax                      # slot index
+    xor ebx, ebx                      # probe count
+11: cmp ebx, ROUTE_HT_CAP
+    jae 19f
+    lea rcx, [rip + route_ht]
+    mov rax, [rcx + rbp*8]
+    test rax, rax
+    jz 19f                            # empty slot -> not a static route; fall back to dynamic scan
+    mov [rsp], rax
+    mov rdi, r14
+    mov rsi, r15
+    mov rdx, [rax + ROUTE_PATH]
+    call av_streq_cstr
+    test eax, eax
+    jz 12f
+    mov qword ptr [rip + path_found], 1
+    mov rcx, [rsp]
+    mov rdi, r12
+    mov rsi, r13
+    mov rdx, [rcx + ROUTE_METHOD]
+    call av_streq_cstr
+    test eax, eax
+    jz 12f
+    mov rax, [rsp]
+    jmp 9f
+12: inc ebp
+    and ebp, ROUTE_HT_MASK
+    inc ebx
+    jmp 11b
+19: lea rbx, [rip + __start_asmvel_routes]
     lea rbp, [rip + __stop_asmvel_routes]
 2:  cmp rbx, rbp
     jae 8f
@@ -243,7 +366,7 @@ av_route_match:
     jmp 9f
 8:  call av_params_clear
     xor eax, eax
-9:  add rsp, 8
+9:  add rsp, 24
     pop rbp
     pop r15
     pop r14
@@ -284,15 +407,33 @@ av_dispatch_request:
     push rbx
     push r12
     push r13
-    # form method spoofing: POST with _method=PUT|PATCH|DELETE
+    # form method spoofing: POST with _method=PUT|PATCH|DELETE (skip JSON & binary API POSTs!)
     call av_method
+    cmp rdx, 4
+    jne 2f
+    cmp dword ptr [rax], 0x54534f50   # "POST"
+    jne 2f
+    cstr rdi, "Content-Type"
+    call av_header
+    test rax, rax
+    jz 20f
+    cmp rdx, 16
+    jb 20f
     mov rdi, rax
     mov rsi, rdx
-    cstr rdx, "POST"
-    call av_streq_cstr
+    cstr rdx, "application/json"
+    call av_starts_with
     test eax, eax
-    jz 2f
-    cstr rdi, "_method"
+    jnz 2f                            # JSON API POST never uses HTML _method spoofing
+    cstr rdi, "Content-Type"
+    call av_header
+    mov rdi, rax
+    mov rsi, rdx
+    cstr rdx, "application/octet-stream"
+    call av_starts_with
+    test eax, eax
+    jnz 2f                            # Binary POST (e.g. /echo) never uses _method spoofing
+20: cstr rdi, "_method"
     call av_input
     test rax, rax
     jz 2f

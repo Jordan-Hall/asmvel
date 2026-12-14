@@ -75,6 +75,7 @@ req_query_l:   .quad 0
 req_body_p:    .quad 0
 req_body_l:    .quad 0
 req_hdr_n:     .quad 0
+req_hdr_flags: .quad 0                # bit0=Accept-Encoding, bit1=Want-Repr-Digest
 req_param_n:   .quad 0
 carry_off:     .quad 0
 carry_l:       .quad 0
@@ -99,6 +100,13 @@ json_ctype:    .asciz "application/json"
 crlf4:         .ascii "\r\n\r\n"
 cont_100:      .ascii "HTTP/1.1 100 Continue\r\n\r\n"
 cont_100_end:
+resp_200_date: .ascii "HTTP/1.1 200 OK\r\nDate: "
+resp_hdr_ka:   .ascii "\r\nServer: Asmvel\r\nConnection: keep-alive\r\nX-Content-Type-Options: nosniff\r\nX-Frame-Options: SAMEORIGIN\r\nReferrer-Policy: strict-origin-when-cross-origin\r\nCross-Origin-Opener-Policy: same-origin\r\nCross-Origin-Resource-Policy: same-origin\r\n"
+.equ resp_hdr_ka_len, . - resp_hdr_ka
+resp_hdr_cl:   .ascii "\r\nServer: Asmvel\r\nConnection: close\r\nX-Content-Type-Options: nosniff\r\nX-Frame-Options: SAMEORIGIN\r\nReferrer-Policy: strict-origin-when-cross-origin\r\nCross-Origin-Opener-Policy: same-origin\r\nCross-Origin-Resource-Policy: same-origin\r\n"
+.equ resp_hdr_cl_len, . - resp_hdr_cl
+.balign 16
+.Lsimd_lf:     .fill 16, 1, 10
 
 .balign 8
 reasons:
@@ -468,12 +476,27 @@ av_request_read:
 
     # ---- headers (RFC 9112 §5)
     mov qword ptr [rip + req_hdr_n], 0
+    mov qword ptr [rip + req_hdr_flags], 0
     mov qword ptr [rsp + 24], 0       # host_count
     mov qword ptr [rsp + 32], -1      # seen_cl (-1 = none)
 .Lhdr_line:
     cmp r14, r15
     jae .Lhdrs_done
-    mov rcx, r14                      # find end of line
+    mov rcx, r14                      # find end of line ('\n') via SSE2 16-byte SIMD
+    movdqa xmm2, [rip + .Lsimd_lf]
+90: lea rax, [rcx + 16]
+    cmp rax, r15
+    ja 9f
+    movdqu xmm0, [rcx]
+    pcmpeqb xmm0, xmm2
+    pmovmskb eax, xmm0
+    test eax, eax
+    jnz 91f
+    add rcx, 16
+    jmp 90b
+91: bsf eax, eax
+    add rcx, rax
+    jmp 10f
 9:  cmp rcx, r15
     jae .Lhdrs_done
     cmp byte ptr [rcx], 10
@@ -538,9 +561,29 @@ av_request_read:
 1301: inc r11
     jmp 130b
 1309:
-    # Check if Host header (count it for RFC 9112 §3.2)
+    # Fast-path header presence bitmask (1-cycle length+first-char filter for av_send)
     mov rdi, [r10]
     mov rsi, [r10 + 8]
+    cmp rsi, 15
+    jne 13091f
+    movzx ecx, byte ptr [rdi]
+    or cl, 0x20
+    cmp cl, 'a'                       # Accept-Encoding
+    jne 13092f
+    or qword ptr [rip + req_hdr_flags], 1
+    jmp 13092f
+13091:
+    cmp rsi, 16
+    jne 13092f
+    movzx ecx, byte ptr [rdi]
+    or cl, 0x20
+    cmp cl, 'w'                       # Want-Repr-Digest
+    jne 13092f
+    or qword ptr [rip + req_hdr_flags], 2
+13092:
+    # Check if Host header (count it for RFC 9112 §3.2)
+    cmp rsi, 4
+    jne 131f
     cstr rdx, "Host"
     mov ecx, 4
     call av_streq_ci
@@ -548,10 +591,12 @@ av_request_read:
     jz 131f
     inc qword ptr [rsp + 32 + 24]     # host_count (note +32 for 4 pushes)
 131:
-    # Check if Content-Length header (validate strict digits + duplicate equality)
+    # Check if Content-Length header (skip av_streq_ci unless len == 14!)
     mov r10, [rsp + 8]
-    mov rdi, [r10]
     mov rsi, [r10 + 8]
+    cmp rsi, 14
+    jne 139f
+    mov rdi, [r10]
     cstr rdx, "Content-Length"
     mov ecx, 14
     call av_streq_ci
@@ -925,6 +970,7 @@ body_limit:
 .globl av_http_reset
 av_http_reset:
     mov qword ptr [rip + req_hdr_n], 0
+    mov qword ptr [rip + req_hdr_flags], 0
     mov qword ptr [rip + req_param_n], 0
     mov qword ptr [rip + req_body_l], 0
     mov qword ptr [rip + req_query_p], 0
@@ -2440,6 +2486,8 @@ av_send:
     mov r15, [rip + av_out_len]       # body_len
     xor eax, eax
     mov [rsp + 32], rax               # codec = ENC_NONE (0)
+    test qword ptr [rip + req_hdr_flags], 1
+    jz 0f                             # fast-skip compression when no Accept-Encoding header!
     mov rdi, [rip + resp_status]
     mov rsi, [rip + resp_ctype]
     call av_compress_negotiate
@@ -2458,7 +2506,17 @@ av_send:
     mov r15, rax
 0:  lea r12, [rip + head_buf]         # cursor
     mov r13, r12
-    # status line
+    # Fast-path status line for 200 OK (single 23-byte bulk copy, 0 function calls)
+    mov rax, [rip + resp_status]
+    cmp rax, 200
+    jne .Lsend_st_slow
+    lea rsi, [rip + resp_200_date]
+    mov rdi, r12
+    mov ecx, 23
+    rep movsb
+    mov r12, rdi
+    jmp .Lsend_date
+.Lsend_st_slow:
     cstr rsi, "HTTP/1.1 "
     call head_cstr
     mov rdi, [rip + resp_status]
@@ -2473,21 +2531,25 @@ av_send:
     call head_cstr
     cstr rsi, "\r\nDate: "
     call head_cstr
+.Lsend_date:
     call av_cached_http_date
     mov rdi, r12
     mov rsi, rax
     mov rcx, rdx
     rep movsb
     mov r12, rdi
-    cstr rsi, "\r\nServer: Asmvel\r\nConnection: "
-    call head_cstr
-    cstr rsi, "close"
+    # Single ERMS bulk copy for constant Server + Connection + Security headers (0 strlen calls)
     cmp qword ptr [rip + av_keep_alive], 0
     je 1f
-    cstr rsi, "keep-alive"
-1:  call head_cstr
-    cstr rsi, "\r\nX-Content-Type-Options: nosniff\r\nX-Frame-Options: SAMEORIGIN\r\nReferrer-Policy: strict-origin-when-cross-origin\r\nCross-Origin-Opener-Policy: same-origin\r\nCross-Origin-Resource-Policy: same-origin\r\n"
-    call head_cstr
+    lea rsi, [rip + resp_hdr_ka]
+    mov ecx, resp_hdr_ka_len
+    jmp 101f
+1:  lea rsi, [rip + resp_hdr_cl]
+    mov ecx, resp_hdr_cl_len
+101:
+    mov rdi, r12
+    rep movsb
+    mov r12, rdi
     mov rax, [rip + av_active_ssl@GOTPCREL]
     test rax, rax
     jz 11f
@@ -2531,7 +2593,9 @@ av_send:
     call head_cstr
     cstr rsi, "\r\nVary: Accept-Encoding"
     call head_cstr
-15: # RFC 9530 Repr-Digest (when client sends Want-Repr-Digest: sha-256=...)
+15: # RFC 9530 Repr-Digest (1-cycle bitmask fast-skip when client didn't send Want-Repr-Digest)
+    test qword ptr [rip + req_hdr_flags], 2
+    jz 16f
     cstr rdi, "Want-Repr-Digest"
     call av_header
     test rax, rax

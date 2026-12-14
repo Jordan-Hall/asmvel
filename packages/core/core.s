@@ -1243,27 +1243,43 @@ av_print_int:
     ret
 
 # ----------------------------------------------------------------- time ----
-# rax = unix seconds
+# rax = unix seconds (uses user-space vDSO CLOCK_REALTIME_COARSE on full Linux: ~2ns, 0 syscalls)
 .globl av_now
 av_now:
     sub rsp, 24
+.ifndef AV_TINY
+.ifndef AV_EMBEDDED
+    mov edi, 5                # CLOCK_REALTIME_COARSE (user-space vDSO)
+    mov rsi, rsp
+    call clock_gettime@PLT
+    jmp 1f
+.endif
+.endif
     mov eax, SYS_clock_gettime
     xor edi, edi              # CLOCK_REALTIME
     mov rsi, rsp
     syscall
-    mov rax, [rsp]
+1:  mov rax, [rsp]
     add rsp, 24
     ret
 
-# rax = monotonic microseconds
+# rax = monotonic microseconds (uses user-space vDSO CLOCK_MONOTONIC on full Linux)
 .globl av_now_us
 av_now_us:
     sub rsp, 24
+.ifndef AV_TINY
+.ifndef AV_EMBEDDED
+    mov edi, 1                # CLOCK_MONOTONIC (user-space vDSO)
+    mov rsi, rsp
+    call clock_gettime@PLT
+    jmp 1f
+.endif
+.endif
     mov eax, SYS_clock_gettime
     mov edi, 1                # CLOCK_MONOTONIC
     mov rsi, rsp
     syscall
-    imul rax, [rsp], 1000000
+1:  imul rax, [rsp], 1000000
     mov rcx, rax
     mov rax, [rsp + 8]
     xor edx, edx

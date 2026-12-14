@@ -655,7 +655,7 @@ def replace_block(path, marker, content):
         open(path, "w", encoding="utf-8").write(f"{pre}{s_tag}\n{content}\n{e_tag}{post}")
 
 rows = data.get("chirper_local") or []
-if rows:
+if rows and os.path.abspath(res_path) == os.path.abspath(os.path.join(root, "docs/benchmarks/results.json")):
     base_go = next((r["peak_rps"] for r in rows if r["id"] == "laravel-go"), rows[-1]["peak_rps"]) or 1.0
     md_lines = [
         "| Framework | Peak Zero-Fail RPS | vs Go | p50 | p95 | Peak RAM | Clean Build | Stripped Binary |",

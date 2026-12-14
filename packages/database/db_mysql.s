@@ -288,8 +288,37 @@ my_read_exact:
     pop rbx
     ret
 
-# Read one MySQL packet into my_pkt_buf -> rax = payload len (or -1 err), rdx = ptr
+# Read one MySQL packet -> rax = payload len (or -1 err), rdx = ptr
+# Fast path: zero-copy slice directly out of my_rx_buf when full packet is buffered!
 my_read_pkt:
+    # Check if full header + payload already sits in my_rx_buf (post-handshake: my_seq > 0)
+    cmp qword ptr [rip + my_seq], 0
+    je .Lmrp_slow
+    mov rcx, [rip + my_rx_pos]
+    mov r8, [rip + my_rx_len]
+    sub r8, rcx                       # r8 = avail bytes in my_rx_buf
+    cmp r8, 4
+    jb .Lmrp_slow
+    lea r9, [rip + my_rx_buf]
+    mov eax, [r9 + rcx]
+    mov edx, eax
+    and edx, 0x00ffffff               # payload len
+    lea r10, [rdx + 4]
+    cmp r8, r10
+    jb .Lmrp_slow
+    # Zero-copy hit! Advance my_rx_pos, bump my_seq, return slice in (rax=len, rdx=ptr)
+    shr eax, 24
+    inc eax
+    and eax, 0xff
+    mov [rip + my_seq], rax
+    add rcx, 4
+    lea r8, [r9 + rcx]                # payload ptr
+    add rcx, rdx
+    mov [rip + my_rx_pos], rcx
+    mov rax, rdx
+    mov rdx, r8
+    ret
+.Lmrp_slow:
     push rbx
     push r12
     sub rsp, 8
@@ -332,11 +361,12 @@ my_read_pkt:
     ret
 
 # Write one MySQL packet: rdi = payload, rsi = len -> rax = 0 ok, -1 err
+# Fast path: single zero-alloc SYS_writev(2 iovecs: 4-byte hdr + payload)!
 my_write_pkt:
     push rbx
     push r12
     push r13
-    sub rsp, 16
+    sub rsp, 48                       # [0..31] iovec[2], [32..35] 4-byte pkt hdr
     mov rbx, rdi
     mov r12, rsi
     mov rax, r12
@@ -345,47 +375,52 @@ my_write_pkt:
     and ecx, 0xff
     shl ecx, 24
     or eax, ecx
-    mov [rsp], eax
+    mov [rsp + 32], eax
     inc qword ptr [rip + my_seq]
-    # send header + payload in one writev
-    mov [rsp + 8], rax                # unused pad
-    sub rsp, 32
     lea rax, [rsp + 32]
     mov [rsp], rax
     mov qword ptr [rsp + 8], 4
     mov [rsp + 16], rbx
     mov [rsp + 24], r12
-    # if total small, writev loop; simpler: write 4-byte header + payload via writev or two net_write_all
-    # combine into small stack/arena buffer if <= 65536 so single TCP segment!
-    cmp r12, 60000
-    ja 2f
-    lea rdi, [r12 + 4]
-    call av_alloc
-    mov r13, rax
-    mov eax, [rsp + 32]
-    mov [r13], eax
-    lea rdi, [r13 + 4]
-    mov rsi, rbx
-    mov rcx, r12
-    rep movsb
-    mov rdi, [rip + my_fd]
-    mov rsi, r13
-    lea rdx, [r12 + 4]
-    call av_net_write_all
-    add rsp, 32
-    jmp 9f
-2:  add rsp, 32
+    lea r13, [r12 + 4]                # total bytes to send
+1:  mov eax, 20                       # SYS_writev
     mov rdi, [rip + my_fd]
     mov rsi, rsp
+    mov edx, 2
+    syscall
+    cmp rax, -4                       # EINTR
+    je 1b
+    cmp rax, r13
+    jne 2f
+    xor eax, eax
+    jmp 9f
+2:  test rax, rax
+    js .Lmwp_err
+    # Partial writev fallback: finish remaining bytes cleanly
+    cmp rax, 4
+    jae 3f
+    mov rdi, [rip + my_fd]
+    lea rsi, [rsp + 32 + rax]
     mov edx, 4
+    sub rdx, rax
     call av_net_write_all
     test rax, rax
-    js 9f
+    js .Lmwp_err
     mov rdi, [rip + my_fd]
     mov rsi, rbx
     mov rdx, r12
     call av_net_write_all
-9:  add rsp, 16
+    jmp 9f
+3:  sub rax, 4
+    mov rdi, [rip + my_fd]
+    lea rsi, [rbx + rax]
+    mov rdx, r12
+    sub rdx, rax
+    call av_net_write_all
+    jmp 9f
+.Lmwp_err:
+    mov rax, -1
+9:  add rsp, 48
     pop r13
     pop r12
     pop rbx

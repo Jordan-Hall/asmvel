@@ -14,7 +14,7 @@ RUN rm -rf /src/benchmarks/http-arena/build \
 
 FROM debian:trixie-slim
 RUN apt-get update && apt-get install -y --no-install-recommends \
-        libsqlite3-0 zlib1g libssl3t64 \
+        libsqlite3-0 zlib1g libssl3t64 libdeflate0 \
     && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 COPY --from=builder /src/benchmarks/http-arena/build/app /app/app

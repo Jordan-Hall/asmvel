@@ -14,7 +14,7 @@ RUN rm -rf /src/benchmarks/realistic/build \
 
 FROM debian:bookworm-slim
 RUN apt-get update && apt-get install -y --no-install-recommends \
-        libsqlite3-0 zlib1g \
+        libsqlite3-0 zlib1g libdeflate0 \
     && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 COPY --from=builder /src/benchmarks/realistic/build/app /app/app
