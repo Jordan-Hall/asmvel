@@ -194,10 +194,9 @@ See [benchmarks/README.md](benchmarks/README.md) and **https://jordan-hall.githu
 <!-- BENCH_CHIRPER_START -->
 | Framework | Peak Zero-Fail RPS | vs Go | p50 | p95 | Peak RAM | Clean Build | Stripped Binary |
 | :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| **Asmvel (edge gzip)** | **8,328.8 RPS** | **4.08×** | **2.16 ms** | **8.92 ms** | **16.8 MiB** | **0.10 s** | **109 KiB** |
-| **Asmvel (native gzip, no proxy)** | **5,016.6+ RPS** | **2.46×** | **3.15 ms** | **29.28 ms** | **11.8 MiB** | **0.10 s** | **109 KiB** |
-| **Laravel Rust 0.1.0** | 3,706.2 RPS | 1.82× | 2.17 ms | 18.75 ms | 161.9 MiB | 92.2 s | 32.1 MiB |
-| **Laravel Go 0.1.1** | 2,040.2 RPS | 1.00× | 637.32 ms | 1,563.79 ms | 171.7 MiB | 10.3 s | 31.7 MiB |
+| **Asmvel v0.8.0 (native gzip)** | **2,969.0 RPS** | **12.96×** | **91.5 ms** | **291.19 ms** | **13.1 MiB** | **15.86 s** | **112 KiB** |
+| **Asmvel v0.8.0 (edge gzip)** | **2,624.3 RPS** | **11.45×** | **123.82 ms** | **289.66 ms** | **8.7 MiB** | **15.86 s** | **112 KiB** |
+| Rails 8.1 (Ruby) | 229.1 RPS | 1.00× | 4873.3 ms | 5,000.68 ms | 262.9 MiB | 0.0 s | — |
 <!-- BENCH_CHIRPER_END -->
 
 ### 2. Realistic Full-Stack &amp; Official HttpArena (`1 vCPU / 4 GiB`, 100% Checks Passed)
