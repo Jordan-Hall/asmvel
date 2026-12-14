@@ -2,12 +2,12 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Learn Assembly &amp; Asmvel — Interactive Course</title>
 <meta name="description" content="Free 10-lesson interactive training course: learn x86-64 assembly fundamentals from scratch with a live CPU register simulator, quizzes, and real Asmvel web app projects.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Geist+Mono:wght@400;500;600;700&family=Geist:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="../assets/site.css">
 <style>
 .learn-shell {
@@ -117,13 +117,39 @@
   .sim-regs { grid-template-columns: repeat(2, 1fr); }
 }
 </style>
+
+<!-- ASMVEL_SEO_START -->
+<link rel="canonical" href="https://jordan-hall.github.io/asmvel/learn/">
+<meta name="robots" content="index, follow">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
+<link rel="icon" type="image/svg+xml" href="../assets/favicon.svg">
+<link rel="apple-touch-icon" sizes="180x180" href="../assets/apple-touch-icon.png">
+<link rel="manifest" href="../site.webmanifest">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Asmvel">
+<meta property="og:title" content="Learn x86-64 Assembly & Asmvel — 10-Lesson Interactive Course">
+<meta property="og:description" content="Hands-on 10-lesson interactive course teaching x86-64 CPU registers, memory, syscalls, routes, models, and GPU kernels with a live browser simulator.">
+<meta property="og:url" content="https://jordan-hall.github.io/asmvel/learn/">
+<meta property="og:image" content="https://jordan-hall.github.io/asmvel/assets/og-card.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Asmvel pure-assembly web framework — 78,415 RPS, 109 KiB binary, 10 CPUs and NVIDIA/AMD GPUs">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Learn x86-64 Assembly & Asmvel — 10-Lesson Interactive Course">
+<meta name="twitter:description" content="Hands-on 10-lesson interactive course teaching x86-64 CPU registers, memory, syscalls, routes, models, and GPU kernels with a live browser simulator.">
+<meta name="twitter:image" content="https://jordan-hall.github.io/asmvel/assets/og-card.png">
+<meta name="twitter:image:alt" content="Asmvel — Build at bare metal. Ship like a framework.">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"Course","name":"Learn x86-64 Assembly & Asmvel","description":"Interactive 10-lesson course with live CPU register simulator and quizzes.","provider":{"@type":"Organization","name":"Asmvel","sameAs":"https://jordan-hall.github.io/asmvel/"}}</script>
+<!-- ASMVEL_SEO_END -->
 </head>
 <body>
 
 <header class="topbar">
   <div class="topbar-inner">
     <a class="brand" href="../">
-      <span class="brand-mark"><svg width="14" height="14" viewBox="0 0 16 16" fill="none"><path d="M2 5h12l-2 4H6l-1.5 3H13v2H3v-2l1.5-3L2 5z" fill="currentColor"/></svg></span>
+      <span class="brand-mark accent"><svg width="14" height="14" viewBox="0 0 16 16" fill="none"><path d="M2 5h12l-2 4H6l-1.5 3H13v2H3v-2l1.5-3L2 5z" fill="currentColor"/></svg></span>
       <span>Asmvel</span>
       <span class="brand-ver">v0.4.0</span>
     </a>

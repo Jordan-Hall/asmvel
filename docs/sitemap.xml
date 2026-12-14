@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  <url><loc>https://jordan-hall.github.io/asmvel/</loc><changefreq>weekly</changefreq><priority>1.0</priority></url>
+  <url><loc>https://jordan-hall.github.io/asmvel/docs/</loc><changefreq>weekly</changefreq><priority>0.9</priority></url>
+  <url><loc>https://jordan-hall.github.io/asmvel/learn/</loc><changefreq>monthly</changefreq><priority>0.9</priority></url>
+  <url><loc>https://jordan-hall.github.io/asmvel/packages/</loc><changefreq>weekly</changefreq><priority>0.85</priority></url>
+  <url><loc>https://jordan-hall.github.io/asmvel/benchmarks/</loc><changefreq>weekly</changefreq><priority>0.85</priority></url>
+  <url><loc>https://jordan-hall.github.io/asmvel/skills/</loc><changefreq>monthly</changefreq><priority>0.75</priority></url>
+</urlset>

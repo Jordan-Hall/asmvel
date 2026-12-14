@@ -2,12 +2,12 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>AI-First Core &amp; Agent Skills — Asmvel v0.4.0</title>
 <meta name="description" content="Built-in AI diagnostic bundles (anvil ai:diagnose --send), localhost /_ai/context endpoint, and 4 installable AI coding agent skills for Asmvel.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Geist+Mono:wght@400;500;600;700&family=Geist:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="../assets/site.css">
 <style>
 .skills-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin-top: 20px; }
@@ -16,13 +16,39 @@
 .skill-card p { margin: 0; font-size: 13.5px; color: var(--fg-muted); }
 @media (max-width: 720px) { .skills-grid { grid-template-columns: 1fr; } }
 </style>
+
+<!-- ASMVEL_SEO_START -->
+<link rel="canonical" href="https://jordan-hall.github.io/asmvel/skills/">
+<meta name="robots" content="index, follow">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
+<link rel="icon" type="image/svg+xml" href="../assets/favicon.svg">
+<link rel="apple-touch-icon" sizes="180x180" href="../assets/apple-touch-icon.png">
+<link rel="manifest" href="../site.webmanifest">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Asmvel">
+<meta property="og:title" content="AI Diagnostics & Coding Agent Skills — Asmvel">
+<meta property="og:description" content="Secret-scrubbed AI diagnostics (anvil ai:diagnose --send) and installable skills for Claude Code, Codex, Cursor, and Antigravity.">
+<meta property="og:url" content="https://jordan-hall.github.io/asmvel/skills/">
+<meta property="og:image" content="https://jordan-hall.github.io/asmvel/assets/og-card.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Asmvel pure-assembly web framework — 78,415 RPS, 109 KiB binary, 10 CPUs and NVIDIA/AMD GPUs">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="AI Diagnostics & Coding Agent Skills — Asmvel">
+<meta name="twitter:description" content="Secret-scrubbed AI diagnostics (anvil ai:diagnose --send) and installable skills for Claude Code, Codex, Cursor, and Antigravity.">
+<meta name="twitter:image" content="https://jordan-hall.github.io/asmvel/assets/og-card.png">
+<meta name="twitter:image:alt" content="Asmvel — Build at bare metal. Ship like a framework.">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"WebPage","name":"Asmvel AI Diagnostics & Agent Skills","url":"https://jordan-hall.github.io/asmvel/skills/","image":"https://jordan-hall.github.io/asmvel/assets/og-card.png"}</script>
+<!-- ASMVEL_SEO_END -->
 </head>
 <body>
 
 <header class="topbar">
   <div class="topbar-inner">
     <a class="brand" href="../">
-      <span class="brand-mark"><svg width="14" height="14" viewBox="0 0 16 16" fill="none"><path d="M2 5h12l-2 4H6l-1.5 3H13v2H3v-2l1.5-3L2 5z" fill="currentColor"/></svg></span>
+      <span class="brand-mark accent"><svg width="14" height="14" viewBox="0 0 16 16" fill="none"><path d="M2 5h12l-2 4H6l-1.5 3H13v2H3v-2l1.5-3L2 5z" fill="currentColor"/></svg></span>
       <span>Asmvel</span>
       <span class="brand-ver">v0.4.0</span>
     </a>
