@@ -434,7 +434,7 @@ av_gpu_cuda_launch_ptx:
 2:  xor eax, eax
     jmp .Lcl_ret
 .Lcl_err:
-    mov eax, -1
+    mov rax, -1
 .Lcl_ret:
     add rsp, 96
     pop r15
@@ -571,7 +571,7 @@ av_gpu_cuda_vec_add_f32:
     jz .Lcv_err
     call qword ptr [rip + p_cuMemFree]
 .Lcv_err:
-    mov eax, -1
+    mov rax, -1
 .Lcv_ret:
     add rsp, 96
     pop r15
