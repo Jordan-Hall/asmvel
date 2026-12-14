@@ -16,6 +16,7 @@ jobs:
     outputs:
       release_created: ${{ steps.release.outputs.release_created }}
       tag_name: ${{ steps.release.outputs.tag_name }}
+      pr_number: ${{ steps.pr_meta.outputs.pr_number }}
     steps:
       - uses: googleapis/release-please-action@v4
         id: release
@@ -23,3 +24,72 @@ jobs:
           config-file: release-please-config.json
           manifest-file: .release-please-manifest.json
           target-branch: master
+      - name: Extract Release PR number (when open/updated)
+        id: pr_meta
+        env:
+          PR_JSON: ${{ steps.release.outputs.pr }}
+        run: |
+          PR_NUM=$(python3 -c 'import json, os; raw=os.environ.get("PR_JSON",""); print(json.loads(raw).get("number","") if raw.strip().startswith("{") else "")' 2>/dev/null || true)
+          echo "pr_number=${PR_NUM}" >> "$GITHUB_OUTPUT"
+
+  # Runs BEFORE a Release Please PR is merged so any performance, RAM, or binary-size
+  # regression is posted directly on the release PR before it can be shipped!
+  pre-release-perf-gate:
+    needs: release-please
+    if: needs.release-please.outputs.pr_number != '' && needs.release-please.outputs.release_created != 'true'
+    name: Pre-Release Benchmark Regression Gate (PR #${{ needs.release-please.outputs.pr_number }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: master
+      - name: Run Fast Asmvel Chirper Benchmark (edge + native)
+        env:
+          BENCH_TAG: pre-release-pr-${{ needs.release-please.outputs.pr_number }}
+          BENCH_DURATION: 20s
+          BENCH_FRAMEWORKS: asmvel-edge,asmvel-native
+          RESULTS_JSON: /tmp/pr-results.json
+        run: |
+          cp docs/benchmarks/results.json /tmp/pr-results.json
+          chmod +x benchmarks/scripts/run_ci_benchmarks.sh
+          ./benchmarks/scripts/run_ci_benchmarks.sh
+      - name: Evaluate Regression & Post Report on Release Please PR
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ needs.release-please.outputs.pr_number }}
+          REPO: ${{ github.repository }}
+        run: |
+          set +e
+          python3 benchmarks/scripts/check_perf_regression.py bench-artifacts docs/benchmarks/results.json bench-artifacts/perf-gate.md
+          RC=$?
+          set -e
+          EXISTING=$(gh api "repos/${REPO}/issues/${PR_NUMBER}/comments" --jq '.[] | select(.body | contains("<!-- asmvel-perf-gate -->")) | .id' | head -n1 || true)
+          if [ -n "$EXISTING" ]; then
+            gh api -X PATCH "repos/${REPO}/issues/comments/${EXISTING}" -F body=@bench-artifacts/perf-gate.md >/dev/null || true
+          else
+            gh pr comment "$PR_NUMBER" --repo "$REPO" --body-file bench-artifacts/perf-gate.md || true
+          fi
+          exit $RC
+
+  # Runs AUTOMATICALLY when Release Please merges & publishes a new tag (no PAT required)
+  publish-release-assets:
+    needs: release-please
+    if: needs.release-please.outputs.release_created == 'true'
+    uses: ./.github/workflows/release.yml
+    with:
+      tag: ${{ needs.release-please.outputs.tag_name }}
+    permissions:
+      contents: write
+
+  run-release-benchmarks:
+    needs: release-please
+    if: needs.release-please.outputs.release_created == 'true'
+    uses: ./.github/workflows/benchmarks.yml
+    with:
+      tag: ${{ needs.release-please.outputs.tag_name }}
+      duration: '35s'
+      frameworks: 'asmvel-edge,asmvel-native,laravel-go,beego-go,laravel-rust,rocket'
+    permissions:
+      contents: write
+      pull-requests: write
