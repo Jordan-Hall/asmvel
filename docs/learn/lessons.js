@@ -25,9 +25,32 @@ window.ASMVEL_COURSE = [
         </table>
       </div>
 
-      <h2>Try It Live: Interactive CPU Register Simulator</h2>
-      <p>Click any instruction below to step through real x86-64 instructions and watch the CPU registers and Zero Flag (<code>ZF</code>) change in real time:</p>
-      <div id="regSimMount"></div>
+      <h2>Visualizing a 64-Bit Register (RAX / EAX / AX / AL)</h2>
+      <p>Every general-purpose register is 64 bits (8 bytes) wide, and you can address its lower 32, 16, or 8 bits directly by name. Click any register tile in the <strong>Live CPU Workbench</strong> above to see its bits slice in real time:</p>
+      <div class="diag-card">
+        <div class="diag-head"><span>x86-64 Register Bit Slicing</span><span>64 bits = 8 bytes</span></div>
+        <div class="diag-body">
+          <svg viewBox="0 0 740 158" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="x86-64 RAX register 64-bit, 32-bit, 16-bit, and 8-bit sub-register slicing diagram">
+            <rect x="10" y="12" width="720" height="36" rx="6" fill="#14141c" stroke="#3f3f46"/>
+            <text x="370" y="34" text-anchor="middle" fill="#fafafa" font-family="Geist Mono, monospace" font-size="13" font-weight="600">RAX — Full 64-bit Register (Bits 63 .. 0)</text>
+            <rect x="10" y="56" width="356" height="36" rx="6" fill="#101016" stroke="#27272a" stroke-dasharray="4 3"/>
+            <text x="188" y="78" text-anchor="middle" fill="#71717a" font-family="Geist Mono, monospace" font-size="11.5">Upper 32 bits [63..32] (auto-zeroed when writing EAX)</text>
+            <rect x="374" y="56" width="356" height="36" rx="6" fill="#0c1d2e" stroke="#38bdf8"/>
+            <text x="552" y="78" text-anchor="middle" fill="#7dd3fc" font-family="Geist Mono, monospace" font-size="12.5" font-weight="600">EAX — Lower 32 bits [31..0]</text>
+            <rect x="554" y="100" width="176" height="24" rx="5" fill="#181822" stroke="#52525b"/>
+            <text x="642" y="116" text-anchor="middle" fill="#d4d4d8" font-family="Geist Mono, monospace" font-size="11">AX — 16 bits [15..0]</text>
+            <rect x="554" y="130" width="84" height="22" rx="4" fill="#181822" stroke="#3f3f46"/>
+            <text x="596" y="145" text-anchor="middle" fill="#a1a1aa" font-family="Geist Mono, monospace" font-size="10.5">AH [15:8]</text>
+            <rect x="644" y="130" width="86" height="22" rx="4" fill="#2a1212" stroke="#ff3b2f"/>
+            <text x="687" y="145" text-anchor="middle" fill="#ff8078" font-family="Geist Mono, monospace" font-size="10.5" font-weight="700">AL [7:0]</text>
+          </svg>
+        </div>
+      </div>
+
+      <div class="callout tip">
+        <div class="callout-title">Guided Lab Challenge (Try in the Workbench Above)</div>
+        Press <strong>Play</strong> on Program <code>01 · Registers &amp; Math</code>, then type <code>mov rax, 0x12345678</code> in the live REPL input and click <strong>RAX</strong> to watch <code>EAX</code>, <code>AX</code>, and <code>AL</code> light up!
+      </div>
 
       <h2>Intel Syntax Cheat Sheet</h2>
       <div class="code-window">
@@ -80,8 +103,31 @@ counter:  .skip 8                # Reserve 8 bytes (one 64-bit integer)
     mov rdx, [rip + counter]     # load 99 back from RAM into rdx</pre>
       </div>
 
-      <h2>Why Asmvel Uses <code>(ptr, len)</code> Slices Everywhere</h2>
-      <p>Traditional C strings rely on scanning for a trailing <code>0</code> byte (<code>strlen</code>), which breaks on binary payloads and forces copies whenever you take a substring. Instead, Asmvel passes strings in <strong>two registers: pointer + byte length</strong>—just like Rust <code>&amp;str</code> or Go <code>string</code>!</p>
+      <h2>Why Asmvel Uses <code>(ptr, len)</code> Slices &amp; Bump Arenas</h2>
+      <p>Traditional C strings rely on scanning for a trailing <code>0</code> byte (<code>strlen</code>), which breaks on binary payloads and forces copies whenever you take a substring. Instead, Asmvel passes strings in <strong>two registers: pointer + byte length</strong>—just like Rust <code>&amp;str</code> or Go <code>string</code>—and allocates request scratch memory from a <strong>bump arena</strong> that resets in 1 instruction (<code>mov ptr, base</code>) after each request:</p>
+      <div class="diag-card">
+        <div class="diag-head"><span>Zero-Copy (ptr, len) Slice vs Bump Arena</span><span>O(1) per-request reset</span></div>
+        <div class="diag-body">
+          <svg viewBox="0 0 740 140" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Asmvel zero-copy ptr len register pair pointing directly into request buffer memory">
+            <rect x="10" y="16" width="190" height="44" rx="7" fill="#0c1d2e" stroke="#38bdf8"/>
+            <text x="105" y="34" text-anchor="middle" fill="#7dd3fc" font-family="Geist Mono, monospace" font-size="12" font-weight="700">RAX (ptr)</text>
+            <text x="105" y="51" text-anchor="middle" fill="#fde68a" font-family="Geist Mono, monospace" font-size="11">0x004021A0</text>
+            <rect x="10" y="74" width="190" height="44" rx="7" fill="#181822" stroke="#52525b"/>
+            <text x="105" y="92" text-anchor="middle" fill="#d4d4d8" font-family="Geist Mono, monospace" font-size="12" font-weight="700">RDX (len)</text>
+            <text x="105" y="109" text-anchor="middle" fill="#6ee7b7" font-family="Geist Mono, monospace" font-size="11">5 bytes (no strlen!)</text>
+            <path d="M200 38 H266" stroke="#ff3b2f" stroke-width="2"/>
+            <polygon points="266,33 276,38 266,43" fill="#ff3b2f"/>
+            <rect x="280" y="16" width="448" height="102" rx="8" fill="#111118" stroke="#27272a"/>
+            <text x="298" y="37" fill="#a1a1aa" font-family="Geist Mono, monospace" font-size="11">REQUEST / .RODATA MEMORY (ZERO COPIES)</text>
+            <rect x="298" y="50" width="66" height="44" rx="5" fill="#181822" stroke="#27272a"/>
+            <text x="331" y="77" text-anchor="middle" fill="#71717a" font-family="Geist Mono, monospace" font-size="12">name=</text>
+            <rect x="370" y="50" width="160" height="44" rx="5" fill="#2a1212" stroke="#ff3b2f"/>
+            <text x="450" y="77" text-anchor="middle" fill="#ffffff" font-family="Geist Mono, monospace" font-size="14" font-weight="700">A  l  i  c  e</text>
+            <rect x="536" y="50" width="174" height="44" rx="5" fill="#181822" stroke="#27272a"/>
+            <text x="623" y="77" text-anchor="middle" fill="#71717a" font-family="Geist Mono, monospace" font-size="12">&amp;role=admin</text>
+          </svg>
+        </div>
+      </div>
       <div class="code-window">
         <div class="code-tabs"><div class="code-tab-list"><button class="code-tab active" type="button">Zero-Copy Slices in Asmvel</button></div></div>
         <pre class="code-body">.include "asmvel.inc"
@@ -134,6 +180,26 @@ counter:  .skip 8                # Reserve 8 bytes (one 64-bit integer)
       </div>
 
       <h2>A Complete Loop in 8 Lines</h2>
+      <div class="diag-card">
+        <div class="diag-head"><span>CPU Flags &amp; Conditional Branch Cycle</span><span>Try Program 02 Above</span></div>
+        <div class="diag-body">
+          <svg viewBox="0 0 740 112" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="x86-64 cmp instruction setting ZF SF CF flags followed by conditional jump jle">
+            <rect x="14" y="26" width="170" height="54" rx="7" fill="#14141c" stroke="#3f3f46"/>
+            <text x="99" y="49" text-anchor="middle" fill="#ffffff" font-family="Geist Mono, monospace" font-size="12.5" font-weight="700">cmp rcx, 5</text>
+            <text x="99" y="67" text-anchor="middle" fill="#a1a1aa" font-family="Geist Mono, monospace" font-size="10.5">computes (rcx - 5)</text>
+            <path d="M184 53 H238" stroke="#38bdf8" stroke-width="2"/>
+            <polygon points="238,48 248,53 238,58" fill="#38bdf8"/>
+            <rect x="252" y="26" width="210" height="54" rx="7" fill="#2a1212" stroke="#ff3b2f"/>
+            <text x="357" y="49" text-anchor="middle" fill="#ff8078" font-family="Geist Mono, monospace" font-size="12.5" font-weight="700">RFLAGS: ZF | SF | CF</text>
+            <text x="357" y="67" text-anchor="middle" fill="#d4d4d8" font-family="Geist Mono, monospace" font-size="10.5">Zero / Sign / Carry bits</text>
+            <path d="M462 53 H516" stroke="#4ade80" stroke-width="2"/>
+            <polygon points="516,48 526,53 516,58" fill="#4ade80"/>
+            <rect x="530" y="26" width="196" height="54" rx="7" fill="#0d2218" stroke="#4ade80"/>
+            <text x="628" y="49" text-anchor="middle" fill="#6ee7b7" font-family="Geist Mono, monospace" font-size="12.5" font-weight="700">jle loop_top</text>
+            <text x="628" y="67" text-anchor="middle" fill="#a1a1aa" font-family="Geist Mono, monospace" font-size="10.5">branch if ZF=1 or SF=1</text>
+          </svg>
+        </div>
+      </div>
       <div class="code-window">
         <div class="code-tabs"><div class="code-tab-list"><button class="code-tab active" type="button">Sum 0..9 + Local Numeric Labels</button></div></div>
         <pre class="code-body">    xor eax, eax        # sum = 0
@@ -176,13 +242,39 @@ counter:  .skip 8                # Reserve 8 bytes (one 64-bit integer)
         <li><strong>The 16-Byte Stack Alignment Rule:</strong> When <code>call fn</code> executes, the CPU pushes an 8-byte return address onto the stack, leaving <code>rsp % 16 == 8</code>. Before calling ANY C library function (like <code>SSL_read</code> or <code>snprintf</code>), <code>rsp</code> MUST be a multiple of 16 (<code>rsp % 16 == 0</code>), or SSE instructions like <code>movaps</code> will immediately crash with <code>SIGSEGV</code>!</li>
       </ol>
 
-      <h2>Visual Stack Frame Layout</h2>
-      <div style="border:1px solid var(--border);border-radius:8px;padding:18px;background:var(--bg-subtle);margin:18px 0;font:12.5px/1.6 var(--mono)">
-        <div style="display:grid;gap:6px;max-width:520px">
-          <div style="padding:8px 12px;border:1px solid var(--border);border-radius:4px;background:var(--bg)"><b>[rbp + 8]</b> &nbsp; Return Address (pushed by <code>call</code> — 8 bytes)</div>
-          <div style="padding:8px 12px;border:1px solid var(--border);border-radius:4px;background:var(--bg)"><b>[rbp + 0]</b> &nbsp; Saved <code>rbp</code> (pushed by <code>controller_fn</code> — now 16B aligned!)</div>
-          <div style="padding:8px 12px;border:1px solid var(--red-border);border-radius:4px;background:var(--red-soft)"><b>[rbp - 8..-40]</b> &nbsp; Saved <code>rbx, r12, r13, r14, r15</code> (5 pushes = 40B)</div>
-          <div style="padding:8px 12px;border:1px solid var(--border);border-radius:4px;background:var(--bg)"><b>[rsp + 0..]</b> &nbsp; Padding (+8B) + local stack buffer &rarr; <b><code>rsp % 16 == 0</code> guaranteed!</b></div>
+      <h2>Visual SysV ABI &amp; 16-Byte Stack Frame Layout</h2>
+      <p>Switch the <strong>Live CPU Workbench</strong> above to <code>03 · Stack Frame &amp; 16B Align</code> and press <strong>Step &rarr;</strong> to watch <code>RSP</code> toggle between <code>MISALIGNED (+8)</code> and <code>RSP % 16 == 0 ✓</code> live!</p>
+      <div class="diag-card">
+        <div class="diag-head"><span>System V AMD64 ABI &amp; Stack Alignment</span><span>Linux / macOS / BSD</span></div>
+        <div class="diag-body">
+          <svg viewBox="0 0 740 198" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="System V AMD64 calling convention argument registers and 16-byte aligned stack frame diagram">
+            <text x="16" y="22" fill="#a1a1aa" font-family="Geist Mono, monospace" font-size="11" font-weight="600">CALLER ARGUMENTS (LEFT TO RIGHT)</text>
+            <rect x="16" y="34" width="108" height="34" rx="6" fill="#0c1d2e" stroke="#38bdf8"/>
+            <text x="70" y="55" text-anchor="middle" fill="#7dd3fc" font-family="Geist Mono, monospace" font-size="12" font-weight="700">1: RDI</text>
+            <rect x="132" y="34" width="108" height="34" rx="6" fill="#0c1d2e" stroke="#38bdf8"/>
+            <text x="186" y="55" text-anchor="middle" fill="#7dd3fc" font-family="Geist Mono, monospace" font-size="12" font-weight="700">2: RSI</text>
+            <rect x="248" y="34" width="108" height="34" rx="6" fill="#0c1d2e" stroke="#38bdf8"/>
+            <text x="302" y="55" text-anchor="middle" fill="#7dd3fc" font-family="Geist Mono, monospace" font-size="12" font-weight="700">3: RDX</text>
+            <rect x="16" y="76" width="108" height="34" rx="6" fill="#161620" stroke="#3f3f46"/>
+            <text x="70" y="97" text-anchor="middle" fill="#d4d4d8" font-family="Geist Mono, monospace" font-size="12">4: RCX</text>
+            <rect x="132" y="76" width="108" height="34" rx="6" fill="#161620" stroke="#3f3f46"/>
+            <text x="186" y="97" text-anchor="middle" fill="#d4d4d8" font-family="Geist Mono, monospace" font-size="12">5: R8</text>
+            <rect x="248" y="76" width="108" height="34" rx="6" fill="#161620" stroke="#3f3f46"/>
+            <text x="302" y="97" text-anchor="middle" fill="#d4d4d8" font-family="Geist Mono, monospace" font-size="12">6: R9</text>
+            <rect x="16" y="126" width="340" height="54" rx="7" fill="#0d2218" stroke="#4ade80"/>
+            <text x="186" y="149" text-anchor="middle" fill="#6ee7b7" font-family="Geist Mono, monospace" font-size="12" font-weight="700">RETURN VALUE: RAX (+ RDX for slice len)</text>
+            <text x="186" y="168" text-anchor="middle" fill="#a1a1aa" font-family="Geist Mono, monospace" font-size="10.5">Callee-saved (safe across calls): RBX, R12..R15</text>
+
+            <text x="392" y="22" fill="#a1a1aa" font-family="Geist Mono, monospace" font-size="11" font-weight="600">STACK FRAME (GROWS DOWNWARD)</text>
+            <rect x="392" y="34" width="332" height="32" rx="5" fill="#161620" stroke="#3f3f46"/>
+            <text x="406" y="54" fill="#e4e4e7" font-family="Geist Mono, monospace" font-size="11.5">[rbp + 8]  Return Address (pushed by call)</text>
+            <rect x="392" y="72" width="332" height="32" rx="5" fill="#161620" stroke="#3f3f46"/>
+            <text x="406" y="92" fill="#e4e4e7" font-family="Geist Mono, monospace" font-size="11.5">[rbp + 0]  Saved rbp (now 16-byte aligned)</text>
+            <rect x="392" y="110" width="332" height="32" rx="5" fill="#2a1212" stroke="#ff3b2f"/>
+            <text x="406" y="130" fill="#ff8078" font-family="Geist Mono, monospace" font-size="11.5">[rbp - 40] Saved rbx, r12..r15 (5 x 8B)</text>
+            <rect x="392" y="148" width="332" height="32" rx="5" fill="#0d2218" stroke="#4ade80"/>
+            <text x="406" y="168" fill="#6ee7b7" font-family="Geist Mono, monospace" font-size="11.5">[rsp + 0]  +8B pad -> RSP % 16 == 0 ✓</text>
+          </svg>
         </div>
       </div>
 
@@ -245,8 +337,28 @@ _start:
     syscall</pre>
       </div>
 
-      <h2>How Asmvel Runs Across All 7 OS &amp; CPU Targets</h2>
-      <p>Different CPUs and OSes use different instructions to talk to the OS—Linux ARM64 uses <code>svc #0</code>, RISC-V uses <code>ecall</code>, macOS calls <code>libSystem</code>, Windows uses Win64 <code>Winsock2</code>/<code>Win32</code>, and microcontrollers have no OS at all. Asmvel isolates all OS/ISA calls in <strong><code>packages/pal/targets/&lt;triple&gt;/</code></strong>:</p>
+      <h2>How Asmvel Runs Across All 10 CPU &amp; OS Targets</h2>
+      <p>Different CPUs and OSes use different instructions to talk to the kernel—Linux x86-64 uses <code>syscall</code>, ARM64 uses <code>svc #0</code>, RISC-V uses <code>ecall</code>, IBM POWER uses <code>sc</code>, s390x mainframe uses <code>svc 0</code>, macOS calls <code>libSystem</code>, Windows calls <code>Winsock2</code>/<code>Win32</code>, and embedded microcontrollers run freestanding in 59.5 KiB SRAM. Asmvel isolates every OS/ISA primitive in <strong><code>packages/pal/targets/&lt;triple&gt;/</code></strong>:</p>
+      <div class="diag-card">
+        <div class="diag-head"><span>User Space (Ring 3) &rarr; PAL &rarr; Kernel (Ring 0)</span><span>10 Targets Verified in CI</span></div>
+        <div class="diag-body">
+          <svg viewBox="0 0 740 118" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Asmvel application code calling Platform Abstraction Layer which lowers to native CPU trap instructions across 10 targets">
+            <rect x="14" y="24" width="186" height="66" rx="8" fill="#14141c" stroke="#3f3f46"/>
+            <text x="107" y="50" text-anchor="middle" fill="#ffffff" font-family="Geist Mono, monospace" font-size="12.5" font-weight="700">Your App (.s)</text>
+            <text x="107" y="70" text-anchor="middle" fill="#a1a1aa" font-family="Geist Mono, monospace" font-size="10.5">av_pal_write / poll</text>
+            <path d="M200 57 H248" stroke="#ff3b2f" stroke-width="2"/>
+            <polygon points="248,52 258,57 248,62" fill="#ff3b2f"/>
+            <rect x="262" y="24" width="206" height="66" rx="8" fill="#2a1212" stroke="#ff3b2f"/>
+            <text x="365" y="48" text-anchor="middle" fill="#ff8078" font-family="Geist Mono, monospace" font-size="12" font-weight="700">packages/pal/targets/</text>
+            <text x="365" y="68" text-anchor="middle" fill="#d4d4d8" font-family="Geist Mono, monospace" font-size="10.5">syscall · svc #0 · ecall · sc</text>
+            <path d="M468 57 H516" stroke="#4ade80" stroke-width="2"/>
+            <polygon points="516,52 526,57 516,62" fill="#4ade80"/>
+            <rect x="530" y="24" width="196" height="66" rx="8" fill="#0d2218" stroke="#4ade80"/>
+            <text x="628" y="48" text-anchor="middle" fill="#6ee7b7" font-family="Geist Mono, monospace" font-size="12" font-weight="700">OS Kernel / Metal</text>
+            <text x="628" y="68" text-anchor="middle" fill="#a1a1aa" font-family="Geist Mono, monospace" font-size="10.5">epoll · kqueue · WSAPoll</text>
+          </svg>
+        </div>
+      </div>
       <ul>
         <li><code>av_pal_read</code> / <code>av_pal_write</code> / <code>av_pal_open</code> / <code>av_pal_mkdir</code> / <code>av_pal_rename</code> / <code>av_pal_sendfile</code></li>
         <li><code>av_pal_socket_tcp</code> / <code>av_pal_poll_create</code> / <code>av_pal_poll_wait</code> (<code>epoll</code>, <code>kqueue</code>, <code>WSAPoll</code>)</li>
@@ -272,6 +384,34 @@ _start:
     title: 'Your First Asmvel Web API & The DSL',
     lead: 'Now that you understand registers, slices, and functions, watch how fast it is to build a real 95 KiB web API with Asmvel’s ergonomic macros.',
     html: `
+      <h2>How a Request Flows in 0.38 ms (Zero GC)</h2>
+      <div class="diag-card">
+        <div class="diag-head"><span>Asmvel Native Request Pipeline</span><span>109 KiB ELF Binary</span></div>
+        <div class="diag-body">
+          <svg viewBox="0 0 740 94" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Asmvel request pipeline from TCP socket through epoll, zero-copy parser, ELF retained route table, bump arena, to socket flush">
+            <rect x="10" y="20" width="128" height="52" rx="7" fill="#14141c" stroke="#3f3f46"/>
+            <text x="74" y="42" text-anchor="middle" fill="#ffffff" font-family="Geist Mono, monospace" font-size="11.5" font-weight="700">epoll / kqueue</text>
+            <text x="74" y="59" text-anchor="middle" fill="#a1a1aa" font-family="Geist Mono, monospace" font-size="10">prefork workers</text>
+            <path d="M138 46 H162" stroke="#ff3b2f" stroke-width="2"/>
+            <rect x="164" y="20" width="136" height="52" rx="7" fill="#14141c" stroke="#3f3f46"/>
+            <text x="232" y="42" text-anchor="middle" fill="#7dd3fc" font-family="Geist Mono, monospace" font-size="11.5" font-weight="700">HTTP/1.1, 2, 3</text>
+            <text x="232" y="59" text-anchor="middle" fill="#a1a1aa" font-family="Geist Mono, monospace" font-size="10">zero-copy slices</text>
+            <path d="M300 46 H324" stroke="#ff3b2f" stroke-width="2"/>
+            <rect x="326" y="20" width="144" height="52" rx="7" fill="#2a1212" stroke="#ff3b2f"/>
+            <text x="398" y="42" text-anchor="middle" fill="#ff8078" font-family="Geist Mono, monospace" font-size="11.5" font-weight="700">asmvel_routes</text>
+            <text x="398" y="59" text-anchor="middle" fill="#d4d4d8" font-family="Geist Mono, monospace" font-size="10">ELF linker table</text>
+            <path d="M470 46 H494" stroke="#4ade80" stroke-width="2"/>
+            <rect x="496" y="20" width="112" height="52" rx="7" fill="#14141c" stroke="#3f3f46"/>
+            <text x="552" y="42" text-anchor="middle" fill="#fde68a" font-family="Geist Mono, monospace" font-size="11.5" font-weight="700">controller_fn</text>
+            <text x="552" y="59" text-anchor="middle" fill="#a1a1aa" font-family="Geist Mono, monospace" font-size="10">bump arena</text>
+            <path d="M608 46 H630" stroke="#4ade80" stroke-width="2"/>
+            <rect x="632" y="20" width="98" height="52" rx="7" fill="#0d2218" stroke="#4ade80"/>
+            <text x="681" y="42" text-anchor="middle" fill="#6ee7b7" font-family="Geist Mono, monospace" font-size="11.5" font-weight="700">Flush</text>
+            <text x="681" y="59" text-anchor="middle" fill="#a1a1aa" font-family="Geist Mono, monospace" font-size="10">O(1) reset</text>
+          </svg>
+        </div>
+      </div>
+
       <h2>Step 1: Declare Only the Packages You Need</h2>
       <p>Create a project folder with an <code>asmvel.packages</code> manifest. Asmvel only assembles and links the packages you list—zero dead weight:</p>
       <div class="code-window">
@@ -516,7 +656,7 @@ $ anvil package:publish          # validates package.conf + README.md for GitHub
       </div>
       <div class="callout tip">
         <div class="callout-title">Congratulations!</div>
-        You now understand x86-64 registers, slices, control flow, the SysV ABI, syscalls, Asmvel’s DSL, ORM, AOT views, S3/R2, pure-assembly testing, and HTTP/3 deployment. Explore the <a href="../docs/" style="color:var(--red);font-weight:600">15-Chapter Reference Docs</a> or browse all <a href="../packages/" style="color:var(--red);font-weight:600">21 Official Packages</a>!
+        You now understand x86-64 registers, bit slicing, memory slices, control flow, the SysV ABI, syscalls, Asmvel’s DSL, ORM, AOT views, S3/R2, pure-assembly unit testing, and HTTP/3 deployment. Explore the <a href="../docs/" style="color:var(--red);font-weight:600">15-Chapter Reference Docs</a> or browse all <a href="../packages/" style="color:var(--red);font-weight:600">22 Official Packages</a>!
       </div>
     `,
     quiz: {

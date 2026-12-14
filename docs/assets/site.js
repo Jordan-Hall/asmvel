@@ -215,7 +215,7 @@
       };
     }
 
-    // Installer tabs
+    // Installer tabs (only bind buttons declaring data-os so page-specific handlers aren't clobbered)
     const installCmds = {
       unix: 'curl -fsSL https://jordan-hall.github.io/asmvel/install.sh | sh',
       win:  'irm https://jordan-hall.github.io/asmvel/install.ps1 | iex',
@@ -223,11 +223,11 @@
     };
     const cmdEl = document.getElementById('installCmd');
     if (cmdEl) {
-      document.querySelectorAll('.install-tab').forEach(btn => {
+      document.querySelectorAll('.install-tab[data-os]').forEach(btn => {
         btn.onclick = () => {
-          document.querySelectorAll('.install-tab').forEach(b => b.classList.remove('active'));
+          document.querySelectorAll('.install-tab[data-os]').forEach(b => b.classList.remove('active'));
           btn.classList.add('active');
-          cmdEl.textContent = installCmds[btn.dataset.os];
+          if (installCmds[btn.dataset.os]) cmdEl.textContent = installCmds[btn.dataset.os];
         };
       });
       const copyBtn = document.getElementById('copyInstall');
@@ -239,6 +239,52 @@
           setTimeout(() => { copyBtn.textContent = 'Copy'; copyBtn.classList.remove('copied'); }, 1400);
         };
       }
+    }
+
+    // 60fps Scroll Reveal Observer & Animated Metric Counters
+    const reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const reveals = document.querySelectorAll('.reveal');
+    if (reveals.length) {
+      if (reduced || !('IntersectionObserver' in window)) {
+        reveals.forEach(el => el.classList.add('in'));
+      } else {
+        const io = new IntersectionObserver(entries => {
+          entries.forEach(en => {
+            if (en.isIntersecting) {
+              en.target.classList.add('in');
+              io.unobserve(en.target);
+            }
+          });
+        }, { threshold: 0.1, rootMargin: '0px 0px -30px 0px' });
+        reveals.forEach(el => io.observe(el));
+      }
+    }
+
+    const counters = document.querySelectorAll('[data-count-to]');
+    if (counters.length && !reduced && 'IntersectionObserver' in window) {
+      const cio = new IntersectionObserver(entries => {
+        entries.forEach(en => {
+          if (!en.isIntersecting) return;
+          const el = en.target;
+          cio.unobserve(el);
+          const target = parseFloat(el.dataset.countTo);
+          const prefix = el.dataset.countPrefix || '';
+          const suffix = el.dataset.countSuffix || '';
+          const commas = el.dataset.countCommas === '1';
+          const dur = 950;
+          const start = performance.now();
+          const tick = now => {
+            const p = Math.min(1, (now - start) / dur);
+            const eased = 1 - Math.pow(1 - p, 3);
+            const val = Math.round(target * eased);
+            const txt = commas ? val.toLocaleString('en-US') : String(val);
+            el.textContent = prefix + txt + suffix;
+            if (p < 1) requestAnimationFrame(tick);
+          };
+          requestAnimationFrame(tick);
+        });
+      }, { threshold: 0.25 });
+      counters.forEach(el => cio.observe(el));
     }
 
     // Code window tabs

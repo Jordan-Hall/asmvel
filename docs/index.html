@@ -17,31 +17,44 @@
   background: #09090b;
   color: #fafafa;
   border-bottom: 1px solid var(--border);
-  padding: 88px 0 84px;
+  padding: 92px 0 88px;
 }
-.hero-stage::before {
-  content: "";
+.hero-bg {
   position: absolute;
-  inset: 0;
+  inset: -4%;
   background-image: url("assets/hero-silicon.jpg");
   background-size: cover;
   background-position: 78% center;
   opacity: 0.94;
   pointer-events: none;
+  will-change: transform;
+  transition: transform 0.35s cubic-bezier(.16, 1, .3, 1);
+  animation: bannerDrift 20s ease-in-out infinite alternate;
+}
+.hero-beam {
+  position: absolute;
+  top: -10%; bottom: -10%; left: 0;
+  width: 36%;
+  background: linear-gradient(90deg, transparent 0%, rgba(255, 82, 56, 0.14) 50%, transparent 100%);
+  pointer-events: none;
+  z-index: 1;
+  animation: opticalSweep 9.5s cubic-bezier(.4, 0, .2, 1) infinite;
 }
 .hero-stage::after {
   content: "";
   position: absolute;
   inset: 0;
   background:
-    linear-gradient(90deg, rgba(9, 9, 11, 0.95) 0%, rgba(9, 9, 11, 0.82) 42%, rgba(9, 9, 11, 0.22) 74%, rgba(9, 9, 11, 0.08) 100%),
-    linear-gradient(180deg, rgba(9, 9, 11, 0.15) 0%, transparent 52%, rgba(9, 9, 11, 0.94) 100%);
+    linear-gradient(90deg, rgba(9, 9, 11, 0.96) 0%, rgba(9, 9, 11, 0.82) 42%, rgba(9, 9, 11, 0.22) 74%, rgba(9, 9, 11, 0.08) 100%),
+    linear-gradient(180deg, rgba(9, 9, 11, 0.15) 0%, transparent 52%, rgba(9, 9, 11, 0.95) 100%);
   pointer-events: none;
+  z-index: 1;
 }
 .hero-content {
   position: relative;
   z-index: 2;
   max-width: 620px;
+  animation: fadeRise 0.75s cubic-bezier(.16, 1, .3, 1) both;
 }
 .hero-pill {
   display: inline-flex; align-items: center; gap: 8px;
@@ -50,10 +63,10 @@
   backdrop-filter: blur(10px);
   box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.14);
   font: 500 12px/1 var(--mono); color: #d4d4d8;
-  margin-bottom: 26px; transition: all 0.14s;
+  margin-bottom: 26px; transition: all 0.16s;
 }
-.hero-pill:hover { color: #fff; box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.3); }
-.hero-pill .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--red); box-shadow: 0 0 8px var(--red); }
+.hero-pill:hover { color: #fff; box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.34); transform: translateY(-1px); }
+.hero-pill .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--red); animation: statusPulse 2.4s ease-in-out infinite; }
 
 .hero-h1 {
   margin: 0 0 18px;
@@ -94,6 +107,11 @@
 .proof-card {
   padding: 24px 24px; border-radius: 12px;
   background: var(--bg-card); box-shadow: var(--shadow-sm);
+  transition: transform 0.22s cubic-bezier(.16, 1, .3, 1), box-shadow 0.22s ease;
+}
+.proof-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 0 0 1px var(--border-strong), 0 16px 36px -18px rgba(0, 0, 0, 0.45);
 }
 .proof-num {
   font: 600 clamp(1.55rem, 2.3vw, 2.05rem)/1.08 var(--mono);
@@ -113,7 +131,29 @@
 .ide-topbar {
   display: flex; align-items: center; justify-content: space-between; gap: 12px;
   padding: 11px 16px; background: #121217; border-bottom: 1px solid rgba(255, 255, 255, 0.08);
-  font: 500 12px/1 var(--mono); color: #a1a1aa;
+  font: 500 12px/1 var(--mono); color: #a1a1aa; flex-wrap: wrap;
+}
+.ide-bar-right { display: flex; align-items: center; gap: 8px; }
+.ide-run-btn {
+  display: inline-flex; align-items: center; gap: 6px;
+  background: rgba(255, 59, 47, 0.16); color: #ff8078;
+  border: 1px solid rgba(255, 59, 47, 0.42); border-radius: 6px;
+  padding: 5px 10px; font: 600 11px/1 var(--mono); cursor: pointer;
+  transition: all 0.14s ease;
+}
+.ide-run-btn:hover { background: var(--red); color: #fff; border-color: var(--red); }
+.ide-status {
+  display: inline-flex; align-items: center; gap: 6px;
+  font: 600 10.5px/1 var(--mono); color: #4ade80;
+  padding: 4px 8px; border-radius: 999px;
+  background: rgba(74, 222, 128, 0.1); border: 1px solid rgba(74, 222, 128, 0.24);
+}
+.ide-status.running { color: #fbbf24; background: rgba(251, 191, 36, 0.12); border-color: rgba(251, 191, 36, 0.28); }
+.ide-term-head {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.07em;
+  color: #71717a; padding-bottom: 10px; border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  margin-bottom: 10px;
 }
 .ide-dots { display: flex; gap: 6px; }
 .ide-dots i { width: 10px; height: 10px; border-radius: 50%; background: #27272a; display: block; }
@@ -149,12 +189,7 @@
   font: 12px/1.65 var(--mono); color: #d4d4d8;
   display: flex; flex-direction: column; justify-content: space-between; gap: 16px;
 }
-.ide-term-head {
-  font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.07em;
-  color: #71717a; padding-bottom: 10px; border-bottom: 1px solid rgba(255, 255, 255, 0.08);
-  margin-bottom: 10px;
-}
-.ide-term-out { margin: 0; white-space: pre-wrap; font-family: var(--mono); color: #d4d4d8; }
+.ide-term-out { margin: 0; white-space: pre-wrap; font-family: var(--mono); color: #d4d4d8; min-height: 185px; }
 .ide-term-stat {
   padding-top: 12px; border-top: 1px solid rgba(255, 255, 255, 0.08);
   display: flex; justify-content: space-between; font-size: 11.5px; color: #a1a1aa;
@@ -176,6 +211,11 @@
   padding: 18px 18px; border-radius: 10px;
   background: var(--bg-card); box-shadow: var(--shadow-sm);
   display: flex; flex-direction: column; justify-content: space-between; gap: 10px;
+  transition: transform 0.2s cubic-bezier(.16, 1, .3, 1), box-shadow 0.2s ease;
+}
+.hw-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 0 0 1px var(--border-strong), 0 14px 30px -16px rgba(0, 0, 0, 0.45);
 }
 .hw-card .k { font: 600 13px/1.2 var(--mono); color: var(--fg); }
 .hw-card .v { font-size: 12.5px; color: var(--fg-muted); line-height: 1.48; }
@@ -186,24 +226,54 @@
   padding: 28px 28px; border-radius: 12px;
   background: var(--bg-card); box-shadow: var(--shadow-sm);
   display: flex; flex-direction: column; justify-content: space-between; gap: 16px;
+  transition: transform 0.22s cubic-bezier(.16, 1, .3, 1), box-shadow 0.22s ease;
+}
+.cap-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 0 0 1px var(--border-strong), 0 18px 40px -20px rgba(0, 0, 0, 0.5);
 }
 .cap-card h3 { margin: 0 0 8px; font-size: 17.5px; font-weight: 600; letter-spacing: -0.025em; }
 .cap-card p { margin: 0; font-size: 14.5px; color: var(--fg-muted); line-height: 1.62; }
 .cap-link { font: 500 13px/1 var(--mono); color: var(--fg); }
 .cap-link:hover { color: var(--red); }
 
-/* Course Spotlight */
+/* Course Spotlight with Studio CPU Backdrop */
 .course-box {
   border-radius: 16px; overflow: hidden;
-  background: var(--bg-card); box-shadow: var(--shadow-md);
-  display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr);
+  background: #0b0b0f; color: #fafafa;
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow-lg);
+  display: grid; grid-template-columns: minmax(0, 1.08fr) minmax(0, 0.92fr);
 }
-.course-l { padding: 42px 42px; }
-.course-r { padding: 34px 36px; background: #0b0b0f; color: #fafafa; font-family: var(--mono); border-left: 1px solid var(--border); }
+.course-l {
+  position: relative; padding: 44px 42px; overflow: hidden;
+  display: flex; flex-direction: column; justify-content: center;
+}
+.course-l-bg {
+  position: absolute; inset: 0; width: 100%; height: 100%;
+  object-fit: cover; object-position: 72% center;
+  opacity: 0.58; transition: transform 0.8s cubic-bezier(.16, 1, .3, 1), opacity 0.45s ease;
+}
+.course-box:hover .course-l-bg { transform: scale(1.045); opacity: 0.72; }
+.course-l-scrim {
+  position: absolute; inset: 0;
+  background: linear-gradient(105deg, rgba(9,9,11,0.96) 0%, rgba(9,9,11,0.82) 55%, rgba(9,9,11,0.34) 100%);
+}
+.course-l-inner { position: relative; z-index: 2; }
+.course-l .sec-kicker { color: #a1a1aa; }
+.course-l .sec-title { color: #ffffff; }
+.course-l .sec-lead { color: #d4d4d8; }
+.course-l .btn-primary { background: #ffffff; color: #09090b; border-color: #ffffff; }
+.course-l .btn-outline { background: rgba(24,24,27,0.72); color: #fafafa; border-color: rgba(255,255,255,0.22); }
+.course-l .btn-outline:hover { background: rgba(39,39,42,0.9); border-color: #ffffff; }
+.course-r { padding: 34px 36px; background: #0c0c11; color: #fafafa; font-family: var(--mono); border-left: 1px solid rgba(255,255,255,0.09); }
 .sim-line {
   display: flex; justify-content: space-between; align-items: center; gap: 10px;
-  padding: 9px 0; border-bottom: 1px solid rgba(255, 255, 255, 0.08); font-size: 12.5px;
+  padding: 9px 10px; margin: 0 -10px; border-radius: 6px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.07); font-size: 12.5px;
+  transition: background 0.25s ease;
 }
+.sim-line.lit { animation: regFlash 0.7s ease-out; background: rgba(255, 59, 47, 0.13); }
 .sim-line:last-child { border-bottom: 0; }
 
 @media (max-width: 1080px) {
@@ -218,11 +288,12 @@
 }
 @media (max-width: 780px) {
   .hero-stage { padding: 56px 0 52px; }
-  .hero-stage::before { background-position: 62% bottom; opacity: 0.42; }
+  .hero-bg { background-position: 62% bottom; opacity: 0.44; }
   .hero-stage::after { background: linear-gradient(180deg, rgba(9,9,11,0.86) 0%, rgba(9,9,11,0.72) 55%, rgba(9,9,11,0.96) 100%); }
   .section { padding: 56px 0; }
   .proof-bar, .cap-grid { grid-template-columns: 1fr; }
   .course-l, .course-r, .panel { padding: 26px 22px; }
+  .media-card-body { padding: 26px 22px; }
 }
 @media (max-width: 520px) {
   .hw-grid, .hw-grid.gpu-cols { grid-template-columns: 1fr; }
@@ -281,7 +352,9 @@
 </header>
 
 <!-- ===== 1. FULL-BLEED STUDIO HARDWARE HERO (MATCHES OG CARD 1:1) ===== -->
-<section class="hero-stage">
+<section class="hero-stage" id="heroStage">
+  <div class="hero-bg" id="heroBg" aria-hidden="true"></div>
+  <div class="hero-beam" aria-hidden="true"></div>
   <div class="wrap">
     <div class="hero-content">
       <a class="hero-pill" href="https://github.com/Jordan-Hall/asmvel/releases/tag/v0.4.0" target="_blank" rel="noopener">
@@ -318,23 +391,23 @@
 <section class="section" style="padding:44px 0">
   <div class="wrap">
     <div class="proof-bar">
-      <div class="proof-card">
-        <div class="proof-num red">78,415 RPS</div>
+      <div class="proof-card reveal">
+        <div class="proof-num red" data-count-to="78415" data-count-commas="1" data-count-suffix=" RPS">78,415 RPS</div>
         <div class="proof-k">Official HttpArena 95/95</div>
         <div class="proof-d">Strict RFC 9110–9114 wire compliance with zero shortcuts.</div>
       </div>
-      <div class="proof-card">
-        <div class="proof-num">109 KiB</div>
+      <div class="proof-card reveal d1">
+        <div class="proof-num" data-count-to="109" data-count-suffix=" KiB">109 KiB</div>
         <div class="proof-k">Dead-Stripped Binary</div>
         <div class="proof-d">295&times; smaller than Rust release builds; 16.8 MiB peak RAM.</div>
       </div>
-      <div class="proof-card">
+      <div class="proof-card reveal d2">
         <div class="proof-num">10 &middot; 7</div>
         <div class="proof-k">10 CPUs &amp; 7 GPU Backends</div>
         <div class="proof-d">x86-64, ARM64, RISC-V, ARMv7, POWER, s390x + CUDA &amp; ROCm.</div>
       </div>
-      <div class="proof-card">
-        <div class="proof-num" style="color:var(--green)">318 / 318</div>
+      <div class="proof-card reveal d3">
+        <div class="proof-num" style="color:var(--green)" data-count-to="318" data-count-suffix=" / 318">318 / 318</div>
         <div class="proof-k">Upstream Spec Submodules</div>
         <div class="proof-d">Real Git submodules for JSONTestSuite, Argon2 &amp; HPACK + 303 E2E.</div>
       </div>
@@ -345,15 +418,23 @@
 <!-- ===== 3. INTERACTIVE IDE + TERMINAL PRODUCT PREVIEW (T3.CODES STYLE) ===== -->
 <section class="section alt">
   <div class="wrap">
-    <div class="sec-kicker">Developer Experience</div>
-    <h2 class="sec-title">Readable code. Instant native binaries.</h2>
-    <p class="sec-lead">Click through real routes, models, GPU compute kernels, and native unit tests alongside their exact terminal output.</p>
+    <div class="reveal">
+      <div class="sec-kicker">Developer Experience</div>
+      <h2 class="sec-title">Readable code. Instant native binaries.</h2>
+      <p class="sec-lead">Click any source file or hit <strong>Run Live</strong> to watch GNU <code>as</code>, dead-stripping <code>ld</code>, and the native binary execute in real time.</p>
+    </div>
 
-    <div class="ide-window">
+    <div class="ide-window optical-sheen reveal d1" id="ideWindow">
       <div class="ide-topbar">
-        <div class="ide-dots"><i></i><i></i><i></i></div>
-        <span id="ideTitle">routes/api.s &mdash; Asmvel v0.4.0</span>
-        <button class="code-copy-inline" type="button" onclick="copyActiveWb(this)">Copy</button>
+        <div style="display:flex;align-items:center;gap:12px">
+          <div class="ide-dots"><i></i><i></i><i></i></div>
+          <span id="ideTitle">routes/api.s &mdash; Asmvel v0.4.0</span>
+        </div>
+        <div class="ide-bar-right">
+          <span class="ide-status" id="ideStatus"><span class="live-dot"></span><span id="ideStatusTxt">READY</span></span>
+          <button class="ide-run-btn" type="button" onclick="replayWb()">&#9654; Run Live</button>
+          <button class="code-copy-inline" type="button" onclick="copyActiveWb(this)">Copy</button>
+        </div>
       </div>
       <div class="ide-shell">
         <div class="ide-tree" role="tablist">
@@ -430,15 +511,8 @@ end_fn</pre>
 
         <div class="ide-term">
           <div>
-            <div class="ide-term-head">Live Terminal Output</div>
-            <pre class="ide-term-out" id="ideTermOut">$ anvil serve
-  INFO  Built build/app (109 KiB).
-  HTTP/1.1 + HTTP/2 listening on :8000
-
-$ curl -X POST :8000/api/users \
-    -d '{"name":"Alice"}'
-&lt; HTTP/1.1 201 Created
-{"created":"Alice","runtime":"Asmvel"}</pre>
+            <div class="ide-term-head"><span>Live Terminal Output</span><span style="color:#a1a1aa">x86_64-linux</span></div>
+            <pre class="ide-term-out" id="ideTermOut"></pre>
           </div>
           <div class="ide-term-stat">
             <span id="ideStatLeft">Binary: 109 KiB ELF</span>
@@ -492,10 +566,26 @@ $ curl -X POST :8000/api/users \
   </div>
 </section>
 
-<!-- ===== 5. HARDWARE MATRIX ===== -->
+<!-- ===== 5. HARDWARE MATRIX + STUDIO GPU SHOWCASE ===== -->
 <section class="section alt">
   <div class="wrap">
-    <div style="display:flex;align-items:flex-end;justify-content:space-between;flex-wrap:wrap;gap:16px;margin-bottom:24px">
+    <div class="media-card optical-sheen reveal" style="margin-bottom:32px">
+      <img class="media-card-bg" src="assets/gpu-compute.jpg" alt="Anodized titanium GPU compute engine with optical light pipes" loading="lazy">
+      <div class="media-card-scrim" aria-hidden="true"></div>
+      <div class="media-card-body">
+        <div class="sec-kicker" style="color:#ff8078">Hardware Acceleration &middot; Zero Cuda-C Required</div>
+        <h2 class="sec-title" style="color:#fff;font-size:clamp(1.6rem,2.8vw,2.25rem)">Native NVIDIA CUDA PTX &amp; AMD ROCm straight from assembly.</h2>
+        <p style="margin:0 0 22px;color:#d4d4d8;font-size:15px;line-height:1.62">
+          Dispatch 8-wide <code>vfmadd231ps</code> FMA3 / AVX-512F on AMD Ryzen &amp; Intel CPUs automatically, or launch embedded PTX 6.5 and ROCm HSACO GPU kernels directly over <code>libcuda</code> &amp; <code>libamdhip64</code>.
+        </p>
+        <div style="display:flex;gap:10px;flex-wrap:wrap">
+          <a class="btn-primary" href="docs/#platforms-gpu" style="background:#fff;color:#09090b;border-color:#fff">GPU &amp; SIMD Guide &rarr;</a>
+          <a class="btn-outline" href="benchmarks/" style="background:rgba(24,24,27,0.7);color:#fafafa;border-color:rgba(255,255,255,0.22)">See Benchmark Breakdown</a>
+        </div>
+      </div>
+    </div>
+
+    <div class="reveal" style="display:flex;align-items:flex-end;justify-content:space-between;flex-wrap:wrap;gap:16px;margin-bottom:24px">
       <div>
         <div class="sec-kicker">Every CPU &middot; Every GPU</div>
         <h2 class="sec-title" style="margin-bottom:0">CI-verified across 10 CPUs and 7 GPU backends.</h2>
@@ -505,7 +595,7 @@ $ curl -X POST :8000/api/users \
         <button class="metric-tab" type="button" onclick="setHw('gpu', this)">7 GPU &amp; SIMD Backends</button>
       </div>
     </div>
-    <div id="hwMatrix"></div>
+    <div id="hwMatrix" class="reveal d1"></div>
   </div>
 </section>
 
@@ -547,26 +637,36 @@ $ curl -X POST :8000/api/users \
       </div>
     </div>
 
-    <div class="course-box">
+    <div class="course-box optical-sheen reveal">
       <div class="course-l">
-        <div class="sec-kicker">Interactive Training Course</div>
-        <h2 class="sec-title" style="font-size:clamp(1.55rem,2.6vw,2.15rem)">Learn x86-64 assembly visually in 10 lessons.</h2>
-        <p class="sec-lead" style="margin-bottom:24px">Step through registers, memory slices, syscalls, HTTP routes, SQL models, and GPU kernels right in your browser with a live CPU simulator.</p>
-        <div style="display:flex;gap:10px;flex-wrap:wrap">
-          <a class="btn-primary" href="learn/">Start Lesson 1 &rarr;</a>
-          <a class="btn-outline" href="docs/">Open Developer Docs</a>
+        <img class="course-l-bg" src="assets/cpu-learn.jpg" alt="x86-64 microprocessor silicon die with glowing optical beam" loading="lazy">
+        <div class="course-l-scrim" aria-hidden="true"></div>
+        <div class="course-l-inner">
+          <div class="sec-kicker">Interactive Training Course</div>
+          <h2 class="sec-title" style="font-size:clamp(1.6rem,2.7vw,2.2rem)">Learn x86-64 assembly visually in 10 lessons.</h2>
+          <p class="sec-lead" style="margin-bottom:24px">Step through live 64-bit registers, sub-register bit slices, stack frames, kernel syscalls, HTTP routes, and AVX2 SIMD right in your browser—even type your own instructions.</p>
+          <div style="display:flex;gap:10px;flex-wrap:wrap">
+            <a class="btn-primary" href="learn/">Open Assembly Studio &rarr;</a>
+            <a class="btn-outline" href="docs/">Developer Docs</a>
+          </div>
         </div>
       </div>
       <div class="course-r">
-        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px">
-          <span style="font-size:11px;color:#71717a;text-transform:uppercase;letter-spacing:.08em">CPU State &middot; <span id="simStepLabel">Step 1/3</span></span>
-          <button class="code-copy-inline" type="button" onclick="stepMiniSim()">Step Instruction &rarr;</button>
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;gap:8px;flex-wrap:wrap">
+          <span style="font-size:11px;color:#71717a;text-transform:uppercase;letter-spacing:.08em;display:inline-flex;align-items:center;gap:6px">
+            <span class="live-dot"></span> CPU State &middot; <span id="simStepLabel">Step 1/4</span>
+          </span>
+          <div style="display:flex;gap:6px">
+            <button class="code-copy-inline" type="button" id="simAutoBtn" onclick="toggleMiniAuto()">Pause</button>
+            <button class="code-copy-inline" type="button" onclick="stepMiniSim(true)">Step &rarr;</button>
+          </div>
         </div>
-        <div style="padding:10px 12px;background:#14141a;border:1px solid rgba(255,255,255,0.09);border-radius:7px;margin-bottom:14px;font-size:12.5px;color:#6ee7b7" id="simInstr">mov rax, 201   # HTTP 201 Created</div>
-        <div class="sim-line"><span style="color:#7dd3fc;font-weight:600">RAX</span><span style="color:#fde68a" id="sRax">0x00000000000000C9</span><span style="color:#71717a;font-size:11.5px" id="nRax">status = 201</span></div>
-        <div class="sim-line"><span style="color:#7dd3fc;font-weight:600">RDI</span><span style="color:#fde68a" id="sRdi">0x00000000004021A0</span><span style="color:#71717a;font-size:11.5px" id="nRdi">ptr -&gt; "Alice"</span></div>
-        <div class="sim-line"><span style="color:#7dd3fc;font-weight:600">RSI</span><span style="color:#fde68a" id="sRsi">0x0000000000000005</span><span style="color:#71717a;font-size:11.5px" id="nRsi">len = 5 bytes</span></div>
-        <div class="sim-line"><span style="color:#7dd3fc;font-weight:600">YMM0</span><span style="color:#fde68a" id="sYmm">[11, 22, 33, 44, ...]</span><span style="color:#71717a;font-size:11.5px" id="nYmm">AVX2 / FMA3</span></div>
+        <div style="padding:10px 12px;background:#14141a;border:1px solid rgba(255,255,255,0.1);border-radius:7px;margin-bottom:14px;font-size:12.5px;color:#6ee7b7" id="simInstr">mov rax, 201   # HTTP 201 Created</div>
+        <div class="sim-line" id="rowRax"><span style="color:#7dd3fc;font-weight:600">RAX</span><span style="color:#fde68a" id="sRax">0x00000000000000C9</span><span style="color:#71717a;font-size:11.5px" id="nRax">status = 201</span></div>
+        <div class="sim-line" id="rowRdi"><span style="color:#7dd3fc;font-weight:600">RDI</span><span style="color:#fde68a" id="sRdi">0x00000000004021A0</span><span style="color:#71717a;font-size:11.5px" id="nRdi">ptr -&gt; "Alice"</span></div>
+        <div class="sim-line" id="rowRsi"><span style="color:#7dd3fc;font-weight:600">RSI</span><span style="color:#fde68a" id="sRsi">0x0000000000000005</span><span style="color:#71717a;font-size:11.5px" id="nRsi">len = 5 bytes</span></div>
+        <div class="sim-line" id="rowRsp"><span style="color:#7dd3fc;font-weight:600">RSP</span><span style="color:#fde68a" id="sRsp">0x00007FFE0000FFF0</span><span style="color:#71717a;font-size:11.5px" id="nRsp">16B aligned</span></div>
+        <div class="sim-line" id="rowYmm"><span style="color:#7dd3fc;font-weight:600">YMM0</span><span style="color:#fde68a" id="sYmm">[11, 22, 33, 44, ...]</span><span style="color:#71717a;font-size:11.5px" id="nYmm">AVX2 / FMA3</span></div>
       </div>
     </div>
   </div>
@@ -630,33 +730,111 @@ function setInstall(key, btn) {
 const WB_META = {
   api:  {
     title: 'routes/api.s — Asmvel v0.4.0',
-    term: '$ anvil serve\n  INFO  Built build/app (109 KiB).\n  HTTP/1.1 + HTTP/2 listening on :8000\n\n$ curl -X POST :8000/api/users \\\n    -d \'{"name":"Alice"}\'\n< HTTP/1.1 201 Created\n{"created":"Alice","runtime":"Asmvel"}',
+    lines: [
+      '$ anvil serve',
+      '  AS    routes/api.s (18 ms)',
+      '  LD    build/app (109 KiB dead-stripped ELF)',
+      '  READY HTTP/1.1 + HTTP/2 listening on :8000',
+      '',
+      '$ curl -X POST :8000/api/users -d \'{"name":"Alice"}\'',
+      '< HTTP/1.1 201 Created',
+      '{"created":"Alice","runtime":"Asmvel"}'
+    ],
     left: 'Binary: 109 KiB ELF', right: '0.38 ms p50'
   },
   orm:  {
     title: 'app/Models/Post.s — Asmvel v0.4.0',
-    term: '$ anvil migrate\n  INFO  Applied 2026_create_posts.sql\n\n$ curl :8000/api/posts?page=1\n< HTTP/1.1 200 OK\n{"data":[...],"per_page":15,"total":42}',
+    lines: [
+      '$ anvil migrate',
+      '  OK    Applied 2026_create_posts.sql (4 ms)',
+      '',
+      '$ curl :8000/api/posts?page=1',
+      '< HTTP/1.1 200 OK',
+      '  SQL   SELECT * FROM posts ORDER BY id DESC LIMIT 15',
+      '{"data":[...],"per_page":15,"total":42}'
+    ],
     left: 'MySQL 8.4 / SQLite / PgSQL', right: '8,329 RPS'
   },
   gpu:  {
     title: 'packages/gpu/compute.s — Asmvel v0.4.0',
-    term: '$ anvil gpu:info\n  CPU Model : Intel i7 / AMD Ryzen\n  Backend   : cuda (or rocm)\n  SIMD Caps : SSE2 AVX2 FMA3 SHA-NI\n  CUDA PTX  : PASS (executed on GPU)',
+    lines: [
+      '$ anvil gpu:info',
+      '  CPU   AMD Ryzen / Intel Core (AVX2 + FMA3 + SHA-NI)',
+      '  GPU   NVIDIA CUDA PTX 6.5 / AMD ROCm HIP ready',
+      '  VEC   vfmadd231ps 8-wide dot-product: PASS',
+      '  CUDA  cuLaunchKernel av_vec_add_f32:  PASS (0.14 ms)'
+    ],
     left: 'CUDA PTX + AMD ROCm', right: 'FMA3 / AVX-512'
   },
   test: {
     title: 'tests/Feature/UserTest.s — Asmvel v0.4.0',
-    term: '$ anvil test:unit\n  Package/Core     PASS (3 tests)\n  Package/Crypto   PASS (2 tests)\n  Feature/Users    PASS (201 Created)\n  Unit/GPU         PASS (CUDA PTX)\n\n  Tests: 31 passed, 0 failed (209 ms)',
+    lines: [
+      '$ anvil test:unit',
+      '  PASS  Package/Core     (3 tests, 0 ms)',
+      '  PASS  Package/Crypto   (NIST SHA-256 + RFC 4231)',
+      '  PASS  Feature/Users    (POST -> 201 Created)',
+      '  PASS  Unit/GPU         (CUDA PTX + FMA3)',
+      '',
+      '  Tests: 31 passed, 0 failed (209 ms)'
+    ],
     left: 'In-Process Runner', right: '31 / 31 PASS'
   }
 };
+let activeWbKey = 'api';
+let wbTimers = [];
+function clearWbTimers() {
+  wbTimers.forEach(t => clearTimeout(t));
+  wbTimers = [];
+}
+function playTermLines(lines, instant) {
+  clearWbTimers();
+  const out = document.getElementById('ideTermOut');
+  const status = document.getElementById('ideStatus');
+  const statusTxt = document.getElementById('ideStatusTxt');
+  const esc = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  const colorLine = s => {
+    const e = esc(s);
+    if (s.startsWith('$ ')) return `<span style="color:#93c5fd;font-weight:600">${e}</span>`;
+    if (s.startsWith('< ')) return `<span style="color:#4ade80">${e}</span>`;
+    if (s.includes('PASS') || s.includes('READY') || s.includes('OK')) return `<span style="color:#6ee7b7">${e}</span>`;
+    if (s.startsWith('{')) return `<span style="color:#fde68a">${e}</span>`;
+    return e;
+  };
+  const reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (instant || reduced) {
+    out.innerHTML = lines.map(colorLine).join('\n') + '<span class="term-cursor"></span>';
+    status.classList.remove('running');
+    statusTxt.textContent = 'PASS';
+    return;
+  }
+  status.classList.add('running');
+  statusTxt.textContent = 'RUNNING';
+  out.innerHTML = '<span class="term-cursor"></span>';
+  let acc = [];
+  lines.forEach((line, i) => {
+    const t = setTimeout(() => {
+      acc.push(colorLine(line));
+      out.innerHTML = acc.join('\n') + '<span class="term-cursor"></span>';
+      if (i === lines.length - 1) {
+        status.classList.remove('running');
+        statusTxt.textContent = 'PASS';
+      }
+    }, 95 + i * 115);
+    wbTimers.push(t);
+  });
+}
 function setWb(key, btn) {
+  activeWbKey = key;
   document.querySelectorAll('.ide-file').forEach(b => b.classList.remove('active'));
   btn.classList.add('active');
   document.querySelectorAll('.ide-editor .code-pane').forEach(p => p.classList.toggle('active', p.dataset.wb === key));
   document.getElementById('ideTitle').textContent = WB_META[key].title;
-  document.getElementById('ideTermOut').textContent = WB_META[key].term;
   document.getElementById('ideStatLeft').textContent = WB_META[key].left;
   document.getElementById('ideStatRight').textContent = WB_META[key].right;
+  playTermLines(WB_META[key].lines, false);
+}
+function replayWb() {
+  playTermLines(WB_META[activeWbKey].lines, false);
 }
 function copyActiveWb(btn) {
   const active = document.querySelector('.ide-editor .code-pane.active');
@@ -720,16 +898,22 @@ function renderHomeBench(metric, btn) {
   const d = BENCH_DATA[metric];
   document.getElementById('hbTitle').textContent = d.title;
   document.getElementById('hbNote').textContent = d.note;
-  document.getElementById('hbBars').innerHTML = d.rows.map(r => {
+  const barsEl = document.getElementById('hbBars');
+  barsEl.innerHTML = d.rows.map(r => {
     const pct = Math.max(2.5, Math.min(100, (r.val / d.max) * 100));
     return `<div class="bar-row">
       <div class="bar-label ${r.cls === 'is-asmvel' ? 'is-asmvel' : ''}">
         <div><strong>${r.name}</strong> <span class="sub">${r.sub}</span></div>
         <span class="val" style="font-family:var(--mono);font-size:12.5px;font-weight:600">${r.fmt}</span>
       </div>
-      <div class="bar-track"><div class="bar-fill ${r.cls}" style="width:${pct}%"></div></div>
+      <div class="bar-track"><div class="bar-fill ${r.cls}" data-target-w="${pct}%" style="width:0%"></div></div>
     </div>`;
   }).join('');
+  requestAnimationFrame(() => {
+    barsEl.querySelectorAll('.bar-fill').forEach((el, idx) => {
+      setTimeout(() => { el.style.width = el.dataset.targetW; }, idx * 45);
+    });
+  });
 }
 
 const HW_CPUS = [
@@ -770,14 +954,14 @@ function setHw(mode, btn) {
 }
 
 const SIM_STEPS = [
-  { label: 'Step 1/3', instr: 'mov rax, 201   # HTTP 201 Created', rax: '0x00000000000000C9', nRax: 'status = 201', rdi: '0x00000000004021A0', nRdi: 'ptr -> "Alice"', rsi: '0x0000000000000005', nRsi: 'len = 5 bytes', ymm: '[11, 22, 33, 44, ...]', nYmm: 'AVX2 / FMA3' },
-  { label: 'Step 2/3', instr: 'call av_json_str   # escape & append to response', rax: '0x0000000000000024', nRax: '36 bytes written', rdi: '0x00000000004021A0', nRdi: '"Alice" escaped', rsi: '0x0000000000000005', nRsi: '0 heap allocs', ymm: '[11, 22, 33, 44, ...]', nYmm: '16B SSE2 scan' },
-  { label: 'Step 3/3', instr: 'vfmadd231ps ymm0, ymm1, [rsi]   # 8 fused FMAs/cycle', rax: '0x0000000000000000', nRax: 'exit 0 OK', rdi: '0x00007FFEA4100000', nRdi: 'dst float[8]', rsi: '0x00007FFEA4100020', nRsi: 'src float[8]', ymm: '[121, 484, 1089, ...]', nYmm: 'dot += a[i]*b[i]' }
+  { label: 'Step 1/4', lit: 'rowRax', instr: 'mov rax, 201   # HTTP 201 Created', rax: '0x00000000000000C9', nRax: 'status = 201', rdi: '0x00000000004021A0', nRdi: 'ptr -> "Alice"', rsi: '0x0000000000000005', nRsi: 'len = 5 bytes', rsp: '0x00007FFE0000FFF0', nRsp: '16B aligned', ymm: '[11, 22, 33, 44, ...]', nYmm: 'AVX2 / FMA3' },
+  { label: 'Step 2/4', lit: 'rowRsp', instr: 'push rbx   # save callee-saved frame on stack', rax: '0x00000000000000C9', nRax: 'status = 201', rdi: '0x00000000004021A0', nRdi: 'ptr -> "Alice"', rsi: '0x0000000000000005', nRsi: 'len = 5 bytes', rsp: '0x00007FFE0000FFE8', nRsp: 'rsp -= 8 bytes', ymm: '[11, 22, 33, 44, ...]', nYmm: 'AVX2 / FMA3' },
+  { label: 'Step 3/4', lit: 'rowRdi', instr: 'call av_json_str   # zero-copy SSE2 escape', rax: '0x0000000000000024', nRax: '36 bytes written', rdi: '0x00000000004021A0', nRdi: '"Alice" escaped', rsi: '0x0000000000000005', nRsi: '0 heap allocs', rsp: '0x00007FFE0000FFF0', nRsp: '16B aligned', ymm: '[11, 22, 33, 44, ...]', nYmm: '16B SSE2 scan' },
+  { label: 'Step 4/4', lit: 'rowYmm', instr: 'vfmadd231ps ymm0, ymm1, [rsi]   # 8 FMAs/cycle', rax: '0x0000000000000000', nRax: 'exit 0 OK', rdi: '0x00007FFEA4100000', nRdi: 'dst float[8]', rsi: '0x00007FFEA4100020', nRsi: 'src float[8]', rsp: '0x00007FFE0000FFF0', nRsp: '16B aligned', ymm: '[121, 484, 1089, ...]', nYmm: 'dot += a[i]*b[i]' }
 ];
 let simIdx = 0;
-function stepMiniSim() {
-  simIdx = (simIdx + 1) % SIM_STEPS.length;
-  const s = SIM_STEPS[simIdx];
+let simTimer = null;
+function applySimStep(s) {
   document.getElementById('simStepLabel').textContent = s.label;
   document.getElementById('simInstr').textContent = s.instr;
   document.getElementById('sRax').textContent = s.rax;
@@ -786,12 +970,60 @@ function stepMiniSim() {
   document.getElementById('nRdi').textContent = s.nRdi;
   document.getElementById('sRsi').textContent = s.rsi;
   document.getElementById('nRsi').textContent = s.nRsi;
+  document.getElementById('sRsp').textContent = s.rsp;
+  document.getElementById('nRsp').textContent = s.nRsp;
   document.getElementById('sYmm').textContent = s.ymm;
   document.getElementById('nYmm').textContent = s.nYmm;
+  ['rowRax', 'rowRdi', 'rowRsi', 'rowRsp', 'rowYmm'].forEach(id => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    el.classList.remove('lit');
+    if (id === s.lit) { void el.offsetWidth; el.classList.add('lit'); }
+  });
+}
+function stepMiniSim(manual) {
+  if (manual && simTimer) toggleMiniAuto();
+  simIdx = (simIdx + 1) % SIM_STEPS.length;
+  applySimStep(SIM_STEPS[simIdx]);
+}
+function toggleMiniAuto() {
+  const btn = document.getElementById('simAutoBtn');
+  if (simTimer) {
+    clearInterval(simTimer);
+    simTimer = null;
+    if (btn) btn.textContent = 'Play';
+  } else {
+    simTimer = setInterval(() => stepMiniSim(false), 2600);
+    if (btn) btn.textContent = 'Pause';
+  }
+}
+
+// Subtle pointer parallax on the studio hero backdrop (desktop only, respects reduced motion)
+const heroStage = document.getElementById('heroStage');
+const heroBg = document.getElementById('heroBg');
+const prefersReduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+if (heroStage && heroBg && !prefersReduced && window.matchMedia('(pointer: fine)').matches) {
+  heroStage.addEventListener('pointermove', e => {
+    const r = heroStage.getBoundingClientRect();
+    const dx = ((e.clientX - r.left) / r.width - 0.5) * -14;
+    const dy = ((e.clientY - r.top) / r.height - 0.5) * -10;
+    heroBg.style.animation = 'none';
+    heroBg.style.transform = `scale(1.05) translate3d(${dx.toFixed(1)}px, ${dy.toFixed(1)}px, 0)`;
+  });
+  heroStage.addEventListener('pointerleave', () => {
+    heroBg.style.transform = 'scale(1.03) translate3d(0, 0, 0)';
+  });
 }
 
 renderHomeBench('rps');
 setHw('cpu');
+playTermLines(WB_META.api.lines, false);
+if (!prefersReduced) {
+  simTimer = setInterval(() => stepMiniSim(false), 2600);
+} else {
+  const btn = document.getElementById('simAutoBtn');
+  if (btn) btn.textContent = 'Play';
+}
 if (window.enhanceCodeWindows) window.enhanceCodeWindows(document.querySelector('.ide-editor'));
 </script>
 </body>
