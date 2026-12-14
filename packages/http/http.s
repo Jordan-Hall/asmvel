@@ -90,6 +90,16 @@ av_keep_alive: .quad 0
 av_head_request: .quad 0
 .globl av_req_asterisk
 av_req_asterisk: .quad 0
+.globl av_sendfile_fd
+av_sendfile_fd:  .quad -1
+.globl av_sendfile_len
+av_sendfile_len: .quad 0
+.globl av_h1_active
+av_h1_active:    .quad 0
+.globl av_server_timing_on
+av_server_timing_on: .quad 0
+.globl av_req_start_us
+av_req_start_us: .quad 0
 resp_status:   .quad 200
 resp_ctype:    .quad default_ctype
 resp_hdrs_len: .quad 0
@@ -843,6 +853,7 @@ av_request_read:
     jmp .Ldrop
 
 .Lcomplete:
+    mov qword ptr [rip + av_h1_active], 1
     # carry pipelined bytes into the next request
     mov rax, r12
     sub rax, r13
@@ -969,6 +980,15 @@ body_limit:
 # reset per-request parser and response state (keep-alive)
 .globl av_http_reset
 av_http_reset:
+    mov rdi, [rip + av_sendfile_fd]
+    test rdi, rdi
+    js 1f
+    mov eax, SYS_close
+    syscall
+    mov qword ptr [rip + av_sendfile_fd], -1
+1:  mov qword ptr [rip + av_sendfile_len], 0
+    mov qword ptr [rip + av_h1_active], 0
+    mov qword ptr [rip + av_req_start_us], 0
     mov qword ptr [rip + req_hdr_n], 0
     mov qword ptr [rip + req_hdr_flags], 0
     mov qword ptr [rip + req_param_n], 0
@@ -982,6 +1002,93 @@ av_http_reset:
     mov qword ptr [rip + resp_hdrs_len], 0
     mov qword ptr [rip + mp_state], 0
     mov qword ptr [rip + mp_n], 0
+    ret
+
+# Attach an open regular-file descriptor for zero-copy SYS_sendfile in av_send
+# av_sendfile_attach(rdi = fd, rsi = byte_len)
+.globl av_sendfile_attach
+av_sendfile_attach:
+    mov [rip + av_sendfile_fd], rdi
+    mov [rip + av_sendfile_len], rsi
+    ret
+
+# Open regular file rdi (cstr) of length rsi for zero-copy SYS_sendfile -> rax = 0 ok / -1 err
+# Ownership of the FD stays inside http.s (closed in av_send or av_http_reset).
+.globl av_sendfile_open
+av_sendfile_open:
+    push rbx
+    mov rbx, rsi
+    mov eax, SYS_open
+    xor esi, esi                      # O_RDONLY
+    xor edx, edx
+    syscall
+    test rax, rax
+    js 8f
+    mov [rip + av_sendfile_fd], rax
+    mov [rip + av_sendfile_len], rbx
+    xor eax, eax
+    pop rbx
+    ret
+8:  mov rax, -1
+    pop rbx
+    ret
+
+# Return bitmask of fast-path request headers (bit0=Accept-Encoding, bit1=Want-Repr-Digest)
+.globl av_req_hdr_flags
+av_req_hdr_flags:
+    mov rax, [rip + req_hdr_flags]
+    ret
+
+# Enable or disable Server-Timing response header programmatically (rdi = 0/1)
+.globl av_server_timing_set
+av_server_timing_set:
+    mov [rip + av_server_timing_on], rdi
+    ret
+
+# Initialize Server-Timing toggle once at worker startup (SERVER_TIMING=true|1 or APP_DEBUG=true|1)
+.globl av_server_timing_init
+av_server_timing_init:
+    push rbx
+    push r12
+    sub rsp, 8
+    mov qword ptr [rip + av_server_timing_on], 0
+    cstr rdi, "SERVER_TIMING"
+    call av_env
+    test rdx, rdx
+    jz 1f
+    mov rbx, rax
+    mov r12, rdx
+    mov rdi, rbx
+    mov rsi, r12
+    cstr rdx, "true"
+    call av_streq_cstr
+    test eax, eax
+    jnz 8f
+    cmp r12, 1
+    jne 9f
+    cmp byte ptr [rbx], '1'
+    je 8f
+    jmp 9f
+1:  cstr rdi, "APP_DEBUG"
+    call av_env
+    test rdx, rdx
+    jz 9f
+    mov rbx, rax
+    mov r12, rdx
+    mov rdi, rbx
+    mov rsi, r12
+    cstr rdx, "true"
+    call av_streq_cstr
+    test eax, eax
+    jnz 8f
+    cmp r12, 1
+    jne 9f
+    cmp byte ptr [rbx], '1'
+    jne 9f
+8:  mov qword ptr [rip + av_server_timing_on], 1
+9:  add rsp, 8
+    pop r12
+    pop rbx
     ret
 
 # rax = 1 if the client allows keeping the connection open
@@ -2481,11 +2588,16 @@ av_send:
     push r15
     sub rsp, 80                       # [0..31] iovec[2], [32] codec, [40..71] sha256 digest (16-byte aligned)
     mov rbx, rdi
-    # Determine body buffer & length (raw vs zstd/br/gzip)
+    # Determine body buffer & length (zero-copy sendfile vs raw vs zstd/br/gzip)
     lea r14, [rip + av_out_buf]       # body_ptr
     mov r15, [rip + av_out_len]       # body_len
     xor eax, eax
     mov [rsp + 32], rax               # codec = ENC_NONE (0)
+    cmp qword ptr [rip + av_sendfile_fd], 0
+    jl .Lsend_norm_body
+    mov r15, [rip + av_sendfile_len]
+    jmp 0f
+.Lsend_norm_body:
     test qword ptr [rip + req_hdr_flags], 1
     jz 0f                             # fast-skip compression when no Accept-Encoding header!
     mov rdi, [rip + resp_status]
@@ -2640,7 +2752,53 @@ av_send:
     mov byte ptr [r12], 13
     mov byte ptr [r12 + 1], 10
     add r12, 2
-2:  # extra headers
+2:  # optional W3C Server-Timing header (when SERVER_TIMING=true or APP_DEBUG=true)
+    cmp qword ptr [rip + av_server_timing_on], 0
+    je .Ls_extra_hdrs
+    mov rax, [rip + av_req_start_us]
+    test rax, rax
+    jz .Ls_extra_hdrs
+    call av_now_us
+    sub rax, [rip + av_req_start_us]
+    jns .Ls_st_pos
+    xor eax, eax
+.Ls_st_pos:
+    # Format Server-Timing: app;dur=<ms>.<3-digit-us>\r\n
+    xor edx, edx
+    mov ecx, 1000
+    div rcx                           # rax = ms, rdx = frac us (0..999)
+    push rdx
+    push rax
+    cstr rsi, "Server-Timing: app;dur="
+    call head_cstr
+    pop rdi                           # ms
+    mov rsi, r12
+    call av_utoa
+    add r12, rax
+    mov byte ptr [r12], '.'
+    inc r12
+    pop rax                           # frac (0..999)
+    xor edx, edx
+    mov ecx, 100
+    div rcx                           # al = hundreds, rdx = 0..99
+    add al, '0'
+    mov [r12], al
+    inc r12
+    mov rax, rdx
+    xor edx, edx
+    mov ecx, 10
+    div rcx                           # al = tens, dl = ones
+    add al, '0'
+    mov [r12], al
+    inc r12
+    add dl, '0'
+    mov [r12], dl
+    inc r12
+    mov byte ptr [r12], 13
+    mov byte ptr [r12 + 1], 10
+    add r12, 2
+.Ls_extra_hdrs:
+    # extra headers
     mov rdi, r12
     lea rsi, [rip + resp_hdrs]
     mov rcx, [rip + resp_hdrs_len]
@@ -2692,6 +2850,37 @@ av_send:
     jb .Ls_head_only
     test r15, r15
     jz .Ls_head_only
+    # Zero-copy kernel-to-socket SYS_sendfile path for static files
+    cmp qword ptr [rip + av_sendfile_fd], 0
+    jl .Ls_writev_body
+    mov rdi, rbx
+    mov rsi, r13
+    # rdx = head_len
+    call av_write_all
+    mov r12, r15                      # remaining bytes
+.Ls_sf_loop:
+    test r12, r12
+    jz .Ls_sf_done
+    mov eax, SYS_sendfile
+    mov rdi, rbx                      # out_fd (client socket)
+    mov rsi, [rip + av_sendfile_fd]   # in_fd (regular file)
+    xor edx, edx                      # offset = NULL (use file offset)
+    mov r10, r12                      # count
+    syscall
+    cmp rax, -4                       # EINTR
+    je .Ls_sf_loop
+    test rax, rax
+    jle .Ls_sf_done
+    sub r12, rax
+    jmp .Ls_sf_loop
+.Ls_sf_done:
+    mov rdi, [rip + av_sendfile_fd]
+    mov eax, SYS_close
+    syscall
+    mov qword ptr [rip + av_sendfile_fd], -1
+    mov qword ptr [rip + av_sendfile_len], 0
+    jmp 9f
+.Ls_writev_body:
     # Write headers + body atomically in a single writev syscall!
     mov [rsp], r13
     mov [rsp + 8], rdx

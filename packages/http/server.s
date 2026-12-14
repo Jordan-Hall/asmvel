@@ -11,6 +11,9 @@
 .weak __start_asmvel_reset
 .weak __stop_asmvel_reset
 .weak av_h2_serve_conn
+.weak av_iouring_available
+.weak av_iouring_init
+.weak av_iouring_close
 
 .equ MAX_WORKERS,   256
 .equ MAX_CONNS,     1024
@@ -40,6 +43,7 @@ ka_max_cached:    .quad 1000
 ka_to_cached:     .quad 5
 access_log_on:    .quad 1
 num_workers:      .quad 4
+use_iouring:      .quad 0
 master_stopping:  .quad 0
 worker_stopping:  .quad 0
 client_ip_p:      .quad 0
@@ -262,6 +266,7 @@ init_worker_cfg:
     mov esi, 5
     call av_env_int
     mov [rip + ka_to_cached], rax
+    call av_server_timing_init
     mov qword ptr [rip + access_log_on], 1
     cstr rdi, "ACCESS_LOG"
     call av_env
@@ -434,6 +439,30 @@ av_serve:
     mov edi, 13                       # SIGPIPE = SIG_IGN
     mov esi, 1
     call set_signal
+    # Optional Linux io_uring engine probe (SERVER_ENGINE=io_uring)
+    mov qword ptr [rip + use_iouring], 0
+    cstr rdi, "SERVER_ENGINE"
+    call av_env
+    test rdx, rdx
+    jz .Lbanner
+    mov rdi, rax
+    mov rsi, rdx
+    cstr rdx, "io_uring"
+    call av_streq_cstr
+    test eax, eax
+    jz .Lbanner
+    mov rax, [rip + av_iouring_available@GOTPCREL]
+    test rax, rax
+    jz .Lbanner
+    call rax
+    test eax, eax
+    jz .Liou_fallback
+    mov qword ptr [rip + use_iouring], 1
+    jmp .Lbanner
+.Liou_fallback:
+    cstr rdi, "  WARN  SERVER_ENGINE=io_uring blocked by kernel/seccomp; falling back to epoll.\n"
+    call av_eprint_cstr
+.Lbanner:
     # banner
     call av_sb_reset
     cstr rdi, "\n   INFO  Asmvel server running on [http://"
@@ -448,7 +477,13 @@ av_serve:
     call av_sb_cstr
     mov rdi, [rip + num_workers]
     call av_sb_int
+    cmp qword ptr [rip + use_iouring], 0
+    je .Lban_ep
+    cstr rdi, " io_uring+epoll workers).\n\n  Press Ctrl+C to stop the server\n\n"
+    jmp .Lban_end
+.Lban_ep:
     cstr rdi, " epoll workers).\n\n  Press Ctrl+C to stop the server\n\n"
+.Lban_end:
     call av_sb_cstr
     call av_sb_finish
     mov rdi, rax
@@ -668,6 +703,16 @@ worker_loop:
     syscall
     call av_arena_mark
     mov [rsp + 40], rax               # permanent arena mark for every request
+    cmp qword ptr [rip + use_iouring], 0
+    je .Lwl_wait
+    mov rax, [rip + av_iouring_init@GOTPCREL]
+    test rax, rax
+    jz .Lwl_wait
+    mov edi, 256
+    call rax
+    test rax, rax
+    jns .Lwl_wait
+    mov qword ptr [rip + use_iouring], 0
 
 .Lwl_wait:
     cmp qword ptr [rip + worker_stopping], 0
@@ -807,10 +852,12 @@ worker_loop:
 .Lwl_req_loop:
     mov rdi, [rsp + 40]
     call av_request_reset
-    cmp qword ptr [rip + access_log_on], 0
-    je 31f
+    mov rax, [rip + access_log_on]
+    or  rax, [rip + av_server_timing_on]
+    jz 31f
     call av_now_us
-    mov r12, rax                      # start_us for access_log
+    mov r12, rax                      # start_us for access_log & Server-Timing
+    mov [rip + av_req_start_us], rax
 31: mov rdi, rbp
     call av_request_read
     cmp rax, -1
@@ -875,6 +922,13 @@ worker_loop:
     jmp .Lwl_dr_loop
 
 .Lwl_exit:
+    cmp qword ptr [rip + use_iouring], 0
+    je .Lwl_ret
+    mov rax, [rip + av_iouring_close@GOTPCREL]
+    test rax, rax
+    jz .Lwl_ret
+    call rax
+.Lwl_ret:
     add rsp, 56
     pop rbp
     pop r15

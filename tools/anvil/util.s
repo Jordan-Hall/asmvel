@@ -48,6 +48,8 @@ inc_mtime:    .skip 8
 rebuilt_any:  .skip 8
 .globl g_include_tests
 g_include_tests: .skip 8
+.globl g_cli_debug
+g_cli_debug:   .skip 8
 .globl g_cli_target
 g_cli_target:  .skip 64
 .globl g_cli_profile

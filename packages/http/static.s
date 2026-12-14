@@ -5,6 +5,11 @@
 # ============================================================================
 .include "asmvel.inc"
 
+.weak av_active_ssl
+.weak av_client_fd
+.weak av_h1_active
+.weak av_compress_negotiate
+
 .bss
 .balign 16
 stat_buf:  .skip 144
@@ -142,7 +147,7 @@ av_serve_static:
     push r13
     push r14
     push r15
-    sub rsp, 64                       # [0]=file_p, [8]=file_l, [16]=rstart, [24]=rend, [32]=mtime, [40]=lm_len, [48]=etag_p, [56]=etag_l
+    sub rsp, 80                       # [0]=file_p, [8]=file_l, [16]=rstart, [24]=rend, [32]=mtime, [40]=lm_len, [48]=etag_p, [56]=etag_l, [64]=disk_path, [72]=ctype
     call av_path
     mov rbx, rax
     mov r12, rdx
@@ -169,6 +174,7 @@ av_serve_static:
     call av_sb_mem
     call av_sb_finish
     mov r13, rax                      # disk path
+    mov [rsp + 64], rax               # save disk_path for lazy open / sendfile
     # stat()
     mov eax, SYS_stat
     mov rdi, r13
@@ -274,12 +280,10 @@ av_serve_static:
     jle .Ls_304
 
 .Ls_read_file:
-    mov rdi, r13
-    call av_read_file
-    test rax, rax
-    jz .Ls_404
-    mov [rsp], rax                    # file_p
-    mov [rsp + 8], rdx                # file_l
+    # Record file size from stat_buf + 48 before opening/reading (allows zero-copy sendfile!)
+    mov rax, [rip + stat_buf + 48]
+    mov [rsp + 8], rax                # file_l
+    mov qword ptr [rsp], 0            # file_p = NULL (not read into user-space yet)
     # MIME & /storage/ active-content defense
     mov rdi, r13
     call mime_for
@@ -303,7 +307,8 @@ av_serve_static:
     strlit rsi, rdx, "attachment"
     cstr rdi, "Content-Disposition"
     call av_add_header
-3:  mov rdi, r13
+3:  mov [rsp + 72], r13               # save resolved Content-Type
+    mov rdi, r13
     call av_content_type
     strlit rsi, rdx, "public, max-age=3600"
     cstr rdi, "Cache-Control"
@@ -435,7 +440,12 @@ av_serve_static:
     cstr rdi, "Content-Range"
     mov rsi, rax
     call av_add_header
-    mov rdi, [rsp]
+    mov rdi, [rsp + 64]
+    call av_read_file
+    test rax, rax
+    jz .Ls_404
+    mov [rsp], rax
+    mov rdi, rax
     add rdi, [rsp + 16]
     mov rsi, [rsp + 24]
     sub rsi, [rsp + 16]
@@ -464,15 +474,60 @@ av_serve_static:
     call av_add_header
     jmp .Ls_ret
 .Ls_full:
-    mov rdi, [rsp]
+    # Fast zero-copy SYS_sendfile path for plain HTTP/1.1 non-compressed GET responses
+    cmp qword ptr [rsp + 8], 0
+    je .Ls_full_buf                   # empty file -> normal buffer path
+    cmp qword ptr [rip + av_head_request], 0
+    jne .Ls_full_buf
+    mov rax, [rip + av_client_fd@GOTPCREL]
+    test rax, rax
+    jz .Ls_full_buf
+    cmp qword ptr [rax], 0
+    jl .Ls_full_buf                   # in-process test harness (no live socket)
+    mov rax, [rip + av_h1_active@GOTPCREL]
+    test rax, rax
+    jz .Ls_full_buf
+    cmp qword ptr [rax], 0
+    je .Ls_full_buf                   # HTTP/2 or HTTP/3 reads av_out_buf directly
+    mov rax, [rip + av_active_ssl@GOTPCREL]
+    test rax, rax
+    jz 51f
+    cmp qword ptr [rax], 0
+    jne .Ls_full_buf                  # TLS needs encrypted SSL_write
+51: call av_req_hdr_flags
+    test rax, 2                       # Want-Repr-Digest needs body hash in user space
+    jnz .Ls_full_buf
+    test rax, 1                       # Accept-Encoding present? check if codec would compress
+    jz 52f
+    mov rax, [rip + av_compress_negotiate@GOTPCREL]
+    test rax, rax
+    jz 52f
+    mov edi, 200
+    mov rsi, [rsp + 72]               # Content-Type
+    call rax
+    test eax, eax
+    jnz .Ls_full_buf                  # compressible + client wants compression -> buffer path
+52: # Open file descriptor inside http.s for kernel-to-socket sendfile (0 arena alloc, 0 memcpy!)
+    mov rdi, [rsp + 64]
     mov rsi, [rsp + 8]
+    call av_sendfile_open
+    test rax, rax
+    js .Ls_404
+    jmp .Ls_ret
+.Ls_full_buf:
+    mov rdi, [rsp + 64]
+    call av_read_file
+    test rax, rax
+    jz .Ls_404
+    mov rdi, rax
+    mov rsi, rdx
     call av_out
     jmp .Ls_ret
 .Ls_404:
     mov edi, 404
     call av_abort
 .Ls_ret:
-    add rsp, 64
+    add rsp, 80
     pop r15
     pop r14
     pop r13

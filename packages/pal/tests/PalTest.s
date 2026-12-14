@@ -27,3 +27,28 @@ test_fn test_pkg_pal_clock_and_rng
     add rsp, 32
     assert_ne r13, 0, "16 random OS CSPRNG bytes should not all be zero"
 end_fn
+
+.weak av_iouring_available
+.weak av_iouring_init
+.weak av_iouring_close
+
+test_case "Package/PAL", "Linux io_uring runtime probe returns 0 or 1 cleanly without crashing", test_pkg_pal_iouring_probe
+test_fn test_pkg_pal_iouring_probe
+    mov rax, [rip + av_iouring_available@GOTPCREL]
+    test rax, rax
+    jz 9f
+    call rax
+    mov r12, rax
+    cmp r12, 1
+    setbe bl
+    movzx rbx, bl
+    assert_eq rbx, 1, "av_iouring_available must return 0 or 1"
+    test r12, r12
+    jz 9f
+    mov edi, 16
+    call av_iouring_init
+    test rax, rax
+    js 9f
+    call av_iouring_close
+9:
+end_fn

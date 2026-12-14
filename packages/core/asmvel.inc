@@ -22,6 +22,7 @@
 .equ SYS_access,        21
 .equ SYS_nanosleep,     35
 .equ SYS_getpid,        39
+.equ SYS_sendfile,      40
 .equ SYS_socket,        41
 .equ SYS_connect,       42
 .equ SYS_accept,        43

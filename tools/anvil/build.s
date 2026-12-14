@@ -441,7 +441,9 @@ afn cmd_build, 640
     mov rdi, rbx
     mov rsi, r14
     call make_obj_path
-    # Check mtimes
+    # Check mtimes (always reassemble when --debug is requested so DWARF info is emitted)
+    cmp qword ptr [rip + g_cli_debug], 0
+    jne 41f
     mov rdi, r14
     call file_mtime
     mov r15, rax                      # obj mtime
@@ -484,7 +486,19 @@ afn cmd_build, 640
     lit rax, "AV_EMBEDDED=1"
     mov [rsp + 512 + r15*8], rax
     inc r15
-4102: lit rax, "--fatal-warnings"
+4102: # Emit DWARF debug info (-g) when --debug or ASMVEL_DEBUG=1
+    cmp qword ptr [rip + g_cli_debug], 0
+    jne 4103f
+    lit rdi, "ASMVEL_DEBUG"
+    call getenv@PLT
+    test rax, rax
+    jz 4104f
+    cmp byte ptr [rax], '1'
+    jne 4104f
+4103: lit rax, "-g"
+    mov [rsp + 512 + r15*8], rax
+    inc r15
+4104: lit rax, "--fatal-warnings"
     mov [rsp + 512 + r15*8], rax
     inc r15
     mov [rsp + 512 + r15*8], rbx
@@ -528,14 +542,16 @@ afn cmd_build, 640
     lit rax, "build/app"
     mov [rbx + 32], rax
     mov r12d, 5
-    # If ASMVEL_DEBUG=1, omit -s so symbols stay intact
+    # If --debug or ASMVEL_DEBUG=1, omit -s so DWARF & symbols stay intact for gdb/lldb
+    cmp qword ptr [rip + g_cli_debug], 0
+    jne 510f
     lit rdi, "ASMVEL_DEBUG"
     call getenv@PLT
     test rax, rax
     jz 511f
     cmp byte ptr [rax], '1'
     jne 511f
-    lit rax, "-Wl,--gc-sections,--as-needed,--build-id=none,-z,noseparate-code"
+510: lit rax, "-Wl,--gc-sections,--as-needed,--build-id=none,-z,noseparate-code"
     mov [rbx + 16], rax
 511: xor r13d, r13d
 52: cmp r13, [rip + src_count]
