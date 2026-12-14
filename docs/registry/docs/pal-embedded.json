@@ -1,0 +1,43 @@
+{
+  "name": "pal-embedded",
+  "version": "0.5.0",
+  "category": "Core & PAL",
+  "description": "Freestanding Generic MCU HAL (<64 KiB AV_EMBEDDED / 7.6 KiB AV_TINY SRAM)",
+  "readme": "# `asmvel/pal-embedded`\n\nInstallable pure-assembly target package for **embedded** (`MCU`): Freestanding Generic MCU HAL (<64 KiB AV_EMBEDDED / 7.6 KiB AV_TINY SRAM).\n\n## Build For This Target\n\n`anvil` automatically selects `pal-embedded` when you target `embedded` — zero unused architectures are compiled or bundled:\n\n```bash\nanvil build --target=embedded --profile=tiny\n```\n\nOr pin it in `asmvel.packages`:\n\n```ini\ntarget = embedded\npackages = pal core http\n```\n",
+  "depends": ["pal"],
+  "libs": [],
+  "files": ["pal.s", "runtime.s"],
+  "lines": 193,
+  "symbol_count": 12,
+  "macro_count": 0,
+  "command_count": 0,
+  "path": "packages/pal-embedded",
+  "docs_url": "registry/docs/pal-embedded.json",
+  "install": "anvil package:add pal-embedded",
+  "symbols": [
+    {"name": "av_pal_target_name", "doc": "", "file": "packages/pal-embedded/pal.s", "line": 34},
+    {"name": "av_pal_read", "doc": "", "file": "packages/pal-embedded/pal.s", "line": 39},
+    {"name": "av_pal_write", "doc": "", "file": "packages/pal-embedded/pal.s", "line": 48},
+    {"name": "av_pal_close", "doc": "", "file": "packages/pal-embedded/pal.s", "line": 57},
+    {"name": "av_pal_now", "doc": "", "file": "packages/pal-embedded/pal.s", "line": 66},
+    {"name": "av_pal_open", "doc": "", "file": "packages/pal-embedded/pal.s", "line": 75},
+    {"name": "av_pal_mkdir", "doc": "", "file": "packages/pal-embedded/pal.s", "line": 84},
+    {"name": "av_pal_unlink", "doc": "", "file": "packages/pal-embedded/pal.s", "line": 93},
+    {"name": "av_pal_rename", "doc": "", "file": "packages/pal-embedded/pal.s", "line": 102},
+    {"name": "av_pal_clock_ns", "doc": "", "file": "packages/pal-embedded/pal.s", "line": 111},
+    {"name": "av_pal_random", "doc": "", "file": "packages/pal-embedded/pal.s", "line": 120},
+    {"name": "av_emb_http_dispatch", "doc": "Freestanding pure-assembly HTTP/1.1 request dispatcher (zero syscalls/heap). av_emb_http_dispatch(rdi=req_p, rsi=req_l, rdx=out_p, rcx=out_cap) -> rax = resp_len", "file": "packages/pal-embedded/runtime.s", "line": 38}
+  ],
+  "macros": [
+
+  ],
+  "commands": [
+
+  ],
+  "routes": [
+
+  ],
+  "middlewares": [
+
+  ]
+}

@@ -1154,3 +1154,128 @@
     call av_assert_ctype_contains
 .endm
 
+# ---- Optional Native Multi-DB Power Macros (SQLite / MySQL 8.4 / Postgres) --
+.macro db_savepoint name
+    cstr rdi, "\name"
+    call av_db_savepoint
+.endm
+
+.macro db_rollback_to name
+    cstr rdi, "\name"
+    call av_db_rollback_to
+.endm
+
+.macro db_release name
+    cstr rdi, "\name"
+    call av_db_release_savepoint
+.endm
+
+.macro db_raw_json sql
+    cstr rdi, "\sql"
+    call av_db_raw_json
+.endm
+
+# ---- Optional Native SurrealDB v2 SDK Macros (packages/surreal) -------------
+.macro surreal_connect url
+    cstr rdi, "\url"
+    call av_surreal_connect
+.endm
+
+.macro surreal_use ns, db
+    cstr rdi, "\ns"
+    cstr rsi, "\db"
+    call av_surreal_use
+.endm
+
+.macro surreal_query sql
+    cstr rdi, "\sql"
+    call av_surreal_query
+.endm
+
+.macro surreal_select thing
+    cstr rdi, "\thing"
+    call av_surreal_select
+.endm
+
+.macro surreal_create thing, json
+    cstr rdi, "\thing"
+    cstr rsi, "\json"
+    call av_surreal_create
+.endm
+
+.macro surreal_insert table, json
+    cstr rdi, "\table"
+    cstr rsi, "\json"
+    call av_surreal_insert
+.endm
+
+.macro surreal_update thing, json
+    cstr rdi, "\thing"
+    cstr rsi, "\json"
+    call av_surreal_update
+.endm
+
+.macro surreal_merge thing, json
+    cstr rdi, "\thing"
+    cstr rsi, "\json"
+    call av_surreal_merge
+.endm
+
+.macro surreal_patch thing, patch_json
+    cstr rdi, "\thing"
+    cstr rsi, "\patch_json"
+    call av_surreal_patch
+.endm
+
+.macro surreal_upsert thing, json
+    cstr rdi, "\thing"
+    cstr rsi, "\json"
+    call av_surreal_upsert
+.endm
+
+.macro surreal_delete thing
+    cstr rdi, "\thing"
+    call av_surreal_delete
+.endm
+
+.macro surreal_relate in_id, edge, out_id, json=""
+    cstr rdi, "\in_id"
+    cstr rsi, "\edge"
+    cstr rdx, "\out_id"
+    cstr rcx, "\json"
+    call av_surreal_relate
+.endm
+
+.macro surreal_traverse start_id, path_expr
+    cstr rdi, "\start_id"
+    cstr rsi, "\path_expr"
+    call av_surreal_traverse
+.endm
+
+.macro surreal_vector_search table, col, vec_json, k, metric="cosine"
+    cstr rdi, "\table"
+    cstr rsi, "\col"
+    cstr rdx, "\vec_json"
+    mov ecx, \k
+    cstr r8, "\metric"
+    call av_surreal_vector_search
+.endm
+
+.macro surreal_fts table, col, term
+    cstr rdi, "\table"
+    cstr rsi, "\col"
+    cstr rdx, "\term"
+    call av_surreal_fts
+.endm
+
+.macro surreal_live table
+    cstr rdi, "\table"
+    call av_surreal_live
+.endm
+
+.macro surreal_kill uuid_reg
+    mov rdi, \uuid_reg
+    call av_surreal_kill
+.endm
+
+

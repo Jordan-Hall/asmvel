@@ -48,6 +48,14 @@ inc_mtime:    .skip 8
 rebuilt_any:  .skip 8
 .globl g_include_tests
 g_include_tests: .skip 8
+.globl g_cli_target
+g_cli_target:  .skip 64
+.globl g_cli_profile
+g_cli_profile: .skip 32
+.globl g_target
+g_target:      .skip 64
+.globl g_profile
+g_profile:     .skip 32
 # scaffold scratch
 .globl sc_dir
 sc_dir:       .skip 256
@@ -66,7 +74,7 @@ sc_snake:     .skip 128
 .globl def_fw_git
 def_fw_git:   .asciz "https://github.com/Jordan-Hall/asmvel.git"
 .globl def_pkgs
-def_pkgs:     .asciz "pal core crypto tls http database redis view auth validation cache queue events mail lang rpc storage inertia ai gpu console"
+def_pkgs:     .asciz "pal core crypto tls http database surreal redis view auth validation cache queue events mail lang rpc storage inertia ai gpu console"
 .globl lib_search_1
 lib_search_1: .asciz "/usr/lib/x86_64-linux-gnu/lib%s.so"
 .globl lib_search_2

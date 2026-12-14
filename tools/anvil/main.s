@@ -3,7 +3,7 @@
 .text
 # ============================================================== usage / main
 afn print_usage
-    lit rdi, "\nAsmvel anvil v0.4.0 (pure assembly native CLI & package manager)\n\n  build                         Assemble enabled packages & app into build/app\n  serve                         Build, then serve HTTP/1.1 & HTTP/2 h2c (prefork + epoll)\n  serve:tls                     Build, then serve TLS 1.3 PQ + HTTP/2 (h2) + HTTP/3 (QUIC)\n  serve:h3                      Build, then serve standalone HTTP/3 over QUIC (RFC 9114)\n  serve:grpc                    Build, then serve HTTP/2 (h2c) gRPC + Protobuf\n  view:cache                    Compile templates AOT to x86-64 machine code (native)\n  view:clear                    Remove AOT compiled views\n  doc [package]                 Build or view Rustdoc-style code & README docs (native)\n  registry:build                Generate package registry & docs.rs symbol index (native)\n  test                          Run native pure-assembly tests + official spec & e2e suites\n  test:unit [--filter=TEXT]     Run native pure-assembly unit & in-process E2E tests only\n\n  AI-First Diagnostics & Agent Skills:\n  ai:diagnose [--json|--send]   Collect/send secret-scrubbed AI diagnostic bundle\n  skill:list                    List built-in AI coding agent skills\n  skill:install [dir]           Install Asmvel skills (default: .agents/skills)\n\n  Targets (cross-platform PAL — set ASMVEL_TARGET=<triple>):\n  target:list                   List all 10 CPU/OS targets (x86-64, ARM64, RISC-V, ARMv7, POWER, s390x, macOS, Windows, Embedded)\n\n  Packages (git, anvil.lock & direct github.com/owner/repo[@ref]):\n  package:list                  List active packages, deps, and libraries\n  package:lock                  Generate deterministic anvil.lock pinning versions & git SHAs\n  package:search [query]        Search packages & display hosted docs.rs URLs\n  package:sync                  Fetch/update framework packages via git (asmvel.packages)\n  package:install <spec> [name] Install from github.com/owner/repo[@ref] or git URL\n  package:add <name>            Enable a package in asmvel.packages\n  package:remove <name>         Disable a package in asmvel.packages\n  package:new <name>            Scaffold a new package with README.md under packages/<name>\n  package:publish               Validate package.conf/README.md & publish checklist\n\n  Generators (support nested paths like Admin/UserController):\n  make:controller Name          make:middleware Name      make:model Name\n  make:migration name           make:view dotted.name     make:job Name\n  make:event Name               make:listener Name        make:mail Name\n  make:command Name             make:seeder Name          make:test Name\n\n  Any other command builds and runs build/app <command>:\n"
+    lit rdi, "\nAsmvel anvil v0.5.0 (pure assembly native CLI & package manager)\n\n  build [--target=T] [--profile=P]  Assemble target package (pal-T) & app into build/\n                                    Profiles: release (default), embedded (<64K), tiny (<8K)\n  serve                         Build, then serve HTTP/1.1 & HTTP/2 h2c (prefork + epoll)\n  serve:tls                     Build, then serve TLS 1.3 PQ + HTTP/2 (h2) + HTTP/3 (QUIC)\n  serve:h3                      Build, then serve standalone HTTP/3 over QUIC (RFC 9114)\n  serve:grpc                    Build, then serve HTTP/2 (h2c) gRPC + Protobuf\n  view:cache                    Compile templates AOT to x86-64 machine code (native)\n  view:clear                    Remove AOT compiled views\n  doc [package]                 Build or view Rustdoc-style code & README docs (native)\n  registry:build                Generate package registry & docs.rs symbol index (native)\n  test                          Run native pure-assembly tests + official spec & e2e suites\n  test:unit [--filter=TEXT]     Run native pure-assembly unit & in-process E2E tests only\n\n  AI-First Diagnostics & Agent Skills:\n  ai:diagnose [--json|--send]   Collect/send secret-scrubbed AI diagnostic bundle\n  skill:list                    List built-in AI coding agent skills\n  skill:install [dir]           Install Asmvel skills (default: .agents/skills)\n\n  Targets (installable pal-<target> packages — pass --target=<T> or target = <T>):\n  target:list                   List all 14 targets (8-bit AVR Arduino to Mainframes & Wasm32)\n\n  Packages (git, anvil.lock & direct github.com/owner/repo[@ref]):\n  package:list                  List active packages, deps, and libraries\n  package:lock                  Generate deterministic anvil.lock pinning versions & git SHAs\n  package:search [query]        Search packages & display hosted docs.rs URLs\n  package:sync                  Fetch/update framework packages via git (asmvel.packages)\n  package:install <spec> [name] Install from github.com/owner/repo[@ref] or git URL\n  package:add <name>            Enable a package in asmvel.packages\n  package:remove <name>         Disable a package in asmvel.packages\n  package:new <name>            Scaffold a new package with README.md under packages/<name>\n  package:publish               Validate package.conf/README.md & publish checklist\n\n  Generators (support nested paths like Admin/UserController):\n  make:controller Name          make:middleware Name      make:model Name\n  make:migration name           make:view dotted.name     make:job Name\n  make:event Name               make:listener Name        make:mail Name\n  make:command Name             make:seeder Name          make:test Name\n\n  Any other command builds and runs build/app <command>:\n"
     xor eax, eax
     call printf@PLT
     lit rdi, "build/app"
@@ -52,17 +52,96 @@ afn main, 64
     call print_usage
     xor eax, eax
     aret
-2:  # build
+2:  # build [--target=<triple>] [--profile=<release|embedded|tiny>]
     mov rdi, rbx
     lit rsi, "build"
     call strcmp@PLT
     test eax, eax
     jnz 3f
-    call cmd_build
+    mov byte ptr [rip + g_cli_target], 0
+    mov byte ptr [rip + g_cli_profile], 0
+    mov r12, 2
+    mov r13, [rip + g_argv]
+201: cmp r12, [rip + g_argc]
+    jae 209f
+    mov r14, [r13 + r12*8]
+    # --target=<val>
+    mov rdi, r14
+    lit rsi, "--target="
+    mov edx, 9
+    call strncmp@PLT
+    test eax, eax
+    jnz 202f
+    lea rdi, [rip + g_cli_target]
+    lea rsi, [r14 + 9]
+    mov edx, 62
+    call strncpy@PLT
+    jmp 208f
+202: # --target <val>
+    mov rdi, r14
+    lit rsi, "--target"
+    call strcmp@PLT
+    test eax, eax
+    jnz 203f
+    inc r12
+    cmp r12, [rip + g_argc]
+    jae 209f
+    lea rdi, [rip + g_cli_target]
+    mov rsi, [r13 + r12*8]
+    mov edx, 62
+    call strncpy@PLT
+    jmp 208f
+203: # --profile=<val>
+    mov rdi, r14
+    lit rsi, "--profile="
+    mov edx, 10
+    call strncmp@PLT
+    test eax, eax
+    jnz 204f
+    lea rdi, [rip + g_cli_profile]
+    lea rsi, [r14 + 10]
+    mov edx, 30
+    call strncpy@PLT
+    jmp 208f
+204: # --profile <val>
+    mov rdi, r14
+    lit rsi, "--profile"
+    call strcmp@PLT
+    test eax, eax
+    jnz 208f
+    inc r12
+    cmp r12, [rip + g_argc]
+    jae 209f
+    lea rdi, [rip + g_cli_profile]
+    mov rsi, [r13 + r12*8]
+    mov edx, 30
+    call strncpy@PLT
+208: inc r12
+    jmp 201b
+209: call cmd_build
     test eax, eax
     jnz 21f
-    lit rdi, "Built build/app."
+    lea rdi, [rip + g_target]
+    lit rsi, "linux-x86_64"
+    call strcmp@PLT
+    test eax, eax
+    jnz 210f
+    lit rdi, "Built build/app (target: linux-x86_64)."
     call info_msg
+    xor eax, eax
+    aret
+210: sub rsp, 128
+    mov rdi, rsp
+    mov esi, 128
+    lit rdx, "Built target %s (package: pal-%s) into build/%s/."
+    lea rcx, [rip + g_target]
+    lea r8, [rip + g_target]
+    lea r9, [rip + g_target]
+    xor eax, eax
+    call snprintf@PLT
+    mov rdi, rsp
+    call info_msg
+    add rsp, 128
     xor eax, eax
 21: aret
 3:  # skill:list / skill:install

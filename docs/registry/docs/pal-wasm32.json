@@ -1,0 +1,32 @@
+{
+  "name": "pal-wasm32",
+  "version": "0.5.0",
+  "category": "Core & PAL",
+  "description": "Pure WebAssembly 1.0 / WASI Preview 1 (853 B .wasm HTTP runtime)",
+  "readme": "# `asmvel/pal-wasm32`\n\nInstallable pure-assembly target package for **wasm32** (`Wasm32`): Pure WebAssembly 1.0 / WASI Preview 1 (853 B .wasm HTTP runtime).\n\n## Build For This Target\n\n`anvil` automatically selects `pal-wasm32` when you target `wasm32` — zero unused architectures are compiled or bundled:\n\n```bash\nanvil build --target=wasm32\n```\n\nOr pin it in `asmvel.packages`:\n\n```ini\ntarget = wasm32\npackages = pal core http\n```\n",
+  "depends": ["pal"],
+  "libs": [],
+  "files": [],
+  "lines": 0,
+  "symbol_count": 0,
+  "macro_count": 0,
+  "command_count": 0,
+  "path": "packages/pal-wasm32",
+  "docs_url": "registry/docs/pal-wasm32.json",
+  "install": "anvil package:add pal-wasm32",
+  "symbols": [
+
+  ],
+  "macros": [
+
+  ],
+  "commands": [
+
+  ],
+  "routes": [
+
+  ],
+  "middlewares": [
+
+  ]
+}

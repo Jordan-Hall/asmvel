@@ -1,0 +1,64 @@
+{
+  "name": "surreal",
+  "version": "0.5.0",
+  "category": "Core & PAL",
+  "description": "Full native pure-assembly SurrealDB v2 SDK (RPC, SurrealQL, Graph RELATE, Vector HNSW/MTREE, Live Queries, Patch/Merge/Upsert, Auth, Transactions over HTTP/TLS 1.3)",
+  "readme": "# `asmvel/surreal`\n\nFull, 100% pure-assembly **SurrealDB v2 SDK** for Asmvel — zero C, zero external SDKs. Connects over HTTP/1.1 or HTTPS (TLS 1.3 via `asmvel/tls`) and supports every SurrealDB capability:\n\n- **Full CRUD & Document Ops:** `select`, `create`, `insert`, `update`, `merge`, `patch` (RFC 6902 JSON Patch), `upsert`, `delete`\n- **Full SurrealQL & Transactions:** `query`, `BEGIN/COMMIT/CANCEL TRANSACTION`, `DEFINE TABLE/FIELD/INDEX/EVENT/ACCESS`, session variables (`let` / `unset`)\n- **Graph Database:** `av_surreal_relate` (`RELATE in->edge->out CONTENT {...}`) and `av_surreal_traverse` (`SELECT ->follows->person.name FROM person:alice`)\n- **Vector Search (AI / Embeddings):** `av_surreal_vector_search` (`HNSW` / `MTREE` `<|K,COSINE|>` / `EUCLIDEAN` / `DOT`)\n- **Full-Text Search (BM25):** `av_surreal_fts` (`WHERE col @@ 'query'`)\n- **Live Queries:** `av_surreal_live` (`LIVE SELECT * FROM table`) & `av_surreal_kill` (`KILL <uuid>`)\n- **Auth & Namespaces:** `use(ns, db)`, `signin`, `signup`, `authenticate(jwt)`, `invalidate`, `info`, `version`, `health`\n\n## Install & Configure\n\n```bash\nanvil package:add surreal\n```\n\nAdd to `.env`:\n\n```ini\nSURREAL_URL=http://127.0.0.1:8000\nSURREAL_NS=app\nSURREAL_DB=main\nSURREAL_USER=root\nSURREAL_PASS=root\n```\n\n## Quick Start with Ergonomic Macros\n\n```asm\n.include \"asmvel.inc\"\n\ncontroller_fn GraphController_index\n    surreal_use    \"app\", \"main\"\n    surreal_create \"person:alice\", \"{\\\"name\\\":\\\"Alice\\\",\\\"role\\\":\\\"engineer\\\"}\"\n    surreal_relate \"person:alice\", \"follows\", \"person:bob\", \"{\\\"since\\\":2026}\"\n    surreal_vector_search \"docs\", \"embedding\", \"[0.12,0.88,0.41]\", 5, \"cosine\"\n\n    # rax = JSON response ptr, rdx = len\n    mov r12, rax\n    mov r13, rdx\n    respond_json\n    mov rdi, r12\n    mov rsi, r13\n    call av_out\nend_fn\n```\n",
+  "depends": ["pal", "core", "crypto", "tls", "http"],
+  "libs": [],
+  "files": ["surreal.s", "tests/SurrealTest.s"],
+  "lines": 1042,
+  "symbol_count": 33,
+  "macro_count": 0,
+  "command_count": 0,
+  "path": "packages/surreal",
+  "docs_url": "registry/docs/surreal.json",
+  "install": "anvil package:add surreal",
+  "symbols": [
+    {"name": "av_surreal_connect", "doc": "Connect/configure SurrealDB endpoint URL (rdi = url C-string). Returns 0.", "file": "packages/surreal/surreal.s", "line": 178},
+    {"name": "av_surreal_use", "doc": "Select active SurrealDB namespace and database (rdi = ns C-string, rsi = db C-string).", "file": "packages/surreal/surreal.s", "line": 187},
+    {"name": "av_surreal_authenticate", "doc": "Set Bearer JWT token for SurrealDB record/root authentication (rdi = token C-string).", "file": "packages/surreal/surreal.s", "line": 209},
+    {"name": "av_surreal_invalidate", "doc": "Clear active SurrealDB authentication token (invalidate session).", "file": "packages/surreal/surreal.s", "line": 221},
+    {"name": "av_surreal_thing", "doc": "Format SurrealDB Record ID `table:id` into request arena -> (rax=ptr, rdx=len). rdi = table C-string, rsi = id C-string", "file": "packages/surreal/surreal.s", "line": 229},
+    {"name": "av_surreal_rpc_build", "doc": "Build SurrealDB JSON-RPC 2.0 request envelope in arena -> (rax=ptr, rdx=len). rdi = method C-string (e.g. \"select\", \"create\", \"query\", \"merge\", \"patch\", \"live\") rsi = params JSON array C-string (e.g. \"[\\\"users\\\"]\")", "file": "packages/surreal/surreal.s", "line": 255},
+    {"name": "av_surreal_relate_sql", "doc": "Build SurrealQL graph RELATE statement in arena -> (rax=ptr, rdx=len). rdi = in_record, rsi = edge_table, rdx = out_record, rcx = content_json (or NULL)", "file": "packages/surreal/surreal.s", "line": 296},
+    {"name": "av_surreal_vector_sql", "doc": "Build SurrealQL Vector Similarity Search (HNSW/MTREE KNN) query in arena -> (rax=ptr, rdx=len). rdi = table, rsi = col, rdx = vec_json (\"[0.1,0.2]\"), rcx = k (int), r8 = metric (\"cosine\"|\"euclidean\"|\"dot\")", "file": "packages/surreal/surreal.s", "line": 343},
+    {"name": "av_surreal_fts_sql", "doc": "Build SurrealQL Full-Text Search (BM25 @@) query in arena -> (rax=ptr, rdx=len). rdi = table, rsi = col, rdx = search_term", "file": "packages/surreal/surreal.s", "line": 403},
+    {"name": "av_surreal_http", "doc": "=================================================== HTTP / TLS TRANSPORT == av_surreal_http(rdi = method C-str, rsi = path C-str, rdx = body_p, rcx = body_l, r8 = content_type C-str) -> (rax = response_body_p, rdx = response_body_l); sr_status holds HTTP statu", "file": "packages/surreal/surreal.s", "line": 438},
+    {"name": "av_surreal_rpc", "doc": "Execute any SurrealDB JSON-RPC method (rdi = method, rsi = params_json) -> (rax=json, rdx=len).", "file": "packages/surreal/surreal.s", "line": 624},
+    {"name": "av_surreal_query", "doc": "Execute raw SurrealQL (transactions, DEFINE, GRAPH, VECTOR, FTS, LIVE) -> (rax=json, rdx=len). rdi = surrealql C-string", "file": "packages/surreal/surreal.s", "line": 630},
+    {"name": "av_surreal_health", "doc": "Health check (GET /health) -> (rax, rdx); sr_status == 200 when healthy.", "file": "packages/surreal/surreal.s", "line": 650},
+    {"name": "av_surreal_version", "doc": "Get SurrealDB server version (GET /version) -> (rax, rdx).", "file": "packages/surreal/surreal.s", "line": 663},
+    {"name": "av_surreal_signin", "doc": "Sign in (POST /signin, rdi = credentials JSON C-string) -> (rax, rdx).", "file": "packages/surreal/surreal.s", "line": 676},
+    {"name": "av_surreal_signup", "doc": "Sign up (POST /signup, rdi = credentials JSON C-string) -> (rax, rdx).", "file": "packages/surreal/surreal.s", "line": 696},
+    {"name": "av_surreal_select", "doc": "Select all records in table or single record `table:id` (rdi = thing C-string).", "file": "packages/surreal/surreal.s", "line": 780},
+    {"name": "av_surreal_create", "doc": "Create record (rdi = table or table:id, rsi = JSON object C-string).", "file": "packages/surreal/surreal.s", "line": 791},
+    {"name": "av_surreal_insert", "doc": "Bulk insert records (rdi = table, rsi = JSON object or array C-string).", "file": "packages/surreal/surreal.s", "line": 802},
+    {"name": "av_surreal_update", "doc": "Replace record(s) completely (rdi = thing, rsi = JSON object C-string).", "file": "packages/surreal/surreal.s", "line": 813},
+    {"name": "av_surreal_merge", "doc": "Deep-merge partial JSON fields into record(s) (rdi = thing, rsi = JSON object C-string).", "file": "packages/surreal/surreal.s", "line": 824},
+    {"name": "av_surreal_patch", "doc": "Apply RFC 6902 JSON Patch ops to record(s) (rdi = thing, rsi = JSON patch array C-string).", "file": "packages/surreal/surreal.s", "line": 835},
+    {"name": "av_surreal_upsert", "doc": "Upsert record(s) (rdi = thing, rsi = JSON object C-string).", "file": "packages/surreal/surreal.s", "line": 846},
+    {"name": "av_surreal_delete", "doc": "Delete record(s) or table (rdi = thing C-string).", "file": "packages/surreal/surreal.s", "line": 857},
+    {"name": "av_surreal_let", "doc": "Define session variable `$key = val` (rdi = key, rsi = JSON value).", "file": "packages/surreal/surreal.s", "line": 868},
+    {"name": "av_surreal_unset", "doc": "Unset session variable `$key` (rdi = key).", "file": "packages/surreal/surreal.s", "line": 879},
+    {"name": "av_surreal_live", "doc": "Start a Live Query subscription on table (rdi = table C-string) -> returns live query UUID.", "file": "packages/surreal/surreal.s", "line": 890},
+    {"name": "av_surreal_kill", "doc": "Kill an active Live Query subscription (rdi = live_uuid C-string).", "file": "packages/surreal/surreal.s", "line": 901},
+    {"name": "av_surreal_relate", "doc": "Execute Graph RELATE: `RELATE in->edge->out CONTENT data` (rdi=in, rsi=edge, rdx=out, rcx=json).", "file": "packages/surreal/surreal.s", "line": 912},
+    {"name": "av_surreal_traverse", "doc": "Execute Graph Traversal: `SELECT <path> FROM <start_id>` (rdi=start_id, rsi=path_expr).", "file": "packages/surreal/surreal.s", "line": 922},
+    {"name": "av_surreal_vector_search", "doc": "Execute Vector KNN Similarity Search (rdi=table, rsi=col, rdx=vec_json, rcx=k, r8=metric).", "file": "packages/surreal/surreal.s", "line": 952},
+    {"name": "av_surreal_fts", "doc": "Execute Full-Text BM25 Search (rdi=table, rsi=col, rdx=query_term).", "file": "packages/surreal/surreal.s", "line": 962},
+    {"name": "av_surreal_status", "doc": "Last SurrealDB HTTP status code (rax = status, e.g. 200).", "file": "packages/surreal/surreal.s", "line": 972}
+  ],
+  "macros": [
+
+  ],
+  "commands": [
+
+  ],
+  "routes": [
+
+  ],
+  "middlewares": [
+
+  ]
+}

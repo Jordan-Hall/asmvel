@@ -1,0 +1,46 @@
+{
+  "name": "pal-macos-x86_64",
+  "version": "0.5.0",
+  "category": "Core & PAL",
+  "description": "macOS Intel x86-64 (Mach-O SysV, kqueue + libSystem)",
+  "readme": "# `asmvel/pal-macos-x86_64`\n\nInstallable pure-assembly target package for **macos-x86_64** (`x86-64`): macOS Intel x86-64 (Mach-O SysV, kqueue + libSystem).\n\n## Build For This Target\n\n`anvil` automatically selects `pal-macos-x86_64` when you target `macos-x86_64` — zero unused architectures are compiled or bundled:\n\n```bash\nanvil build --target=macos-x86_64\n```\n\nOr pin it in `asmvel.packages`:\n\n```ini\ntarget = macos-x86_64\npackages = pal core http\n```\n",
+  "depends": ["pal"],
+  "libs": [],
+  "files": ["pal.s", "runtime.s"],
+  "lines": 345,
+  "symbol_count": 15,
+  "macro_count": 0,
+  "command_count": 0,
+  "path": "packages/pal-macos-x86_64",
+  "docs_url": "registry/docs/pal-macos-x86_64.json",
+  "install": "anvil package:add pal-macos-x86_64",
+  "symbols": [
+    {"name": "_av_pal_target_name", "doc": "", "file": "packages/pal-macos-x86_64/pal.s", "line": 12},
+    {"name": "_av_pal_read", "doc": "", "file": "packages/pal-macos-x86_64/pal.s", "line": 17},
+    {"name": "_av_pal_write", "doc": "", "file": "packages/pal-macos-x86_64/pal.s", "line": 21},
+    {"name": "_av_pal_close", "doc": "", "file": "packages/pal-macos-x86_64/pal.s", "line": 25},
+    {"name": "_av_pal_open", "doc": "", "file": "packages/pal-macos-x86_64/pal.s", "line": 29},
+    {"name": "_av_pal_mkdir", "doc": "", "file": "packages/pal-macos-x86_64/pal.s", "line": 33},
+    {"name": "_av_pal_unlink", "doc": "", "file": "packages/pal-macos-x86_64/pal.s", "line": 37},
+    {"name": "_av_pal_rename", "doc": "", "file": "packages/pal-macos-x86_64/pal.s", "line": 41},
+    {"name": "_av_pal_clock_ns", "doc": "", "file": "packages/pal-macos-x86_64/pal.s", "line": 45},
+    {"name": "_av_pal_now", "doc": "", "file": "packages/pal-macos-x86_64/pal.s", "line": 50},
+    {"name": "_av_pal_random", "doc": "", "file": "packages/pal-macos-x86_64/pal.s", "line": 55},
+    {"name": "_av_pal_socket_tcp", "doc": "", "file": "packages/pal-macos-x86_64/pal.s", "line": 63},
+    {"name": "_av_pal_poll_create", "doc": "", "file": "packages/pal-macos-x86_64/pal.s", "line": 70},
+    {"name": "_av_pal_poll_wait", "doc": "av_pal_poll_wait(edi=kq, rsi=evlist, edx=nevents, ecx=timeout_ms)", "file": "packages/pal-macos-x86_64/pal.s", "line": 75},
+    {"name": "_main", "doc": "", "file": "packages/pal-macos-x86_64/runtime.s", "line": 79}
+  ],
+  "macros": [
+
+  ],
+  "commands": [
+
+  ],
+  "routes": [
+
+  ],
+  "middlewares": [
+
+  ]
+}

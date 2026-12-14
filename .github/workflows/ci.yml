@@ -19,16 +19,16 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y binutils gcc make libsqlite3-dev zlib1g-dev libssl-dev libzstd1 libbrotli1 curl python3 wabt nodejs
-      - name: Build & run LIVE pure WebAssembly (wasm32) HTTP runtime + PAL
+      - name: Build & run LIVE pure WebAssembly (wasm32) HTTP runtime via anvil --target=wasm32
         run: |
-          wat2wasm packages/pal/targets/wasm32/pal.wat -o /tmp/asmvel-pal-wasm32.wasm
-          wat2wasm packages/pal/targets/wasm32/runtime.wat -o /tmp/asmvel-wasm32.wasm
-          wasm-validate /tmp/asmvel-pal-wasm32.wasm
-          wasm-validate /tmp/asmvel-wasm32.wasm
-          ls -lh /tmp/asmvel-pal-wasm32.wasm /tmp/asmvel-wasm32.wasm
+          make anvil
+          ./anvil build --target=wasm32
+          wasm-validate build/wasm32/pal.wasm
+          wasm-validate build/wasm32/app.wasm
+          ls -lh build/wasm32/pal.wasm build/wasm32/app.wasm
           node -e '
             const fs = require("fs");
-            const bytes = fs.readFileSync("/tmp/asmvel-wasm32.wasm");
+            const bytes = fs.readFileSync("build/wasm32/app.wasm");
             WebAssembly.instantiate(bytes).then(({ instance }) => {
               const { memory, av_handle_request, av_requests_total } = instance.exports;
               const mem = new Uint8Array(memory.buffer);
@@ -58,15 +58,12 @@ jobs:
         run: make test-specs
       - name: Run full end-to-end test suite (HTTP/1.1, HTTP/2, HTTP/3 QUIC, TLS 1.3 PQ, zstd/br/gzip, AI diagnostics)
         run: make test
-      - name: Verify Embedded (<64 KiB) & Ultra-Tiny AV_TINY (<8 KiB) static SRAM profiles
+      - name: Verify Embedded (<64 KiB) & Ultra-Tiny AV_TINY (<8 KiB) via anvil --target=embedded
         run: |
-          mkdir -p build/embedded build/tiny
-          for f in packages/pal/targets/embedded/pal.s packages/pal/targets/embedded/runtime.s packages/core/core.s packages/http/http.s packages/http/http_date.s packages/http/router.s; do
-            as -I packages/core --defsym AV_EMBEDDED=1 --fatal-warnings "$f" -o "build/embedded/$(basename "$f" .s).o"
-            as -I packages/core --defsym AV_TINY=1 --fatal-warnings "$f" -o "build/tiny/$(basename "$f" .s).o"
-          done
+          ./anvil build --target=embedded --profile=embedded
           TOTAL_BSS=$(size build/embedded/*.o | awk 'NR>1{s+=$3} END{print s}')
-          TINY_BSS=$(size build/tiny/*.o | awk 'NR>1{s+=$3} END{print s}')
+          ./anvil build --target=embedded --profile=tiny
+          TINY_BSS=$(size build/embedded/*.o | awk 'NR>1{s+=$3} END{print s}')
           echo "AV_EMBEDDED=1 Static SRAM (.bss): ${TOTAL_BSS} bytes (< 65536)"
           echo "AV_TINY=1     Static SRAM (.bss): ${TINY_BSS} bytes (< 8192)"
           test "$TOTAL_BSS" -lt 65536
@@ -87,84 +84,72 @@ jobs:
             gcc-arm-linux-gnueabihf gcc-powerpc64le-linux-gnu gcc-s390x-linux-gnu \
             binutils-avr gcc-avr binutils-arm-none-eabi \
             qemu-user curl
-      - name: Build & run LIVE pure-assembly linux-aarch64 HTTP/1.1 Keep-Alive runtime + anvil
+      - name: Build & run LIVE pure-assembly linux-aarch64 HTTP/1.1 Keep-Alive runtime via anvil --target
         run: |
+          make anvil
           aarch64-linux-gnu-gcc -no-pie -Wl,-s tools/anvil/targets/linux-aarch64/anvil.s -o /tmp/anvil-aarch64
-          aarch64-linux-gnu-gcc -static -no-pie -Wl,-s packages/pal/targets/linux-aarch64/pal.s packages/pal/targets/linux-aarch64/runtime.s -o /tmp/asmvel-aarch64
-          file /tmp/anvil-aarch64 /tmp/asmvel-aarch64
-          PORT=18081 qemu-aarch64 /tmp/asmvel-aarch64 &
+          ./anvil build --target=linux-aarch64
+          file /tmp/anvil-aarch64 build/linux-aarch64/app
+          PORT=18081 qemu-aarch64 build/linux-aarch64/app &
           PID=$!
           sleep 1
-          # Single curl call tests HTTP/1.1 Keep-Alive connection reuse across multiple routes!
           curl -fsS http://127.0.0.1:18081/up http://127.0.0.1:18081/api/health http://127.0.0.1:18081/metrics | tee /dev/stderr | grep -q '"target":"linux-aarch64"'
           curl -fsS -X POST -d '{"hi":1}' http://127.0.0.1:18081/api/echo | grep -q '"echo":true'
           test "$(curl -s -o /dev/null -w '%{http_code}' -X OPTIONS http://127.0.0.1:18081/api/echo)" = "204"
           kill "$PID" || true
-      - name: Build & run LIVE pure-assembly linux-riscv64 HTTP/1.1 Keep-Alive runtime + anvil
+      - name: Build & run LIVE pure-assembly linux-riscv64 HTTP/1.1 Keep-Alive runtime via anvil --target
         run: |
           riscv64-linux-gnu-gcc -no-pie -Wl,-s tools/anvil/targets/linux-riscv64/anvil.s -o /tmp/anvil-riscv64
-          riscv64-linux-gnu-gcc -static -no-pie -Wl,-s packages/pal/targets/linux-riscv64/pal.s packages/pal/targets/linux-riscv64/runtime.s -o /tmp/asmvel-riscv64
-          file /tmp/anvil-riscv64 /tmp/asmvel-riscv64
-          PORT=18082 qemu-riscv64 /tmp/asmvel-riscv64 &
+          ./anvil build --target=linux-riscv64
+          file /tmp/anvil-riscv64 build/linux-riscv64/app
+          PORT=18082 qemu-riscv64 build/linux-riscv64/app &
           PID=$!
           sleep 1
           curl -fsS http://127.0.0.1:18082/up http://127.0.0.1:18082/api/health http://127.0.0.1:18082/metrics | tee /dev/stderr | grep -q '"target":"linux-riscv64"'
           curl -fsS -X POST -d '{"hi":1}' http://127.0.0.1:18082/api/echo | grep -q '"echo":true'
           kill "$PID" || true
-      - name: Build & run LIVE pure-assembly linux-armhf (ARMv7 32-bit) HTTP/1.1 runtime
+      - name: Build & run LIVE pure-assembly linux-armhf (ARMv7 32-bit) HTTP/1.1 runtime via anvil --target
         run: |
-          arm-linux-gnueabihf-gcc -static -no-pie -Wl,-s packages/pal/targets/linux-armhf/pal.s packages/pal/targets/linux-armhf/runtime.s -o /tmp/asmvel-armhf
-          file /tmp/asmvel-armhf
-          PORT=18085 qemu-arm /tmp/asmvel-armhf &
+          ./anvil build --target=linux-armhf
+          file build/linux-armhf/app
+          PORT=18085 qemu-arm build/linux-armhf/app &
           PID=$!
           sleep 1
           curl -fsS http://127.0.0.1:18085/up http://127.0.0.1:18085/api/health http://127.0.0.1:18085/metrics | tee /dev/stderr | grep -q '"target":"linux-armhf"'
           kill "$PID" || true
-      - name: Build & run LIVE pure-assembly linux-ppc64le (IBM POWER) HTTP/1.1 runtime
+      - name: Build & run LIVE pure-assembly linux-ppc64le (IBM POWER) HTTP/1.1 runtime via anvil --target
         run: |
-          powerpc64le-linux-gnu-gcc -static -no-pie -Wl,-s packages/pal/targets/linux-ppc64le/pal.s packages/pal/targets/linux-ppc64le/runtime.s -o /tmp/asmvel-ppc64le
-          file /tmp/asmvel-ppc64le
-          PORT=18086 qemu-ppc64le /tmp/asmvel-ppc64le &
+          ./anvil build --target=linux-ppc64le
+          file build/linux-ppc64le/app
+          PORT=18086 qemu-ppc64le build/linux-ppc64le/app &
           PID=$!
           sleep 1
           curl -fsS http://127.0.0.1:18086/up http://127.0.0.1:18086/api/health http://127.0.0.1:18086/metrics | tee /dev/stderr | grep -q '"target":"linux-ppc64le"'
           kill "$PID" || true
-      - name: Build & run LIVE pure-assembly linux-s390x (IBM zSystems mainframe) HTTP/1.1 runtime
+      - name: Build & run LIVE pure-assembly linux-s390x (IBM zSystems mainframe) HTTP/1.1 runtime via anvil --target
         run: |
-          s390x-linux-gnu-gcc -static -no-pie -Wl,-s packages/pal/targets/linux-s390x/pal.s packages/pal/targets/linux-s390x/runtime.s -o /tmp/asmvel-s390x
-          file /tmp/asmvel-s390x
-          PORT=18087 qemu-s390x /tmp/asmvel-s390x &
+          ./anvil build --target=linux-s390x
+          file build/linux-s390x/app
+          PORT=18087 qemu-s390x build/linux-s390x/app &
           PID=$!
           sleep 1
           curl -fsS http://127.0.0.1:18087/up http://127.0.0.1:18087/api/health http://127.0.0.1:18087/metrics | tee /dev/stderr | grep -q '"target":"linux-s390x"'
           kill "$PID" || true
-      - name: Build & verify 8-bit Arduino Uno (AVR ATmega328P), 32-bit Cortex-M0+ (Thumb-2) & 32-bit RISC-V (RV32IMAC) MCUs
+      - name: Build & verify 8-bit Arduino Uno (AVR), 32-bit Cortex-M0+ & 32-bit RISC-V via anvil --target
         run: |
-          # 1) 8-bit AVR (Arduino Uno ATmega328P — must fit in < 1 KiB Flash & < 128 B SRAM!)
-          avr-as -mmcu=atmega328p --fatal-warnings packages/pal/targets/avr/pal.s -o /tmp/avr-pal.o
-          avr-as -mmcu=atmega328p --fatal-warnings packages/pal/targets/avr/runtime.s -o /tmp/avr-rt.o
-          avr-ld -m avr5 -e main /tmp/avr-pal.o /tmp/avr-rt.o -o /tmp/asmvel-arduino-uno.elf
-          avr-size /tmp/asmvel-arduino-uno.elf
-          AVR_BSS=$(avr-size /tmp/asmvel-arduino-uno.elf | awk 'NR==2{print $3}')
-          AVR_TEXT=$(avr-size /tmp/asmvel-arduino-uno.elf | awk 'NR==2{print $1}')
+          ./anvil build --target=avr
+          AVR_BSS=$(avr-size build/avr/app.elf | awk 'NR==2{print $3}')
+          AVR_TEXT=$(avr-size build/avr/app.elf | awk 'NR==2{print $1}')
           echo "Arduino Uno (8-bit ATmega328P): Flash=${AVR_TEXT}B, SRAM=${AVR_BSS}B"
           test "$AVR_TEXT" -lt 1024 && test "$AVR_BSS" -le 128
 
-          # 2) 32-bit ARM Cortex-M0+ Thumb-2 (Raspberry Pi Pico / STM32 / Arduino Zero)
-          arm-none-eabi-as -mcpu=cortex-m0plus -mthumb --fatal-warnings packages/pal/targets/cortex-m/pal.s -o /tmp/cm-pal.o
-          arm-none-eabi-as -mcpu=cortex-m0plus -mthumb --fatal-warnings packages/pal/targets/cortex-m/runtime.s -o /tmp/cm-rt.o
-          arm-none-eabi-ld -e Reset_Handler /tmp/cm-pal.o /tmp/cm-rt.o -o /tmp/asmvel-cortex-m.elf
-          arm-none-eabi-size /tmp/asmvel-cortex-m.elf
-          CM_BSS=$(arm-none-eabi-size /tmp/asmvel-cortex-m.elf | awk 'NR==2{print $3}')
+          ./anvil build --target=cortex-m
+          CM_BSS=$(arm-none-eabi-size build/cortex-m/app.elf | awk 'NR==2{print $3}')
           echo "ARM Cortex-M0+ (32-bit Thumb-2): SRAM=${CM_BSS}B"
           test "$CM_BSS" -le 256
 
-          # 3) 32-bit RISC-V RV32IMAC (ESP32-C3 / ESP32-C6 / CH32V003)
-          riscv64-linux-gnu-as -march=rv32imac -mabi=ilp32 --fatal-warnings packages/pal/targets/riscv32/pal.s -o /tmp/rv32-pal.o
-          riscv64-linux-gnu-as -march=rv32imac -mabi=ilp32 --fatal-warnings packages/pal/targets/riscv32/runtime.s -o /tmp/rv32-rt.o
-          riscv64-linux-gnu-ld -m elf32lriscv -e _start /tmp/rv32-pal.o /tmp/rv32-rt.o -o /tmp/asmvel-riscv32.elf
-          riscv64-linux-gnu-size /tmp/asmvel-riscv32.elf
-          RV32_BSS=$(riscv64-linux-gnu-size /tmp/asmvel-riscv32.elf | awk 'NR==2{print $3}')
+          ./anvil build --target=riscv32
+          RV32_BSS=$(riscv64-linux-gnu-size build/riscv32/app.elf | awk 'NR==2{print $3}')
           echo "RISC-V 32-bit (RV32IMAC): SRAM=${RV32_BSS}B"
           test "$RV32_BSS" -le 256
 
@@ -175,17 +160,17 @@ jobs:
       - uses: actions/checkout@v4
         with:
           submodules: recursive
-      - name: Assemble macos-arm64 & macos-x86_64 PAL backends
+      - name: Assemble macos-arm64 & macos-x86_64 PAL packages
         run: |
-          clang -arch arm64 -c packages/pal/targets/macos-arm64/pal.s -o /tmp/pal-macos-arm64.o
-          clang -arch x86_64 -c packages/pal/targets/macos-x86_64/pal.s -o /tmp/pal-macos-x86_64.o
+          clang -arch arm64 -c packages/pal-macos-arm64/pal.s -o /tmp/pal-macos-arm64.o
+          clang -arch x86_64 -c packages/pal-macos-x86_64/pal.s -o /tmp/pal-macos-x86_64.o
           file /tmp/pal-macos-arm64.o /tmp/pal-macos-x86_64.o
       - name: Build & run LIVE pure-assembly macOS HTTP runtime & anvil (arm64 & x86_64)
         run: |
           clang -arch arm64 tools/anvil/targets/macos-arm64/anvil.s -o anvil-arm64
           clang -arch x86_64 tools/anvil/targets/macos-x86_64/anvil.s -o anvil-x86_64
-          clang -arch arm64 packages/pal/targets/macos-arm64/pal.s packages/pal/targets/macos-arm64/runtime.s -o asmvel-macos-arm64
-          clang -arch x86_64 packages/pal/targets/macos-x86_64/pal.s packages/pal/targets/macos-x86_64/runtime.s -o asmvel-macos-x86_64
+          clang -arch arm64 packages/pal-macos-arm64/pal.s packages/pal-macos-arm64/runtime.s -o asmvel-macos-arm64
+          clang -arch x86_64 packages/pal-macos-x86_64/pal.s packages/pal-macos-x86_64/runtime.s -o asmvel-macos-x86_64
           file anvil-arm64 anvil-x86_64 asmvel-macos-arm64 asmvel-macos-x86_64
           ./anvil-arm64 --version
           ./anvil-arm64 target:list
@@ -209,7 +194,7 @@ jobs:
         shell: bash
         run: |
           gcc -Wl,-s tools/anvil/targets/windows-x86_64/anvil.s -o anvil.exe
-          gcc -Wl,-s packages/pal/targets/windows-x86_64/pal.s packages/pal/targets/windows-x86_64/runtime.s -lws2_32 -lbcrypt -o asmvel-win64.exe
+          gcc -Wl,-s packages/pal-windows-x86_64/pal.s packages/pal-windows-x86_64/runtime.s -lws2_32 -lbcrypt -o asmvel-win64.exe
           ./anvil.exe --version
           ./anvil.exe target:list
           ./anvil.exe skill:list

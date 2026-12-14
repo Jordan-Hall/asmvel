@@ -1,0 +1,36 @@
+{
+  "name": "pal-riscv32",
+  "version": "0.5.0",
+  "category": "Core & PAL",
+  "description": "32-bit RISC-V RV32IMAC (ESP32-C3/C6, CH32V003 — 437 B Flash, 64 B SRAM)",
+  "readme": "# `asmvel/pal-riscv32`\n\nInstallable pure-assembly target package for **riscv32** (`RV32IMAC`): 32-bit RISC-V RV32IMAC (ESP32-C3/C6, CH32V003 — 437 B Flash, 64 B SRAM).\n\n## Build For This Target\n\n`anvil` automatically selects `pal-riscv32` when you target `riscv32` — zero unused architectures are compiled or bundled:\n\n```bash\nanvil build --target=riscv32\n```\n\nOr pin it in `asmvel.packages`:\n\n```ini\ntarget = riscv32\npackages = pal core http\n```\n",
+  "depends": ["pal"],
+  "libs": [],
+  "files": ["pal.s", "runtime.s"],
+  "lines": 109,
+  "symbol_count": 5,
+  "macro_count": 0,
+  "command_count": 0,
+  "path": "packages/pal-riscv32",
+  "docs_url": "registry/docs/pal-riscv32.json",
+  "install": "anvil package:add pal-riscv32",
+  "symbols": [
+    {"name": "av_pal_write", "doc": "av_pal_write(a0 = fd, a1 = buf_ptr, a2 = len) -> a0 = bytes written", "file": "packages/pal-riscv32/pal.s", "line": 12},
+    {"name": "av_pal_clock_ns", "doc": "av_pal_clock_ns() -> a0 = 32-bit hardware cycle counter (rdcycle)", "file": "packages/pal-riscv32/pal.s", "line": 27},
+    {"name": "av_pal_random", "doc": "av_pal_random(a0 = buf, a1 = len) -> a0 = 0", "file": "packages/pal-riscv32/pal.s", "line": 33},
+    {"name": "_start", "doc": "", "file": "packages/pal-riscv32/runtime.s", "line": 25},
+    {"name": "av_rv32_handle_request", "doc": "av_rv32_handle_request(a0 = req_ptr, a1 = req_len) -> writes HTTP/1.1 response", "file": "packages/pal-riscv32/runtime.s", "line": 33}
+  ],
+  "macros": [
+
+  ],
+  "commands": [
+
+  ],
+  "routes": [
+
+  ],
+  "middlewares": [
+
+  ]
+}

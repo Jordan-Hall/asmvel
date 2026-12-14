@@ -124,11 +124,12 @@
     <div class="eyebrow">Package Registry + Self-Generated API Docs &middot; Direct GitHub Imports</div>
     <h1>Asmvel Registry</h1>
     <p>
-      Browse all <strong>20 official packages</strong> with package READMEs and native <code>anvil doc</code> self-generated assembly API docs, or pull any third-party package directly from GitHub: <code>anvil package:install github.com/owner/repo@v0.4.0</code>.
+      Browse all <strong>official core packages</strong>, <strong>14 installable <code>pal-&lt;target&gt;</code> packages</strong>, and <strong>community packages</strong> — or submit your own package or custom hardware target to the official registry via a 1-file Pull Request.
     </p>
-    <div class="search-bar">
-      <input class="search-input" id="pkgSearch" type="search" placeholder="Search packages, symbols, protocols (e.g. s3, inertia, http3, redis, grpc)...">
-      <a class="btn-outline" href="../registry/index.json" target="_blank" rel="noopener">index.json</a>
+    <div class="search-bar" style="flex-wrap:wrap">
+      <input class="search-input" id="pkgSearch" type="search" placeholder="Search packages, targets, symbols (e.g. surreal, pal-avr, pal-wasm32, s3, http3)...">
+      <a class="btn-primary" href="https://github.com/Jordan-Hall/asmvel/edit/master/docs/registry/community.json" target="_blank" rel="noopener">Submit Package (PR) &rarr;</a>
+      <a class="btn-outline" href="../registry/community.json" target="_blank" rel="noopener">community.json</a>
     </div>
     <div class="hero-trust" id="regStats" style="margin-top:16px;display:flex;gap:18px;font:12px/1.4 var(--mono);color:var(--fg-faint)">
       <span>Loading registry...</span>
@@ -147,8 +148,12 @@
       <div class="sec-kicker">Create &amp; Share Packages</div>
       <h2 class="sec-title">Publish your own assembly package (Direct GitHub or Registry)</h2>
       <p class="sec-lead">
-        Any public GitHub repository with a <code>package.conf</code> and <code>README.md</code> is immediately installable with zero approval step. Document symbols and macros with <code>###</code> comments right in your assembly source and run <code>anvil doc</code> to build searchable API documentation.
+        Any public GitHub repository with a <code>package.conf</code> and <code>README.md</code> is immediately installable via <code>anvil package:install github.com/owner/repo@tag</code>. Want your package or custom MCU target listed here on the official website? Add one entry to <code>docs/registry/community.json</code> using our PR template — CI validates it automatically!
       </p>
+      <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:18px">
+        <a class="btn-primary" href="https://github.com/Jordan-Hall/asmvel/edit/master/docs/registry/community.json" target="_blank" rel="noopener">Add to community.json (Open PR) &rarr;</a>
+        <a class="btn-outline" href="https://github.com/Jordan-Hall/asmvel/blob/master/.github/PULL_REQUEST_TEMPLATE/submit_package.md" target="_blank" rel="noopener">View PR Template</a>
+      </div>
       <div class="code-window">
         <div class="code-tabs">
           <div class="code-tab-list">
@@ -268,7 +273,21 @@ function renderGrid() {
     if (!q) return true;
     return (p.name + ' ' + p.description + ' ' + p.category + ' ' + (p.libs || []).join(' ')).toLowerCase().includes(q);
   });
-  document.getElementById('pkgGrid').innerHTML = list.map(p => `
+  document.getElementById('pkgGrid').innerHTML = list.map(p => p.isCommunity ? `
+    <a class="pkg-card" href="${p.docs_url || ('https://' + p.repo)}" target="_blank" rel="noopener">
+      <div>
+        <div class="pkg-card-head">
+          <span class="pkg-name">${p.name}</span>
+          <span class="badge ok">Community &middot; v${p.version}</span>
+        </div>
+        <p class="pkg-desc">${p.description}</p>
+        <code style="display:block;margin-top:10px;font-size:11px;overflow-x:auto">anvil package:add ${p.repo}@v${p.version}</code>
+      </div>
+      <div class="pkg-meta">
+        <span class="badge">by ${p.author}</span>
+        <span style="font:600 12px/1 var(--mono);color:var(--red)">GitHub &nearr;</span>
+      </div>
+    </a>` : `
     <div class="pkg-card" onclick="openDetail('${p.name}')">
       <div>
         <div class="pkg-card-head">
@@ -422,19 +441,31 @@ function renderDocItems() {
 document.getElementById('symFilter').addEventListener('input', renderDocItems);
 document.getElementById('pkgSearch').addEventListener('input', renderGrid);
 
-fetch('../registry/index.json')
-  .then(r => r.json())
-  .then(reg => {
-    allPkgs = reg.packages || [];
-    document.getElementById('regStats').innerHTML =
-      `<span>${reg.total_packages} packages</span><span>${reg.total_documented_symbols.toLocaleString()} documented symbols &amp; macros</span><span>${reg.total_assembly_lines.toLocaleString()} lines of assembly</span><span>v${reg.version}</span>`;
-    const cats = ['All', ...new Set(allPkgs.map(p => p.category))];
-    document.getElementById('catRow').innerHTML = cats.map(c =>
-      `<button class="cat-btn ${c === 'All' ? 'active' : ''}" type="button" onclick="setCat('${c}', this)">${c}</button>`
-    ).join('');
-    renderGrid();
-    if (location.hash.startsWith('#pkg=')) openDetail(decodeURIComponent(location.hash.slice(5)));
-  });
+Promise.all([
+  fetch('../registry/index.json').then(r => r.json()),
+  fetch('../registry/community.json').then(r => r.json()).catch(() => ({ packages: [] }))
+]).then(([reg, comm]) => {
+  const official = (reg.packages || []).map(p => ({
+    ...p,
+    category: p.name.startsWith('pal-') ? 'Target PAL' : p.category
+  }));
+  const community = (comm.packages || []).map(p => ({
+    ...p,
+    category: 'Community',
+    isCommunity: true,
+    symbol_count: 0,
+    lines: 0
+  }));
+  allPkgs = [...official, ...community];
+  document.getElementById('regStats').innerHTML =
+    `<span>${official.length} official packages (${official.filter(p => p.name.startsWith('pal-')).length} targets)</span><span>${community.length} community</span><span>${reg.total_documented_symbols.toLocaleString()} documented symbols &amp; macros</span><span>${reg.total_assembly_lines.toLocaleString()} lines of assembly</span>`;
+  const cats = ['All', ...new Set(allPkgs.map(p => p.category))];
+  document.getElementById('catRow').innerHTML = cats.map(c =>
+    `<button class="cat-btn ${c === 'All' ? 'active' : ''}" type="button" onclick="setCat('${c}', this)">${c}</button>`
+  ).join('');
+  renderGrid();
+  if (location.hash.startsWith('#pkg=')) openDetail(decodeURIComponent(location.hash.slice(5)));
+});
 
 window.setCat = (c, btn) => {
   activeCat = c;

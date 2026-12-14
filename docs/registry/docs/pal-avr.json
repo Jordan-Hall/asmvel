@@ -1,0 +1,38 @@
+{
+  "name": "pal-avr",
+  "version": "0.5.0",
+  "category": "Core & PAL",
+  "description": "8-bit AVR RISC (Arduino Uno / Nano ATmega328P — 428 B Flash, 32 B SRAM, PROGMEM)",
+  "readme": "# `asmvel/pal-avr`\n\nInstallable pure-assembly target package for **avr** (`AVR 8-bit`): 8-bit AVR RISC (Arduino Uno / Nano ATmega328P — 428 B Flash, 32 B SRAM, PROGMEM).\n\n## Build For This Target\n\n`anvil` automatically selects `pal-avr` when you target `avr` — zero unused architectures are compiled or bundled:\n\n```bash\nanvil build --target=avr\n```\n\nOr pin it in `asmvel.packages`:\n\n```ini\ntarget = avr\npackages = pal core http\n```\n",
+  "depends": ["pal"],
+  "libs": [],
+  "files": ["pal.s", "runtime.s"],
+  "lines": 148,
+  "symbol_count": 7,
+  "macro_count": 0,
+  "command_count": 0,
+  "path": "packages/pal-avr",
+  "docs_url": "registry/docs/pal-avr.json",
+  "install": "anvil package:add pal-avr",
+  "symbols": [
+    {"name": "av_pal_init", "doc": "", "file": "packages/pal-avr/pal.s", "line": 21},
+    {"name": "av_pal_putc", "doc": "", "file": "packages/pal-avr/pal.s", "line": 38},
+    {"name": "av_pal_getc", "doc": "", "file": "packages/pal-avr/pal.s", "line": 47},
+    {"name": "av_pal_write_progmem", "doc": "", "file": "packages/pal-avr/pal.s", "line": 57},
+    {"name": "av_pal_clock_ticks", "doc": "", "file": "packages/pal-avr/pal.s", "line": 67},
+    {"name": "av_pal_random_byte", "doc": "", "file": "packages/pal-avr/pal.s", "line": 73},
+    {"name": "main", "doc": "", "file": "packages/pal-avr/runtime.s", "line": 24}
+  ],
+  "macros": [
+
+  ],
+  "commands": [
+
+  ],
+  "routes": [
+
+  ],
+  "middlewares": [
+
+  ]
+}

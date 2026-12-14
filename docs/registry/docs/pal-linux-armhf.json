@@ -1,0 +1,37 @@
+{
+  "name": "pal-linux-armhf",
+  "version": "0.5.0",
+  "category": "Core & PAL",
+  "description": "Linux ARMv7 32-bit hard-float (Raspberry Pi Zero/2/3, EABI svc #0)",
+  "readme": "# `asmvel/pal-linux-armhf`\n\nInstallable pure-assembly target package for **linux-armhf** (`ARMv7`): Linux ARMv7 32-bit hard-float (Raspberry Pi Zero/2/3, EABI svc #0).\n\n## Build For This Target\n\n`anvil` automatically selects `pal-linux-armhf` when you target `linux-armhf` — zero unused architectures are compiled or bundled:\n\n```bash\nanvil build --target=linux-armhf\n```\n\nOr pin it in `asmvel.packages`:\n\n```ini\ntarget = linux-armhf\npackages = pal core http\n```\n",
+  "depends": ["pal"],
+  "libs": [],
+  "files": ["pal.s", "runtime.s"],
+  "lines": 282,
+  "symbol_count": 6,
+  "macro_count": 0,
+  "command_count": 0,
+  "path": "packages/pal-linux-armhf",
+  "docs_url": "registry/docs/pal-linux-armhf.json",
+  "install": "anvil package:add pal-linux-armhf",
+  "symbols": [
+    {"name": "av_pal_read", "doc": "", "file": "packages/pal-linux-armhf/pal.s", "line": 19},
+    {"name": "av_pal_write", "doc": "", "file": "packages/pal-linux-armhf/pal.s", "line": 27},
+    {"name": "av_pal_close", "doc": "", "file": "packages/pal-linux-armhf/pal.s", "line": 35},
+    {"name": "av_pal_random", "doc": "", "file": "packages/pal-linux-armhf/pal.s", "line": 43},
+    {"name": "av_pal_clock_ns", "doc": "", "file": "packages/pal-linux-armhf/pal.s", "line": 52},
+    {"name": "main", "doc": "", "file": "packages/pal-linux-armhf/runtime.s", "line": 60}
+  ],
+  "macros": [
+
+  ],
+  "commands": [
+
+  ],
+  "routes": [
+
+  ],
+  "middlewares": [
+
+  ]
+}

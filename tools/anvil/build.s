@@ -31,34 +31,7 @@ afn collect_s_dir, 544
     call is_dir
     test eax, eax
     jz 3f
-    # Skip `targets` directory during generic scan; instead load only the active target!
-    mov rdi, r13
-    lit rsi, "targets"
-    call strcmp@PLT
-    test eax, eax
-    jnz 21f
-    lit rdi, "ASMVEL_TARGET"
-    call getenv@PLT
-    test rax, rax
-    jnz 201f
-    lit rax, "linux-x86_64"
-201: mov r8, rax
-    sub rsp, 512
-    mov rdi, rsp
-    mov esi, PATH_MAX
-    lit rdx, "%s/targets/%s"
-    mov rcx, rbx
-    xor eax, eax
-    call snprintf@PLT
-    mov rdi, rsp
-    call is_dir
-    test eax, eax
-    jz 202f
-    mov rdi, rsp
-    call collect_s_dir
-202: add rsp, 512
-    jmp 1b
-21: # Skip `tests` subdirectories unless building in test mode (`anvil test` / `anvil test:unit`)
+    # Skip `tests` subdirectories unless building in test mode (`anvil test` / `anvil test:unit`)
     mov rdi, r13
     lit rsi, "tests"
     call strcmp@PLT
@@ -121,11 +94,282 @@ afn make_obj_path
     mov byte ptr [r12 + 2], 0
     aret
 
+# Find resolved directory of a package named rdi -> copy into rsi[PATH_MAX], eax=1 found / 0 missing
+afn find_resolved_pkg_dir
+    mov rbx, rdi
+    mov r12, rsi
+    xor r13d, r13d
+1:  cmp r13, [rip + pkg_count]
+    jae 8f
+    imul rax, r13, PKG_NAME_MAX
+    lea rdi, [rip + pkg_names]
+    add rdi, rax
+    mov rsi, rbx
+    call strcmp@PLT
+    test eax, eax
+    jz 2f
+    inc r13
+    jmp 1b
+2:  imul rax, r13, PATH_MAX
+    lea rsi, [rip + pkg_dirs]
+    add rsi, rax
+    mov rdi, r12
+    call strcpy@PLT
+    mov eax, 1
+    aret
+8:  xor eax, eax
+    aret
+
+# Native cross-target build dispatcher for all non-x86_64 pal-<target> packages!
+# build_cross_target() -> eax = 0 ok / 1 fail
+afn build_cross_target, 3072
+    # [0..511] pal_dir, [512..1023] pal_pkg_name, [1024..3071] cmd_buf
+    lea rdi, [rsp + 512]
+    mov esi, 512
+    lit rdx, "pal-%s"
+    lea rcx, [rip + g_target]
+    xor eax, eax
+    call snprintf@PLT
+    lea rdi, [rsp + 512]
+    mov rsi, rsp
+    call find_resolved_pkg_dir
+    test eax, eax
+    jnz 1f
+    lit rdi, "Target package not found (check `anvil target:list`)."
+    call err_msg
+    mov eax, 1
+    aret
+1:  # Dispatch by g_target
+    lea rbx, [rip + g_target]
+    # 1) avr (8-bit Arduino Uno / ATmega328P)
+    mov rdi, rbx
+    lit rsi, "avr"
+    call strcmp@PLT
+    test eax, eax
+    jnz 11f
+    lea rdi, [rsp + 1024]
+    mov esi, 2048
+    lit rdx, "mkdir -p build/avr && avr-as -mmcu=atmega328p --fatal-warnings '%s/pal.s' -o build/avr/pal.o && avr-as -mmcu=atmega328p --fatal-warnings '%s/runtime.s' -o build/avr/runtime.o && avr-ld -m avr5 -e main build/avr/pal.o build/avr/runtime.o -o build/avr/app.elf && avr-size build/avr/app.elf"
+    mov rcx, rsp
+    mov r8, rsp
+    xor eax, eax
+    call snprintf@PLT
+    jmp .Lbct_run
+11: # 2) cortex-m (32-bit ARM Cortex-M0+ Thumb-2)
+    mov rdi, rbx
+    lit rsi, "cortex-m"
+    call strcmp@PLT
+    test eax, eax
+    jnz 12f
+    lea rdi, [rsp + 1024]
+    mov esi, 2048
+    lit rdx, "mkdir -p build/cortex-m && arm-none-eabi-as -mcpu=cortex-m0plus -mthumb --fatal-warnings '%s/pal.s' -o build/cortex-m/pal.o && arm-none-eabi-as -mcpu=cortex-m0plus -mthumb --fatal-warnings '%s/runtime.s' -o build/cortex-m/runtime.o && arm-none-eabi-ld -e Reset_Handler build/cortex-m/pal.o build/cortex-m/runtime.o -o build/cortex-m/app.elf && arm-none-eabi-size build/cortex-m/app.elf"
+    mov rcx, rsp
+    mov r8, rsp
+    xor eax, eax
+    call snprintf@PLT
+    jmp .Lbct_run
+12: # 3) riscv32 (32-bit RISC-V RV32IMAC)
+    mov rdi, rbx
+    lit rsi, "riscv32"
+    call strcmp@PLT
+    test eax, eax
+    jnz 13f
+    lea rdi, [rsp + 1024]
+    mov esi, 2048
+    lit rdx, "mkdir -p build/riscv32 && riscv64-linux-gnu-as -march=rv32imac -mabi=ilp32 --fatal-warnings '%s/pal.s' -o build/riscv32/pal.o && riscv64-linux-gnu-as -march=rv32imac -mabi=ilp32 --fatal-warnings '%s/runtime.s' -o build/riscv32/runtime.o && riscv64-linux-gnu-ld -m elf32lriscv -e _start build/riscv32/pal.o build/riscv32/runtime.o -o build/riscv32/app.elf && riscv64-linux-gnu-size build/riscv32/app.elf"
+    mov rcx, rsp
+    mov r8, rsp
+    xor eax, eax
+    call snprintf@PLT
+    jmp .Lbct_run
+13: # 4) wasm32 (Pure WebAssembly 1.0)
+    mov rdi, rbx
+    lit rsi, "wasm32"
+    call strcmp@PLT
+    test eax, eax
+    jnz 14f
+    lea rdi, [rsp + 1024]
+    mov esi, 2048
+    lit rdx, "mkdir -p build/wasm32 && wat2wasm '%s/pal.wat' -o build/wasm32/pal.wasm && wat2wasm '%s/runtime.wat' -o build/wasm32/app.wasm && ls -lh build/wasm32/pal.wasm build/wasm32/app.wasm"
+    mov rcx, rsp
+    mov r8, rsp
+    xor eax, eax
+    call snprintf@PLT
+    jmp .Lbct_run
+14: # 5) embedded (Freestanding <64K AV_EMBEDDED or <8K AV_TINY static SRAM)
+    mov rdi, rbx
+    lit rsi, "embedded"
+    call strcmp@PLT
+    test eax, eax
+    jnz 15f
+    lit r12, "AV_EMBEDDED=1"
+    lea rdi, [rip + g_profile]
+    lit rsi, "tiny"
+    call strcmp@PLT
+    test eax, eax
+    jnz 141f
+    lit r12, "AV_TINY=1"
+141: lea rdi, [rsp + 1024]
+    mov esi, 2048
+    lit rdx, "mkdir -p build/embedded && for f in '%s/pal.s' '%s/runtime.s' '%s/core.s' '%s/../http/http.s' '%s/../http/http_date.s' '%s/../http/router.s'; do as -I '%s' --defsym %s --fatal-warnings \"$f\" -o \"build/embedded/$(basename \"$f\" .s).o\" || exit 1; done && size build/embedded/*.o"
+    mov rcx, rsp
+    mov r8, rsp
+    lea r9, [rip + core_inc_dir]
+    # pass extra printf args on stack cleanly via sub/add
+    sub rsp, 48
+    lea rax, [rip + core_inc_dir]
+    mov [rsp + 0], rax
+    mov [rsp + 8], rax
+    mov [rsp + 16], rax
+    mov [rsp + 24], rax
+    mov [rsp + 32], r12
+    xor eax, eax
+    call snprintf@PLT
+    add rsp, 48
+    jmp .Lbct_run
+15: # 6) linux-aarch64
+    mov rdi, rbx
+    lit rsi, "linux-aarch64"
+    call strcmp@PLT
+    test eax, eax
+    jnz 16f
+    lea rdi, [rsp + 1024]
+    mov esi, 2048
+    lit rdx, "mkdir -p build/linux-aarch64 && aarch64-linux-gnu-gcc -static -no-pie -Wl,-s '%s/pal.s' '%s/runtime.s' -o build/linux-aarch64/app"
+    mov rcx, rsp
+    mov r8, rsp
+    xor eax, eax
+    call snprintf@PLT
+    jmp .Lbct_run
+16: # 7) linux-riscv64
+    mov rdi, rbx
+    lit rsi, "linux-riscv64"
+    call strcmp@PLT
+    test eax, eax
+    jnz 17f
+    lea rdi, [rsp + 1024]
+    mov esi, 2048
+    lit rdx, "mkdir -p build/linux-riscv64 && riscv64-linux-gnu-gcc -static -no-pie -Wl,-s '%s/pal.s' '%s/runtime.s' -o build/linux-riscv64/app"
+    mov rcx, rsp
+    mov r8, rsp
+    xor eax, eax
+    call snprintf@PLT
+    jmp .Lbct_run
+17: # 8) linux-armhf
+    mov rdi, rbx
+    lit rsi, "linux-armhf"
+    call strcmp@PLT
+    test eax, eax
+    jnz 18f
+    lea rdi, [rsp + 1024]
+    mov esi, 2048
+    lit rdx, "mkdir -p build/linux-armhf && arm-linux-gnueabihf-gcc -static -no-pie -Wl,-s '%s/pal.s' '%s/runtime.s' -o build/linux-armhf/app"
+    mov rcx, rsp
+    mov r8, rsp
+    xor eax, eax
+    call snprintf@PLT
+    jmp .Lbct_run
+18: # 9) linux-ppc64le
+    mov rdi, rbx
+    lit rsi, "linux-ppc64le"
+    call strcmp@PLT
+    test eax, eax
+    jnz 19f
+    lea rdi, [rsp + 1024]
+    mov esi, 2048
+    lit rdx, "mkdir -p build/linux-ppc64le && powerpc64le-linux-gnu-gcc -static -no-pie -Wl,-s '%s/pal.s' '%s/runtime.s' -o build/linux-ppc64le/app"
+    mov rcx, rsp
+    mov r8, rsp
+    xor eax, eax
+    call snprintf@PLT
+    jmp .Lbct_run
+19: # 10) linux-s390x
+    mov rdi, rbx
+    lit rsi, "linux-s390x"
+    call strcmp@PLT
+    test eax, eax
+    jnz 20f
+    lea rdi, [rsp + 1024]
+    mov esi, 2048
+    lit rdx, "mkdir -p build/linux-s390x && s390x-linux-gnu-gcc -static -no-pie -Wl,-s '%s/pal.s' '%s/runtime.s' -o build/linux-s390x/app"
+    mov rcx, rsp
+    mov r8, rsp
+    xor eax, eax
+    call snprintf@PLT
+    jmp .Lbct_run
+20: # 11) macos-arm64
+    mov rdi, rbx
+    lit rsi, "macos-arm64"
+    call strcmp@PLT
+    test eax, eax
+    jnz 21f
+    lea rdi, [rsp + 1024]
+    mov esi, 2048
+    lit rdx, "mkdir -p build/macos-arm64 && clang -arch arm64 '%s/pal.s' '%s/runtime.s' -o build/macos-arm64/app"
+    mov rcx, rsp
+    mov r8, rsp
+    xor eax, eax
+    call snprintf@PLT
+    jmp .Lbct_run
+21: # 12) macos-x86_64
+    mov rdi, rbx
+    lit rsi, "macos-x86_64"
+    call strcmp@PLT
+    test eax, eax
+    jnz 22f
+    lea rdi, [rsp + 1024]
+    mov esi, 2048
+    lit rdx, "mkdir -p build/macos-x86_64 && clang -arch x86_64 '%s/pal.s' '%s/runtime.s' -o build/macos-x86_64/app"
+    mov rcx, rsp
+    mov r8, rsp
+    xor eax, eax
+    call snprintf@PLT
+    jmp .Lbct_run
+22: # 13) windows-x86_64
+    mov rdi, rbx
+    lit rsi, "windows-x86_64"
+    call strcmp@PLT
+    test eax, eax
+    jnz 23f
+    lea rdi, [rsp + 1024]
+    mov esi, 2048
+    lit rdx, "mkdir -p build/windows-x86_64 && gcc -Wl,-s '%s/pal.s' '%s/runtime.s' -lws2_32 -lbcrypt -o build/windows-x86_64/app.exe"
+    mov rcx, rsp
+    mov r8, rsp
+    xor eax, eax
+    call snprintf@PLT
+    jmp .Lbct_run
+23: lit rdi, "Unsupported target. Run `anvil target:list` to see all 14 supported targets."
+    call err_msg
+    mov eax, 1
+    aret
+.Lbct_run:
+    lea rdi, [rsp + 1024]
+    call system@PLT
+    test eax, eax
+    jz 9f
+    lit rdi, "Cross-target build failed (ensure the target cross-assembler/toolchain is installed)."
+    call err_msg
+    mov eax, 1
+    aret
+9:  xor eax, eax
+    aret
+
 # ================================================================== build ==
 # cmd_build() -> eax = 0 ok / 1 fail
 afn cmd_build, 640
-    # [0..511] inc_path, [512..639] as_argv[8]
+    # [0..511] inc_path, [512..639] as_argv[12]
     call resolve_manifest
+    # If g_target != "linux-x86_64", dispatch directly to cross-target builder!
+    lea rdi, [rip + g_target]
+    lit rsi, "linux-x86_64"
+    call strcmp@PLT
+    test eax, eax
+    jz .Lcb_host
+    call build_cross_target
+    aret
+.Lcb_host:
     mov qword ptr [rip + src_count], 0
     mov qword ptr [rip + rebuilt_any], 0
     # 1) Collect .s from every resolved package
@@ -209,20 +453,48 @@ afn cmd_build, 640
     call file_mtime
     cmp r15, rax
     jge 42f                           # up to date!
-41: # Invoke: as -I <core_inc_dir> --fatal-warnings <src> -o <obj>
+41: # Invoke: as -I <core_inc_dir> [--defsym AV_TINY=1|AV_EMBEDDED=1] --fatal-warnings <src> -o <obj>
     lit rax, "as"
     mov [rsp + 512], rax
     lit rax, "-I"
     mov [rsp + 520], rax
     lea rax, [rip + core_inc_dir]
     mov [rsp + 528], rax
-    lit rax, "--fatal-warnings"
-    mov [rsp + 536], rax
-    mov [rsp + 544], rbx
+    mov r15d, 3                       # argc cursor in [rsp + 512 + r15*8]
+    lea rdi, [rip + g_profile]
+    lit rsi, "tiny"
+    call strcmp@PLT
+    test eax, eax
+    jnz 4101f
+    lit rax, "--defsym"
+    mov [rsp + 512 + r15*8], rax
+    inc r15
+    lit rax, "AV_TINY=1"
+    mov [rsp + 512 + r15*8], rax
+    inc r15
+    jmp 4102f
+4101: lea rdi, [rip + g_profile]
+    lit rsi, "embedded"
+    call strcmp@PLT
+    test eax, eax
+    jnz 4102f
+    lit rax, "--defsym"
+    mov [rsp + 512 + r15*8], rax
+    inc r15
+    lit rax, "AV_EMBEDDED=1"
+    mov [rsp + 512 + r15*8], rax
+    inc r15
+4102: lit rax, "--fatal-warnings"
+    mov [rsp + 512 + r15*8], rax
+    inc r15
+    mov [rsp + 512 + r15*8], rbx
+    inc r15
     lit rax, "-o"
-    mov [rsp + 552], rax
-    mov [rsp + 560], r14
-    mov qword ptr [rsp + 568], 0
+    mov [rsp + 512 + r15*8], rax
+    inc r15
+    mov [rsp + 512 + r15*8], r14
+    inc r15
+    mov qword ptr [rsp + 512 + r15*8], 0
     lea rdi, [rsp + 512]
     call run_proc
     test eax, eax

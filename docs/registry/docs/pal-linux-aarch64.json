@@ -1,0 +1,48 @@
+{
+  "name": "pal-linux-aarch64",
+  "version": "0.5.0",
+  "category": "Core & PAL",
+  "description": "Linux ARM64 / AArch64 (Graviton, Raspberry Pi 4/5, svc #0 keep-alive)",
+  "readme": "# `asmvel/pal-linux-aarch64`\n\nInstallable pure-assembly target package for **linux-aarch64** (`AArch64`): Linux ARM64 / AArch64 (Graviton, Raspberry Pi 4/5, svc #0 keep-alive).\n\n## Build For This Target\n\n`anvil` automatically selects `pal-linux-aarch64` when you target `linux-aarch64` — zero unused architectures are compiled or bundled:\n\n```bash\nanvil build --target=linux-aarch64\n```\n\nOr pin it in `asmvel.packages`:\n\n```ini\ntarget = linux-aarch64\npackages = pal core http\n```\n",
+  "depends": ["pal"],
+  "libs": [],
+  "files": ["pal.s", "runtime.s"],
+  "lines": 450,
+  "symbol_count": 17,
+  "macro_count": 0,
+  "command_count": 0,
+  "path": "packages/pal-linux-aarch64",
+  "docs_url": "registry/docs/pal-linux-aarch64.json",
+  "install": "anvil package:add pal-linux-aarch64",
+  "symbols": [
+    {"name": "av_pal_target_name", "doc": "", "file": "packages/pal-linux-aarch64/pal.s", "line": 30},
+    {"name": "av_pal_read", "doc": "", "file": "packages/pal-linux-aarch64/pal.s", "line": 36},
+    {"name": "av_pal_write", "doc": "", "file": "packages/pal-linux-aarch64/pal.s", "line": 42},
+    {"name": "av_pal_close", "doc": "", "file": "packages/pal-linux-aarch64/pal.s", "line": 48},
+    {"name": "av_pal_open", "doc": "", "file": "packages/pal-linux-aarch64/pal.s", "line": 54},
+    {"name": "av_pal_mkdir", "doc": "", "file": "packages/pal-linux-aarch64/pal.s", "line": 64},
+    {"name": "av_pal_unlink", "doc": "", "file": "packages/pal-linux-aarch64/pal.s", "line": 73},
+    {"name": "av_pal_now", "doc": "", "file": "packages/pal-linux-aarch64/pal.s", "line": 82},
+    {"name": "av_pal_random", "doc": "", "file": "packages/pal-linux-aarch64/pal.s", "line": 93},
+    {"name": "av_pal_socket_tcp", "doc": "", "file": "packages/pal-linux-aarch64/pal.s", "line": 100},
+    {"name": "av_pal_poll_create", "doc": "", "file": "packages/pal-linux-aarch64/pal.s", "line": 110},
+    {"name": "av_pal_poll_ctl", "doc": "", "file": "packages/pal-linux-aarch64/pal.s", "line": 117},
+    {"name": "av_pal_rename", "doc": "", "file": "packages/pal-linux-aarch64/pal.s", "line": 123},
+    {"name": "av_pal_sendfile", "doc": "", "file": "packages/pal-linux-aarch64/pal.s", "line": 133},
+    {"name": "av_pal_clock_ns", "doc": "", "file": "packages/pal-linux-aarch64/pal.s", "line": 139},
+    {"name": "av_pal_poll_wait", "doc": "", "file": "packages/pal-linux-aarch64/pal.s", "line": 154},
+    {"name": "main", "doc": "", "file": "packages/pal-linux-aarch64/runtime.s", "line": 94}
+  ],
+  "macros": [
+
+  ],
+  "commands": [
+
+  ],
+  "routes": [
+
+  ],
+  "middlewares": [
+
+  ]
+}

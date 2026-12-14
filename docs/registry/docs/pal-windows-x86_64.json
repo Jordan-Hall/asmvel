@@ -1,0 +1,50 @@
+{
+  "name": "pal-windows-x86_64",
+  "version": "0.5.0",
+  "category": "Core & PAL",
+  "description": "Windows x86-64 (PE-COFF Win64, WSAPoll + CUDA/ROCm/DX12 probe)",
+  "readme": "# `asmvel/pal-windows-x86_64`\n\nInstallable pure-assembly target package for **windows-x86_64** (`x86-64`): Windows x86-64 (PE-COFF Win64, WSAPoll + CUDA/ROCm/DX12 probe).\n\n## Build For This Target\n\n`anvil` automatically selects `pal-windows-x86_64` when you target `windows-x86_64` — zero unused architectures are compiled or bundled:\n\n```bash\nanvil build --target=windows-x86_64\n```\n\nOr pin it in `asmvel.packages`:\n\n```ini\ntarget = windows-x86_64\npackages = pal core http\n```\n",
+  "depends": ["pal"],
+  "libs": [],
+  "files": ["pal.s", "runtime.s"],
+  "lines": 448,
+  "symbol_count": 19,
+  "macro_count": 0,
+  "command_count": 0,
+  "path": "packages/pal-windows-x86_64",
+  "docs_url": "registry/docs/pal-windows-x86_64.json",
+  "install": "anvil package:add pal-windows-x86_64",
+  "symbols": [
+    {"name": "av_pal_target_name", "doc": "", "file": "packages/pal-windows-x86_64/pal.s", "line": 22},
+    {"name": "av_pal_net_init", "doc": "", "file": "packages/pal-windows-x86_64/pal.s", "line": 27},
+    {"name": "av_pal_read", "doc": "av_pal_read(rcx=sock, rdx=buf, r8d=len) -> eax", "file": "packages/pal-windows-x86_64/pal.s", "line": 37},
+    {"name": "av_pal_write", "doc": "av_pal_write(rcx=sock, rdx=buf, r8d=len) -> eax", "file": "packages/pal-windows-x86_64/pal.s", "line": 46},
+    {"name": "av_pal_close", "doc": "av_pal_close(rcx=sock) -> eax", "file": "packages/pal-windows-x86_64/pal.s", "line": 55},
+    {"name": "av_pal_socket_tcp", "doc": "av_pal_socket_tcp() -> rax = SOCKET", "file": "packages/pal-windows-x86_64/pal.s", "line": 63},
+    {"name": "av_pal_random", "doc": "av_pal_random(rcx=buf, edx=len) -> eax (0 = ok)", "file": "packages/pal-windows-x86_64/pal.s", "line": 74},
+    {"name": "av_pal_now", "doc": "av_pal_now() -> rax = unix epoch seconds", "file": "packages/pal-windows-x86_64/pal.s", "line": 86},
+    {"name": "av_pal_open", "doc": "av_pal_open(rcx=path, edx=flags, r8d=mode) -> eax = fd", "file": "packages/pal-windows-x86_64/pal.s", "line": 95},
+    {"name": "av_pal_file_read", "doc": "av_pal_file_read(ecx=fd, rdx=buf, r8d=len) -> eax", "file": "packages/pal-windows-x86_64/pal.s", "line": 103},
+    {"name": "av_pal_file_write", "doc": "av_pal_file_write(ecx=fd, rdx=buf, r8d=len) -> eax", "file": "packages/pal-windows-x86_64/pal.s", "line": 111},
+    {"name": "av_pal_file_close", "doc": "av_pal_file_close(ecx=fd) -> eax", "file": "packages/pal-windows-x86_64/pal.s", "line": 119},
+    {"name": "av_pal_mkdir", "doc": "av_pal_mkdir(rcx=path) -> eax", "file": "packages/pal-windows-x86_64/pal.s", "line": 127},
+    {"name": "av_pal_unlink", "doc": "av_pal_unlink(rcx=path) -> eax", "file": "packages/pal-windows-x86_64/pal.s", "line": 135},
+    {"name": "av_pal_rename", "doc": "av_pal_rename(rcx=oldpath, rdx=newpath) -> eax", "file": "packages/pal-windows-x86_64/pal.s", "line": 143},
+    {"name": "av_pal_clock_ns", "doc": "av_pal_clock_ns() -> rax = monotonic nanoseconds (GetTickCount64 * 1e6)", "file": "packages/pal-windows-x86_64/pal.s", "line": 151},
+    {"name": "av_pal_poll_wait", "doc": "av_pal_poll_wait(rcx=WSAPOLLFD*, edx=nfds, r8d=timeout_ms) -> eax", "file": "packages/pal-windows-x86_64/pal.s", "line": 160},
+    {"name": "av_pal_gpu_probe", "doc": "av_pal_gpu_probe() -> eax: 1=NVIDIA CUDA, 2=AMD ROCm/HIP, 6=DirectX 12/DirectML, 0=CPU SIMD", "file": "packages/pal-windows-x86_64/pal.s", "line": 168},
+    {"name": "main", "doc": "", "file": "packages/pal-windows-x86_64/runtime.s", "line": 80}
+  ],
+  "macros": [
+
+  ],
+  "commands": [
+
+  ],
+  "routes": [
+
+  ],
+  "middlewares": [
+
+  ]
+}

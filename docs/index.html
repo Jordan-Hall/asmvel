@@ -357,9 +357,9 @@
   <div class="hero-beam" aria-hidden="true"></div>
   <div class="wrap">
     <div class="hero-content">
-      <a class="hero-pill" href="https://github.com/Jordan-Hall/asmvel/releases/tag/v0.4.0" target="_blank" rel="noopener">
+      <a class="hero-pill" href="https://github.com/Jordan-Hall/asmvel/releases/tag/v0.5.0" target="_blank" rel="noopener">
         <span class="dot"></span>
-        <span>v0.4.0 &mdash; 10 CPUs &middot; NVIDIA CUDA &amp; AMD ROCm &rarr;</span>
+        <span>v0.5.0 &mdash; SurrealDB v2 &middot; WebAssembly &middot; 14 Target Packages &rarr;</span>
       </a>
       <h1 class="hero-h1">Build at bare metal.<br><span class="muted">Ship like a framework.</span></h1>
       <p class="hero-lead">
@@ -403,8 +403,8 @@
       </div>
       <div class="proof-card reveal d2">
         <div class="proof-num">14 &middot; 7</div>
-        <div class="proof-k">8-Bit Arduino to Mainframes + 7 GPUs</div>
-        <div class="proof-d">8-bit AVR, 32-bit Cortex-M/RV32, x86-64, ARM64, s390x, WebAssembly + CUDA &amp; ROCm.</div>
+        <div class="proof-k">14 Target Packages &amp; 7 GPUs</div>
+        <div class="proof-d">Full server on Linux x86-64; native keep-alive, Wasm32 &amp; 8/32-bit MCU PAL packages.</div>
       </div>
       <div class="proof-card reveal d3">
         <div class="proof-num" style="color:var(--green)" data-count-to="318" data-count-suffix=" / 318">318 / 318</div>
@@ -585,16 +585,19 @@ end_fn</pre>
       </div>
     </div>
 
-    <div class="reveal" style="display:flex;align-items:flex-end;justify-content:space-between;flex-wrap:wrap;gap:16px;margin-bottom:24px">
+    <div class="reveal" style="display:flex;align-items:flex-end;justify-content:space-between;flex-wrap:wrap;gap:16px;margin-bottom:14px">
       <div>
-        <div class="sec-kicker">Every CPU &middot; Every GPU</div>
-        <h2 class="sec-title" style="margin-bottom:0">CI-verified from 8-bit Arduino Uno to IBM Mainframes &amp; GPUs.</h2>
+        <div class="sec-kicker">Installable Target Packages (pal-&lt;target&gt;) &middot; Clear Capability Tiers</div>
+        <h2 class="sec-title" style="margin-bottom:0">Full production server on Linux x86-64. Native runtimes everywhere else.</h2>
       </div>
       <div class="metric-tabs" style="margin:0">
-        <button class="metric-tab active" type="button" onclick="setHw('cpu', this)">14 CPU / MCU / Wasm Targets</button>
+        <button class="metric-tab active" type="button" onclick="setHw('cpu', this)">14 Target Packages</button>
         <button class="metric-tab" type="button" onclick="setHw('gpu', this)">7 GPU &amp; SIMD Backends</button>
       </div>
     </div>
+    <p class="sec-lead reveal" style="margin-bottom:22px;max-width:78ch;font-size:14.5px">
+      Every build only links its active <code>pal-&lt;target&gt;</code> package via <code>anvil build --target=&lt;t&gt; [--profile=tiny|embedded]</code>. <strong>Linux x86-64</strong> runs the complete 23-package production server (HTTP/1.1–3, TLS 1.3, SQLite/MySQL/Postgres/SurrealDB, Auth, Queues, S3/R2, Inertia); <strong>8 server/desktop targets</strong> run standalone HTTP/1.1 keep-alive microservices + OS PALs; <strong>Wasm32 &amp; 4 MCU targets</strong> run compact edge/UART HTTP responders.
+    </p>
     <div id="hwMatrix" class="reveal d1"></div>
   </div>
 </section>
@@ -605,19 +608,19 @@ end_fn</pre>
     <div class="cap-grid" style="margin-bottom:44px">
       <div class="cap-card">
         <div>
-          <div class="sec-kicker">Packages</div>
-          <h3>22 Modular Packages &amp; Direct GitHub Imports</h3>
-          <p>Install packages straight from <code>github.com/owner/repo@v0.4.0</code>, lock builds deterministically with <code>anvil package:lock</code>, and browse auto-generated docs in the hosted registry.</p>
+          <div class="sec-kicker">Packages &amp; Community Registry</div>
+          <h3>37 Official Packages (23 Core + 14 Target PALs) &amp; PR Registry</h3>
+          <p>Install packages straight from <code>github.com/owner/repo@v0.5.0</code>, select your target via <code>anvil build --target=&lt;t&gt;</code>, or submit your own package to the official registry via PR.</p>
         </div>
         <a class="cap-link" href="packages/">Explore Package Registry &rarr;</a>
       </div>
       <div class="cap-card">
         <div>
-          <div class="sec-kicker">Standards &amp; Tests</div>
-          <h3>47 Native Unit Tests (22/22 Packages) &amp; Spec Submodules</h3>
-          <p>Write in-process HTTP and package unit tests with <code>anvil test:unit</code>. Verified continuously against upstream Git submodules for <code>nst/JSONTestSuite</code>, <code>phc-winner-argon2</code>, and <code>hpack-test-case</code>.</p>
+          <div class="sec-kicker">Databases &amp; Tests</div>
+          <h3>SQLite, MySQL 8.4, PostgreSQL, SurrealDB v2 &amp; 50 Unit Tests</h3>
+          <p>Full SurrealDB v2 SDK (Graph <code>RELATE</code>, Vector HNSW/MTREE, Live Queries, Patch/Merge), native SQL savepoints/CTEs/JSON1/JSONB, ORM macros, and 50 pure-assembly tests across every package.</p>
         </div>
-        <a class="cap-link" href="docs/#testing-specs">Read Testing Guide &rarr;</a>
+        <a class="cap-link" href="docs/#testing-specs">Read Database &amp; Testing Guide &rarr;</a>
       </div>
       <div class="cap-card">
         <div>
@@ -917,20 +920,20 @@ function renderHomeBench(metric, btn) {
 }
 
 const HW_CPUS = [
-  { k: 'linux-x86_64',   v: 'Intel & AMD · epoll, AVX-512/FMA3/AVX2, CUDA & ROCm', b: 'Full Runtime' },
-  { k: 'linux-aarch64',  v: 'ARM64 (Graviton, Pi 4/5) · svc #0 Keep-Alive', b: 'CI Live' },
-  { k: 'linux-riscv64',  v: 'RISC-V 64 (RV64GC) · ecall Keep-Alive', b: 'CI Live' },
-  { k: 'linux-armhf',    v: 'ARMv7 32-bit · EABI Keep-Alive', b: 'CI Live' },
-  { k: 'linux-ppc64le',  v: 'IBM POWER9/10 · ELFv2 sc Keep-Alive', b: 'CI Live' },
-  { k: 'linux-s390x',    v: 'IBM zSystems Mainframe · big-endian svc 0', b: 'CI Live' },
-  { k: 'macos-arm64',    v: 'Apple Silicon · kqueue + Metal GPU probe', b: 'CI Live' },
-  { k: 'macos-x86_64',   v: 'Intel Mac · Mach-O kqueue + SO_NOSIGPIPE', b: 'CI Live' },
-  { k: 'windows-x86_64', v: 'Windows x64 · WSAPoll + CUDA/ROCm/DX12', b: 'CI Live' },
-  { k: 'embedded',       v: 'Generic MCU / Freestanding · <8 KiB AV_TINY=1 SRAM', b: '7.6 KiB RAM' },
-  { k: 'wasm32',         v: 'WebAssembly 1.0 / WASI · Pure .wat HTTP runtime + Browser JIT', b: 'CI Live' },
-  { k: 'cortex-m',       v: '32-bit ARM Cortex-M0+ Thumb-2 (Pico / STM32) · 64B SRAM', b: '32-bit MCU' },
-  { k: 'riscv32',        v: '32-bit RISC-V RV32IMAC (ESP32-C3 / CH32V003) · 64B SRAM', b: '32-bit MCU' },
-  { k: 'avr',            v: '8-bit AVR (Arduino Uno ATmega328P) · PROGMEM + 32B SRAM!', b: '8-bit Arduino' }
+  { k: 'pal-linux-x86_64',   v: 'Full 23-package production server · epoll, HTTP/1.1–3, TLS 1.3, 4 DBs, CUDA/ROCm', b: 'Full Prod Server' },
+  { k: 'pal-linux-aarch64',  v: 'ARM64 (Graviton, Pi 4/5) · standalone HTTP/1.1 Keep-Alive runtime + OS PAL', b: 'Keep-Alive + PAL' },
+  { k: 'pal-linux-riscv64',  v: 'RISC-V 64 (RV64GC) · standalone HTTP/1.1 Keep-Alive runtime + OS PAL', b: 'Keep-Alive + PAL' },
+  { k: 'pal-linux-armhf',    v: 'ARMv7 32-bit · standalone HTTP/1.1 Keep-Alive runtime + EABI PAL', b: 'Keep-Alive + PAL' },
+  { k: 'pal-linux-ppc64le',  v: 'IBM POWER9/10 · standalone HTTP/1.1 Keep-Alive runtime + ELFv2 PAL', b: 'Keep-Alive + PAL' },
+  { k: 'pal-linux-s390x',    v: 'IBM zSystems Mainframe · standalone HTTP/1.1 Keep-Alive runtime (big-endian)', b: 'Keep-Alive + PAL' },
+  { k: 'pal-macos-arm64',    v: 'Apple Silicon · standalone Mach-O HTTP/1.1 Keep-Alive + kqueue + Metal probe', b: 'Keep-Alive + PAL' },
+  { k: 'pal-macos-x86_64',   v: 'Intel Mac · standalone Mach-O HTTP/1.1 Keep-Alive + kqueue PAL', b: 'Keep-Alive + PAL' },
+  { k: 'pal-windows-x86_64', v: 'Windows x64 · standalone PE-COFF HTTP/1.1 Keep-Alive + WSAPoll + DX12/CUDA', b: 'Keep-Alive + PAL' },
+  { k: 'pal-wasm32',         v: 'WebAssembly 1.0 / WASI · 853 B pure .wat HTTP edge/browser responder', b: 'Edge Wasm (853B)' },
+  { k: 'pal-embedded',       v: 'Freestanding core + HTTP · 7.6 KiB AV_TINY=1 / 59.5 KiB AV_EMBEDDED=1 SRAM', b: '7.6 KiB Core' },
+  { k: 'pal-cortex-m',       v: '32-bit ARM Cortex-M0+ Thumb-2 (Pico / STM32) · 442 B Flash, 64 B SRAM', b: 'MCU Responder' },
+  { k: 'pal-riscv32',        v: '32-bit RISC-V RV32IMAC (ESP32-C3 / CH32V003) · 437 B Flash, 64 B SRAM', b: 'MCU Responder' },
+  { k: 'pal-avr',            v: '8-bit AVR (Arduino Uno ATmega328P) · UART0 + PROGMEM · 428 B Flash, 32 B SRAM', b: '8-Bit Arduino' }
 ];
 const HW_GPUS = [
   { k: 'NVIDIA CUDA',      v: 'PTX 6.5 kernel launch + VRAM HtoD/DtoH via libcuda', b: 'Live Tested' },

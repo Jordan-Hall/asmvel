@@ -454,10 +454,13 @@ afn add_pkg_recursive, 1600
     call fclose@PLT
 9:  aret
 
-# Read asmvel.packages (or default packages) and resolve all packages + deps + libs
-afn resolve_manifest, 528
+# Read asmvel.packages (or default packages) and resolve target, profile, packages + deps + libs
+afn resolve_manifest, 640
+    # [0..511] line_buf_local, [512..575] auto_pal_pkg
     mov qword ptr [rip + pkg_count], 0
     mov qword ptr [rip + lib_count], 0
+    mov byte ptr [rip + g_target], 0
+    mov byte ptr [rip + g_profile], 0
     lea rdi, [rip + fw_git_url]
     lea rsi, [rip + def_fw_git]
     call strcpy@PLT
@@ -504,6 +507,26 @@ afn resolve_manifest, 528
     call strcpy@PLT
     jmp 1b
 11: mov rdi, r13
+    lit rsi, "target"
+    call strcmp@PLT
+    test eax, eax
+    jnz 12f
+    lea rdi, [rip + g_target]
+    mov rsi, r14
+    mov edx, 62
+    call strncpy@PLT
+    jmp 1b
+12: mov rdi, r13
+    lit rsi, "profile"
+    call strcmp@PLT
+    test eax, eax
+    jnz 13f
+    lea rdi, [rip + g_profile]
+    mov rsi, r14
+    mov edx, 30
+    call strncpy@PLT
+    jmp 1b
+13: mov rdi, r13
     lit rsi, "packages"
     call strcmp@PLT
     test eax, eax
@@ -515,11 +538,84 @@ afn resolve_manifest, 528
 2:  mov rdi, r12
     call fclose@PLT
     cmp qword ptr [rip + pkg_count], 0
-    jne 8f
+    jne 7f
 .Lrm_default:
     lea rdi, [rip + def_pkgs]
     lea rsi, [rip + add_pkg_recursive]
     call split_and_call
+7:  # Resolve active target: CLI (--target) > ASMVEL_TARGET env > manifest target= > linux-x86_64
+    cmp byte ptr [rip + g_cli_target], 0
+    je 71f
+    lea rdi, [rip + g_target]
+    lea rsi, [rip + g_cli_target]
+    call strcpy@PLT
+    jmp 73f
+71: lit rdi, "ASMVEL_TARGET"
+    call getenv@PLT
+    test rax, rax
+    jz 72f
+    cmp byte ptr [rax], 0
+    je 72f
+    lea rdi, [rip + g_target]
+    mov rsi, rax
+    mov edx, 62
+    call strncpy@PLT
+    jmp 73f
+72: cmp byte ptr [rip + g_target], 0
+    jne 73f
+    lea rdi, [rip + g_target]
+    lit rsi, "linux-x86_64"
+    call strcpy@PLT
+73: # Resolve active profile: CLI (--profile) > ASMVEL_PROFILE env > manifest profile= > release
+    cmp byte ptr [rip + g_cli_profile], 0
+    je 74f
+    lea rdi, [rip + g_profile]
+    lea rsi, [rip + g_cli_profile]
+    call strcpy@PLT
+    jmp 76f
+74: lit rdi, "ASMVEL_PROFILE"
+    call getenv@PLT
+    test rax, rax
+    jz 75f
+    cmp byte ptr [rax], 0
+    je 75f
+    lea rdi, [rip + g_profile]
+    mov rsi, rax
+    mov edx, 30
+    call strncpy@PLT
+    jmp 76f
+75: cmp byte ptr [rip + g_profile], 0
+    jne 76f
+    lea rdi, [rip + g_profile]
+    lit rsi, "release"
+    call strcpy@PLT
+76: # Auto-select target package pal-<g_target> unless a custom pal-* package is already declared
+    xor r12d, r12d
+    xor r13d, r13d                    # found_pal_target = 0
+761: cmp r12, [rip + pkg_count]
+    jae 762f
+    imul rax, r12, PKG_NAME_MAX
+    lea rdi, [rip + pkg_names]
+    add rdi, rax
+    lit rsi, "pal-"
+    mov edx, 4
+    call strncmp@PLT
+    test eax, eax
+    jnz 7611f
+    mov r13d, 1
+    jmp 762f
+7611: inc r12
+    jmp 761b
+762: test r13d, r13d
+    jnz 8f
+    lea rdi, [rsp + 512]
+    mov esi, 64
+    lit rdx, "pal-%s"
+    lea rcx, [rip + g_target]
+    xor eax, eax
+    call snprintf@PLT
+    lea rdi, [rsp + 512]
+    call add_pkg_recursive
 8:  cmp qword ptr [rip + g_include_tests], 0
     je 9f
     lit rdi, "testing"

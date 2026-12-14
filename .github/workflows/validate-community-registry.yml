@@ -1,0 +1,35 @@
+name: Validate Community Package Registry
+
+on:
+  pull_request:
+    paths:
+      - 'docs/registry/community.json'
+  push:
+    branches: [master]
+    paths:
+      - 'docs/registry/community.json'
+
+jobs:
+  validate-registry:
+    name: Validate docs/registry/community.json Schema & Entries
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate community package manifest
+        run: |
+          node -e '
+            const fs = require("fs");
+            const data = JSON.parse(fs.readFileSync("docs/registry/community.json", "utf8"));
+            if (!Array.isArray(data.packages)) throw new Error("packages must be an array");
+            const seen = new Set();
+            for (const p of data.packages) {
+              for (const k of ["name", "repo", "version", "author", "description"]) {
+                if (typeof p[k] !== "string" || !p[k].trim()) throw new Error(`Missing required field "${k}" on ${JSON.stringify(p)}`);
+              }
+              if (!/^[a-z0-9][a-z0-9-_]{1,63}$/.test(p.name)) throw new Error(`Invalid package name: ${p.name}`);
+              if (!/^github\.com\/[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(p.repo)) throw new Error(`repo must be github.com/<owner>/<repo>: ${p.repo}`);
+              if (seen.has(p.name)) throw new Error(`Duplicate package name: ${p.name}`);
+              seen.add(p.name);
+            }
+            console.log(`Community registry valid: ${data.packages.length} package(s) verified.`);
+          '

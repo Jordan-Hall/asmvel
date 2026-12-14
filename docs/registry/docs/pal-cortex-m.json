@@ -1,0 +1,36 @@
+{
+  "name": "pal-cortex-m",
+  "version": "0.5.0",
+  "category": "Core & PAL",
+  "description": "32-bit ARM Cortex-M0+/M4 Thumb-2 (Raspberry Pi Pico, STM32 — 442 B Flash, 64 B SRAM)",
+  "readme": "# `asmvel/pal-cortex-m`\n\nInstallable pure-assembly target package for **cortex-m** (`Thumb-2`): 32-bit ARM Cortex-M0+/M4 Thumb-2 (Raspberry Pi Pico, STM32 — 442 B Flash, 64 B SRAM).\n\n## Build For This Target\n\n`anvil` automatically selects `pal-cortex-m` when you target `cortex-m` — zero unused architectures are compiled or bundled:\n\n```bash\nanvil build --target=cortex-m\n```\n\nOr pin it in `asmvel.packages`:\n\n```ini\ntarget = cortex-m\npackages = pal core http\n```\n",
+  "depends": ["pal"],
+  "libs": [],
+  "files": ["pal.s", "runtime.s"],
+  "lines": 135,
+  "symbol_count": 5,
+  "macro_count": 0,
+  "command_count": 0,
+  "path": "packages/pal-cortex-m",
+  "docs_url": "registry/docs/pal-cortex-m.json",
+  "install": "anvil package:add pal-cortex-m",
+  "symbols": [
+    {"name": "av_pal_write", "doc": "", "file": "packages/pal-cortex-m/pal.s", "line": 17},
+    {"name": "av_pal_clock_ns", "doc": "", "file": "packages/pal-cortex-m/pal.s", "line": 40},
+    {"name": "av_pal_random", "doc": "", "file": "packages/pal-cortex-m/pal.s", "line": 48},
+    {"name": "Reset_Handler", "doc": "", "file": "packages/pal-cortex-m/runtime.s", "line": 33},
+    {"name": "av_cm_handle_request", "doc": "", "file": "packages/pal-cortex-m/runtime.s", "line": 43}
+  ],
+  "macros": [
+
+  ],
+  "commands": [
+
+  ],
+  "routes": [
+
+  ],
+  "middlewares": [
+
+  ]
+}

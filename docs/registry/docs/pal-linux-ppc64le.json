@@ -1,0 +1,37 @@
+{
+  "name": "pal-linux-ppc64le",
+  "version": "0.5.0",
+  "category": "Core & PAL",
+  "description": "Linux IBM POWER9/10 little-endian (ELFv2 sc syscalls)",
+  "readme": "# `asmvel/pal-linux-ppc64le`\n\nInstallable pure-assembly target package for **linux-ppc64le** (`PPC64LE`): Linux IBM POWER9/10 little-endian (ELFv2 sc syscalls).\n\n## Build For This Target\n\n`anvil` automatically selects `pal-linux-ppc64le` when you target `linux-ppc64le` — zero unused architectures are compiled or bundled:\n\n```bash\nanvil build --target=linux-ppc64le\n```\n\nOr pin it in `asmvel.packages`:\n\n```ini\ntarget = linux-ppc64le\npackages = pal core http\n```\n",
+  "depends": ["pal"],
+  "libs": [],
+  "files": ["pal.s", "runtime.s"],
+  "lines": 318,
+  "symbol_count": 6,
+  "macro_count": 0,
+  "command_count": 0,
+  "path": "packages/pal-linux-ppc64le",
+  "docs_url": "registry/docs/pal-linux-ppc64le.json",
+  "install": "anvil package:add pal-linux-ppc64le",
+  "symbols": [
+    {"name": "av_pal_read", "doc": "av_pal_read(r3=fd, r4=buf, r5=len) -> r3", "file": "packages/pal-linux-ppc64le/pal.s", "line": 18},
+    {"name": "av_pal_write", "doc": "av_pal_write(r3=fd, r4=buf, r5=len) -> r3", "file": "packages/pal-linux-ppc64le/pal.s", "line": 27},
+    {"name": "av_pal_close", "doc": "av_pal_close(r3=fd) -> r3", "file": "packages/pal-linux-ppc64le/pal.s", "line": 36},
+    {"name": "av_pal_random", "doc": "av_pal_random(r3=buf, r4=len) -> r3", "file": "packages/pal-linux-ppc64le/pal.s", "line": 45},
+    {"name": "av_pal_clock_ns", "doc": "av_pal_clock_ns() -> r3 = monotonic ns", "file": "packages/pal-linux-ppc64le/pal.s", "line": 55},
+    {"name": "main", "doc": "", "file": "packages/pal-linux-ppc64le/runtime.s", "line": 59}
+  ],
+  "macros": [
+
+  ],
+  "commands": [
+
+  ],
+  "routes": [
+
+  ],
+  "middlewares": [
+
+  ]
+}

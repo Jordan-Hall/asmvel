@@ -1,0 +1,47 @@
+{
+  "name": "pal-macos-arm64",
+  "version": "0.5.0",
+  "category": "Core & PAL",
+  "description": "macOS Apple Silicon (Mach-O ARM64, kqueue + Metal GPU probe)",
+  "readme": "# `asmvel/pal-macos-arm64`\n\nInstallable pure-assembly target package for **macos-arm64** (`ARM64`): macOS Apple Silicon (Mach-O ARM64, kqueue + Metal GPU probe).\n\n## Build For This Target\n\n`anvil` automatically selects `pal-macos-arm64` when you target `macos-arm64` — zero unused architectures are compiled or bundled:\n\n```bash\nanvil build --target=macos-arm64\n```\n\nOr pin it in `asmvel.packages`:\n\n```ini\ntarget = macos-arm64\npackages = pal core http\n```\n",
+  "depends": ["pal"],
+  "libs": [],
+  "files": ["pal.s", "runtime.s"],
+  "lines": 374,
+  "symbol_count": 16,
+  "macro_count": 0,
+  "command_count": 0,
+  "path": "packages/pal-macos-arm64",
+  "docs_url": "registry/docs/pal-macos-arm64.json",
+  "install": "anvil package:add pal-macos-arm64",
+  "symbols": [
+    {"name": "_av_pal_target_name", "doc": "", "file": "packages/pal-macos-arm64/pal.s", "line": 12},
+    {"name": "_av_pal_read", "doc": "", "file": "packages/pal-macos-arm64/pal.s", "line": 18},
+    {"name": "_av_pal_write", "doc": "", "file": "packages/pal-macos-arm64/pal.s", "line": 22},
+    {"name": "_av_pal_close", "doc": "", "file": "packages/pal-macos-arm64/pal.s", "line": 26},
+    {"name": "_av_pal_open", "doc": "", "file": "packages/pal-macos-arm64/pal.s", "line": 30},
+    {"name": "_av_pal_mkdir", "doc": "", "file": "packages/pal-macos-arm64/pal.s", "line": 34},
+    {"name": "_av_pal_unlink", "doc": "", "file": "packages/pal-macos-arm64/pal.s", "line": 38},
+    {"name": "_av_pal_rename", "doc": "", "file": "packages/pal-macos-arm64/pal.s", "line": 42},
+    {"name": "_av_pal_clock_ns", "doc": "", "file": "packages/pal-macos-arm64/pal.s", "line": 46},
+    {"name": "_av_pal_now", "doc": "", "file": "packages/pal-macos-arm64/pal.s", "line": 51},
+    {"name": "_av_pal_random", "doc": "", "file": "packages/pal-macos-arm64/pal.s", "line": 56},
+    {"name": "_av_pal_socket_tcp", "doc": "", "file": "packages/pal-macos-arm64/pal.s", "line": 64},
+    {"name": "_av_pal_poll_create", "doc": "", "file": "packages/pal-macos-arm64/pal.s", "line": 71},
+    {"name": "_av_pal_poll_wait", "doc": "", "file": "packages/pal-macos-arm64/pal.s", "line": 76},
+    {"name": "_av_pal_gpu_probe", "doc": "", "file": "packages/pal-macos-arm64/pal.s", "line": 97},
+    {"name": "_main", "doc": "", "file": "packages/pal-macos-arm64/runtime.s", "line": 78}
+  ],
+  "macros": [
+
+  ],
+  "commands": [
+
+  ],
+  "routes": [
+
+  ],
+  "middlewares": [
+
+  ]
+}

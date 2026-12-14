@@ -1,0 +1,37 @@
+{
+  "name": "pal-linux-s390x",
+  "version": "0.5.0",
+  "category": "Core & PAL",
+  "description": "Linux IBM zSystems Mainframe (big-endian z/Architecture svc 0)",
+  "readme": "# `asmvel/pal-linux-s390x`\n\nInstallable pure-assembly target package for **linux-s390x** (`s390x`): Linux IBM zSystems Mainframe (big-endian z/Architecture svc 0).\n\n## Build For This Target\n\n`anvil` automatically selects `pal-linux-s390x` when you target `linux-s390x` — zero unused architectures are compiled or bundled:\n\n```bash\nanvil build --target=linux-s390x\n```\n\nOr pin it in `asmvel.packages`:\n\n```ini\ntarget = linux-s390x\npackages = pal core http\n```\n",
+  "depends": ["pal"],
+  "libs": [],
+  "files": ["pal.s", "runtime.s"],
+  "lines": 266,
+  "symbol_count": 6,
+  "macro_count": 0,
+  "command_count": 0,
+  "path": "packages/pal-linux-s390x",
+  "docs_url": "registry/docs/pal-linux-s390x.json",
+  "install": "anvil package:add pal-linux-s390x",
+  "symbols": [
+    {"name": "av_pal_read", "doc": "av_pal_read(r2=fd, r3=buf, r4=len) -> r2", "file": "packages/pal-linux-s390x/pal.s", "line": 17},
+    {"name": "av_pal_write", "doc": "av_pal_write(r2=fd, r3=buf, r4=len) -> r2", "file": "packages/pal-linux-s390x/pal.s", "line": 24},
+    {"name": "av_pal_close", "doc": "av_pal_close(r2=fd) -> r2", "file": "packages/pal-linux-s390x/pal.s", "line": 31},
+    {"name": "av_pal_random", "doc": "av_pal_random(r2=buf, r3=len) -> r2", "file": "packages/pal-linux-s390x/pal.s", "line": 38},
+    {"name": "av_pal_clock_ns", "doc": "av_pal_clock_ns() -> r2 = monotonic ns", "file": "packages/pal-linux-s390x/pal.s", "line": 46},
+    {"name": "main", "doc": "", "file": "packages/pal-linux-s390x/runtime.s", "line": 68}
+  ],
+  "macros": [
+
+  ],
+  "commands": [
+
+  ],
+  "routes": [
+
+  ],
+  "middlewares": [
+
+  ]
+}

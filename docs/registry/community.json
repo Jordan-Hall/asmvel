@@ -1,0 +1,16 @@
+{
+  "schema": "https://jordan-hall.github.io/asmvel/registry/community.json",
+  "how_to_submit": "Open a Pull Request adding your package below using .github/PULL_REQUEST_TEMPLATE/submit_package.md",
+  "packages": [
+    {
+      "name": "asmvel-example-starter",
+      "repo": "github.com/Jordan-Hall/asmvel",
+      "version": "0.5.0",
+      "category": "Starter",
+      "targets": ["linux-x86_64", "wasm32", "avr"],
+      "author": "Jordan-Hall",
+      "description": "Reference full-stack pure-assembly application showcasing routes, ORM, SurrealDB, Inertia.js, and 50 unit/feature tests.",
+      "docs_url": "https://github.com/Jordan-Hall/asmvel/tree/master/examples/demo"
+    }
+  ]
+}
