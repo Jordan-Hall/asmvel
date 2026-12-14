@@ -80,7 +80,8 @@ for i in $(seq 1 60); do
 done
 
 # Seed exact official Chirper schema & 10 authors / 200 chirps from migrations (up-section only)
-sed '/^-- @down/,$d' "$ROOT/benchmarks/chirper/database/migrations/2026_11_17_000000_create_chirper_tables.sql" | docker exec -i bench-mysql mysql -uroot -pbenchpass chirper
+# Use signed BIGINT so Rocket's sqlx Option<i64> works alongside all 7 other frameworks!
+sed -e '/^-- @down/,$d' -e 's/BIGINT UNSIGNED/BIGINT/g' "$ROOT/benchmarks/chirper/database/migrations/2026_11_17_000000_create_chirper_tables.sql" | docker exec -i bench-mysql mysql -uroot -pbenchpass chirper
 sed '/^-- @down/,$d' "$ROOT/benchmarks/chirper/database/migrations/2026_11_17_000001_seed_chirper_data.sql" | docker exec -i bench-mysql mysql -uroot -pbenchpass chirper
 echo "  Seeded MySQL 8.4 from official chirper migrations."
 
@@ -191,13 +192,12 @@ FROM debian:bookworm-slim
 RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates && rm -rf /var/lib/apt/lists/*
 COPY --from=build /chirper /chirper
 EXPOSE 8000
-ENTRYPOINT ["/chirper"]
+ENTRYPOINT ["/chirper", "serve"]
 DF
         BIN_B=$(docker run --rm --entrypoint stat chirper-laravel-go:bench -c '%s' /chirper 2>/dev/null || echo 0)
         docker run -d --name bench-app --network "$NET" --cpus=1 --memory=4g \
-          -e APP_PORT=8000 -e DB_CONNECTION=mysql -e DB_HOST=bench-mysql -e DB_PORT=3306 \
-          -e DB_DATABASE=chirper -e DB_USERNAME=root -e DB_PASSWORD=benchpass \
-          -e DATABASE_URL="root:benchpass@tcp(bench-mysql:3306)/chirper?parseTime=true" \
+          -e APP_HOST=0.0.0.0 -e APP_PORT=8000 -e PORT=8000 \
+          -e DATABASE_URL="mysql://root:benchpass@bench-mysql:3306/chirper" \
           chirper-laravel-go:bench >/dev/null
         start_nginx
         if wait_ready "http://bench-nginx:8080"; then
@@ -217,6 +217,7 @@ WORKDIR /app
 COPY . .
 RUN go build -ldflags="-s -w" -o /chirper .
 FROM debian:bookworm-slim
+WORKDIR /
 COPY --from=build /chirper /chirper
 COPY conf /conf
 EXPOSE 8000
@@ -224,8 +225,8 @@ ENTRYPOINT ["/chirper"]
 DF
         BIN_B=$(docker run --rm --entrypoint stat chirper-beego-go:bench -c '%s' /chirper 2>/dev/null || echo 0)
         docker run -d --name bench-app --network "$NET" --cpus=1 --memory=4g \
-          -e HTTPPORT=8000 -e DB_HOST=bench-mysql -e DB_PORT=3306 \
-          -e DB_DATABASE=chirper -e DB_USERNAME=root -e DB_PASSWORD=benchpass \
+          -e PORT=8000 -e HTTPPORT=8000 \
+          -e DATABASE_URL="mysql://root:benchpass@bench-mysql:3306/chirper" \
           chirper-beego-go:bench >/dev/null
         start_nginx
         if wait_ready "http://bench-nginx:8080"; then
@@ -245,17 +246,19 @@ COPY . .
 RUN cargo build --release && strip target/release/chirper-laravel-rust 2>/dev/null || true
 FROM debian:bookworm-slim
 RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates libssl3 && rm -rf /var/lib/apt/lists/*
-COPY --from=build /app/target/release /app
+COPY --from=build /app/target/release/chirper-laravel-rust /app/chirper
 EXPOSE 8000
-CMD ["/bin/sh","-c","exec /app/chirper*"]
+ENTRYPOINT ["/app/chirper", "serve"]
 DF
+        BIN_B=$(docker run --rm --entrypoint stat chirper-laravel-rust:bench -c '%s' /app/chirper 2>/dev/null || echo 0)
         docker run -d --name bench-app --network "$NET" --cpus=1 --memory=4g \
-          -e PORT=8000 -e DATABASE_URL="mysql://root:benchpass@bench-mysql:3306/chirper" \
+          -e APP_HOST=0.0.0.0 -e APP_PORT=8000 -e PORT=8000 \
+          -e DATABASE_URL="mysql://root:benchpass@bench-mysql:3306/chirper" \
           chirper-laravel-rust:bench >/dev/null
         start_nginx
         if wait_ready "http://bench-nginx:8080"; then
           run_k6_chirper "laravel-rust" "http://bench-nginx:8080"
-          echo "92.2|33659290" > "$OUT_DIR/meta-laravel-rust.txt"
+          echo "92.2|$BIN_B" > "$OUT_DIR/meta-laravel-rust.txt"
         fi
       else
         echo "  [skip] laravel-rust build skipped on this runner"
