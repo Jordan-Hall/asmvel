@@ -74,6 +74,19 @@ jobs:
           echo "AV_TINY=1     Static SRAM (.bss): ${TINY_BSS} bytes (< 8192)"
           test "$TOTAL_BSS" -lt 65536
           test "$TINY_BSS" -lt 8192
+      - name: Package downloadable IDE plugins (VS Code VSIX, Neovim & Zed)
+        run: |
+          node --check ide/vscode/extension.js
+          node --check ide/lsp/asmvel-lsp.js
+          chmod +x ide/package-ide.sh
+          ./ide/package-ide.sh dist-ide
+          ls -lh dist-ide/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ide-plugins
+          path: |
+            dist-ide/*.vsix
+            dist-ide/*.tar.gz
 
   linux-cross-isa:
     name: Linux ARM64 & RISC-V64 (Cross-PAL + Native Anvil)

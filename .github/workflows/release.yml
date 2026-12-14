@@ -81,8 +81,26 @@ jobs:
           name: dist-windows
           path: dist/*.zip
 
+  build-ide:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Package downloadable IDE plugins (VS Code VSIX, Neovim & Zed LSP bundles)
+        env:
+          TAG: ${{ inputs.tag || github.event.release.tag_name || github.ref_name }}
+        run: |
+          chmod +x ide/package-ide.sh
+          ./ide/package-ide.sh dist "${TAG}"
+          ls -lh dist/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist-ide
+          path: |
+            dist/*.vsix
+            dist/*.tar.gz
+
   publish:
-    needs: [build-linux, build-macos, build-windows]
+    needs: [build-linux, build-macos, build-windows, build-ide]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v4
@@ -97,5 +115,5 @@ jobs:
         run: |
           cd artifacts
           sha256sum * > SHA256SUMS.txt
-          gh release create "$TAG" * --repo "$REPO" --title "Asmvel $TAG" --notes "Native multi-platform anvil CLI + 20 modular assembly packages + 4 agent skills. Install via \`curl -fsSL https://jordan-hall.github.io/asmvel/install.sh | sh\` or \`irm https://jordan-hall.github.io/asmvel/install.ps1 | iex\`." || \
+          gh release create "$TAG" * --repo "$REPO" --title "Asmvel $TAG" --notes "Native multi-platform anvil CLI + 24 modular assembly packages + 4 agent skills + downloadable IDE plugins (\`asmvel-vscode-*.vsix\`, \`asmvel-neovim-lsp-*.tar.gz\`, \`asmvel-zed-*.tar.gz\`). Install CLI via \`curl -fsSL https://jordan-hall.github.io/asmvel/install.sh | sh\` or \`irm https://jordan-hall.github.io/asmvel/install.ps1 | iex\`, or install VS Code/Cursor plugin via \`code --install-extension asmvel-vscode-*.vsix\`." || \
           gh release upload "$TAG" * --repo "$REPO" --clobber

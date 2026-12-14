@@ -254,7 +254,7 @@ Asmvel provides **zero-new-syntax** static + runtime memory &amp; ABI defense (h
 
 - **Static Verifier (`anvil check [--strict] [--json]`):** Catches unbalanced stack frames (`MEM001`), raw `malloc` leaks (`MEM002`), unclosed FDs/sockets (`MEM003`), unsafe C copies (`MEM004`), unchecked nullable `[rax]` dereferences (`MEM005`), stack-pointer escapes / use-after-return (`MEM006`), callee-saved register clobbers (`ABI001`), 16-byte stack misalignment before `call` (`ABI002`), and unclosed DSL blocks (`DSL001`).
 - **Hardware Runtime Arena Hardening (`packages/core`):** 4 KiB `mprotect(PROT_NONE)` trailing guard page (`av_mem_harden_init`), overflow-proof `av_alloc`, 64-bit tail canary checked on every reset (`av_arena_verify`), and bounds-checked `av_slice_copy_safe`.
-- **IDE Plugins &amp; Universal LSP ([`ide/`](ide/)):** Zero-dependency **VS Code / Cursor** extension ([`ide/vscode/`](ide/vscode/)), **Neovim** config ([`ide/neovim/asmvel.lua`](ide/neovim/asmvel.lua)), **Zed** extension ([`ide/zed/`](ide/zed/)), and **LSP server** ([`ide/lsp/asmvel-lsp.js`](ide/lsp/asmvel-lsp.js)) delivering live inline `anvil check --json` squiggles, syntax highlighting, hover docs for 820+ macros/symbols, autocomplete, and go-to-definition.
+- **IDE Plugins &amp; Universal LSP ([`ide/`](ide/)):** Download ready-to-install **`asmvel-vscode-<ver>.vsix`** (VS Code / Cursor / Windsurf / VSCodium: `code --install-extension asmvel-vscode-*.vsix`), **`asmvel-neovim-lsp-<ver>.tar.gz`**, and **`asmvel-zed-<ver>.tar.gz`** directly from [GitHub Releases](https://github.com/Jordan-Hall/asmvel/releases/latest) or the CI `ide-plugins` artifact. All plugins bundle offline hover docs + autocomplete for 823+ symbols and live inline `anvil check --json` squiggles.
 
 ---
 

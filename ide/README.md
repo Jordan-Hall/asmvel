@@ -1,29 +1,51 @@
 # Asmvel IDE Plugins & Language Server (`ide/`)
 
-Real-time **inline memory/stack/ABI diagnostics (`anvil check --json`)**, **syntax highlighting**, **hover docs for 820+ macros & symbols**, **autocomplete**, and **go-to-definition** — with **zero external dependencies**.
+Real-time **inline memory/stack/ABI diagnostics (`anvil check --json`)**, **syntax highlighting**, **hover docs for 823+ macros & symbols**, **autocomplete**, and **go-to-definition** — with **zero external dependencies**.
+
+## Pre-Built Downloads (GitHub Releases & CI/CD)
+
+Every GitHub Release and every CI run on `master` automatically builds and publishes ready-to-install plugin packages:
+
+| Editor | Release Download Asset | Install Command |
+| :--- | :--- | :--- |
+| **VS Code / Cursor / Windsurf / VSCodium** | [`asmvel-vscode-<ver>.vsix`](https://github.com/Jordan-Hall/asmvel/releases/latest) | `code --install-extension asmvel-vscode-*.vsix` (or `cursor --install-extension ...`) |
+| **Neovim 0.11+** | [`asmvel-neovim-lsp-<ver>.tar.gz`](https://github.com/Jordan-Hall/asmvel/releases/latest) | Extract and `:lua dofile("/path/to/asmvel-neovim-lsp/ide/neovim/asmvel.lua")` |
+| **Zed** | [`asmvel-zed-<ver>.tar.gz`](https://github.com/Jordan-Hall/asmvel/releases/latest) | Extract & load via Zed **Install Dev Extension** (`extension.toml` + bundled LSP) |
+
+You can also grab the latest pre-release build from the **`ide-plugins`** artifact on any [GitHub Actions CI run](https://github.com/Jordan-Hall/asmvel/actions/workflows/ci.yml), or package them locally at any time:
+
+```sh
+./ide/package-ide.sh dist
+```
 
 ## 1. VS Code / Cursor / Windsurf / VSCodium (`ide/vscode/`)
 
-Symlink or copy `ide/vscode` into your editor's extensions directory (zero `npm install` required!):
+Download `asmvel-vscode-<ver>.vsix` from [GitHub Releases](https://github.com/Jordan-Hall/asmvel/releases/latest) and install with one command:
 
 ```sh
-ln -s "$PWD/ide/vscode" ~/.vscode/extensions/asmvel.asmvel-0.6.0
+code --install-extension asmvel-vscode-*.vsix
 # Or for Cursor:
-ln -s "$PWD/ide/vscode" ~/.cursor/extensions/asmvel.asmvel-0.6.0
+cursor --install-extension asmvel-vscode-*.vsix
 ```
 
-Reload the window — every `.s` file gets rich Asmvel DSL + x86-64/ARM64 syntax highlighting, live `anvil check` error/warning squiggles on open & save, and Command Palette commands (`Asmvel: Run Memory & ABI Check`, `Run Pure-Assembly Unit Tests`, `Build Release Binary`).
+Or install directly from a local checkout (zero `npm install` required):
+
+```sh
+./ide/package-ide.sh dist && code --install-extension dist/asmvel-vscode-*.vsix
+```
+
+Reload the window — every `.s` file gets rich Asmvel DSL + x86-64/ARM64 syntax highlighting, live `anvil check` error/warning squiggles on open & save, offline hover docs + autocomplete for all 823+ symbols, and Command Palette commands (`Asmvel: Run Memory & ABI Check`, `Run Pure-Assembly Unit Tests`, `Build Release Binary`).
 
 ## 2. Neovim (`ide/neovim/asmvel.lua`)
 
-Source `ide/neovim/asmvel.lua` from your `init.lua` to automatically attach `ide/lsp/asmvel-lsp.js` whenever opening `.s` files inside any Asmvel project.
+Extract `asmvel-neovim-lsp-<ver>.tar.gz` and source `ide/neovim/asmvel.lua` from your `init.lua` to automatically attach the bundled `ide/lsp/asmvel-lsp.js` whenever opening `.s` files inside any Asmvel project.
 
 ## 3. Zed, Helix, Emacs &amp; JetBrains (Universal LSP)
 
-Point any LSP client at:
+Point any LSP client at the bundled `asmvel-lsp.js` (included in both release tarballs and the repo):
 
 ```sh
-node /path/to/asmvel/ide/lsp/asmvel-lsp.js
+node /path/to/asmvel-neovim-lsp/ide/lsp/asmvel-lsp.js
 ```
 
 ## Diagnostics Powered by `anvil check`

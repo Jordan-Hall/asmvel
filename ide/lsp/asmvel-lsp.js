@@ -56,8 +56,13 @@ const docsMap = new Map(Object.entries(BUILTIN_DOCS));
 const openDocs = new Map();
 
 function loadRegistryDocs(rootDir) {
-  const dir = path.join(rootDir, 'docs', 'registry', 'docs');
-  if (!fs.existsSync(dir)) return;
+  const candidates = [
+    path.join(rootDir, 'docs', 'registry', 'docs'),
+    path.join(__dirname, '..', '..', 'docs', 'registry', 'docs'),
+    path.join(__dirname, '..', 'docs', 'registry', 'docs')
+  ];
+  const dir = candidates.find(d => fs.existsSync(d));
+  if (!dir) return;
   for (const f of fs.readdirSync(dir)) {
     if (!f.endsWith('.json')) continue;
     try {
