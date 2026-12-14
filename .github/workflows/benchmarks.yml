@@ -72,5 +72,6 @@ jobs:
             git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
             git add docs/benchmarks/results.json README.md benchmarks/README.md
             git commit -m "perf(benchmarks): update CI benchmark results for ${TAG}"
+            git pull --rebase origin master || true
             git push origin master || true
           fi

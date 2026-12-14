@@ -18,6 +18,7 @@ END_RPS="${BENCH_END_RPS:-5000}"
 FRAMEWORKS="${BENCH_FRAMEWORKS:-asmvel-edge,asmvel-native,laravel-go,beego-go,laravel-rust,rocket}"
 
 mkdir -p "$OUT_DIR"
+chmod 777 "$OUT_DIR"
 NET="asmvel-bench-net"
 
 cleanup() {
@@ -54,41 +55,10 @@ for i in $(seq 1 60); do
   sleep 1
 done
 
-# Seed exact Chirper schema (10 authors, 200 chirps)
-docker exec -i bench-mysql mysql -uroot -pbenchpass chirper <<'SQL'
-CREATE TABLE IF NOT EXISTS authors (
-  id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
-  name VARCHAR(255) NOT NULL,
-  handle VARCHAR(255) NOT NULL UNIQUE,
-  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-  updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-);
-CREATE TABLE IF NOT EXISTS chirps (
-  id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
-  author_id BIGINT UNSIGNED NOT NULL,
-  text TEXT NOT NULL,
-  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-  updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-  KEY idx_author (author_id)
-);
-TRUNCATE TABLE chirps;
-TRUNCATE TABLE authors;
-INSERT INTO authors (id, name, handle) VALUES
-  (1,'Alice Carter','@alice'),(2,'Bob Lin','@bob'),(3,'Carla Diaz','@carla'),
-  (4,'Dan Patel','@dan'),(5,'Elena Kim','@elena'),(6,'Frank Ross','@frank'),
-  (7,'Grace Wu','@grace'),(8,'Henry Fox','@henry'),(9,'Iris Novak','@iris'),
-  (10,'Jack Stone','@jack');
-SQL
-
-python3 - <<'PY' | docker exec -i bench-mysql mysql -uroot -pbenchpass chirper
-rows = []
-for i in range(1, 201):
-    aid = ((i - 1) % 10) + 1
-    txt = f"Chirp #{i}: benchmarking native pure-assembly vs compiled frameworks on identical MySQL 8.4 hardware."
-    rows.append(f"({i},{aid},'{txt}')")
-print("INSERT INTO chirps (id, author_id, text) VALUES " + ",".join(rows) + ";")
-PY
-echo "  Seeded MySQL 8.4 (10 authors, 200 chirps)."
+# Seed exact official Chirper schema & 10 authors / 200 chirps from migrations
+docker exec -i bench-mysql mysql -uroot -pbenchpass chirper < "$ROOT/benchmarks/chirper/database/migrations/2026_11_17_000000_create_chirper_tables.sql"
+docker exec -i bench-mysql mysql -uroot -pbenchpass chirper < "$ROOT/benchmarks/chirper/database/migrations/2026_11_17_000001_seed_chirper_data.sql"
+echo "  Seeded MySQL 8.4 from official chirper migrations."
 
 # Helper: sample peak RAM (MiB) & CPU (%) of bench-app while k6 runs
 sample_stats() {
@@ -141,11 +111,13 @@ start_nginx() {
 wait_ready() {
   local url="$1"
   for i in $(seq 1 40); do
-    if docker run --rm --network "$NET" curlimages/curl:8.11.1 -fsS -H "Accept: application/json" "$url/api/v1/chirps" >/dev/null 2>&1; then
+    if docker run --rm --network "$NET" curlimages/curl:latest -fsS -H "Accept: application/json" "$url/api/v1/chirps" >/dev/null 2>&1; then
       return 0
     fi
     sleep 1
   done
+  echo "  [warn] $url failed readiness check; recent bench-app logs:"
+  docker logs --tail 20 bench-app 2>&1 || true
   return 1
 }
 
