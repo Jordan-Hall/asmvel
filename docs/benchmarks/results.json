@@ -1,97 +1,132 @@
 {
-  "version": "v0.6.0",
-  "updated_at": "2026-12-14T01:55:00Z",
-  "source": "Local Docker 1-vCPU / 4-GiB Benchmark (auto-updated on every GitHub Release via benchmarks.yml)",
+  "version": "v0.8.0",
+  "updated_at": "2026-12-14T04:08:19Z",
+  "source": "Automated GitHub Actions Release Benchmark (v0.8.0)",
   "environment": {
-    "host_cpu": "13th Gen Intel Core i7-13850HX (28 cores)",
+    "host_cpu": "AMD EPYC 9V74 80-Core Processor (4 cores)",
     "app_limit": "--cpus=1 --memory=4g",
     "database": "mysql:8.4 (--cpus=4 --memory=4g, 10 authors, 200 chirps)",
-    "load_generator": "grafana/k6:latest (10s zero-fail windows)"
+    "load_generator": "grafana/k6:latest (10s zero-fail windows)",
+    "host_cores": 4,
+    "host_arch": "x86_64",
+    "host_ram_gib": 15.6,
+    "host_os": "Ubuntu 26.04.1 LTS",
+    "host_kernel": "Linux 7.0.0-1020-azure",
+    "docker_version": "Docker 29.4.2",
+    "runner": "GitHub Actions (Linux/X64)"
   },
   "chirper_local": [
     {
-      "id": "asmvel-edge",
-      "name": "Asmvel v0.6.0 (edge gzip)",
-      "cls": "is-asmvel",
-      "peak_rps": 8328.8,
-      "p50_ms": 2.16,
-      "p95_ms": 8.92,
-      "p99_ms": 16.50,
-      "peak_ram_mib": 16.8,
-      "peak_cpu_pct": 88.9,
-      "build_s": 0.10,
-      "binary_mib": 0.109,
-      "binary_label": "109 KiB"
-    },
-    {
       "id": "asmvel-native",
-      "name": "Asmvel v0.6.0 (native gzip)",
+      "name": "Asmvel v0.8.0 (native gzip)",
       "cls": "is-asmvel",
-      "peak_rps": 5016.6,
-      "p50_ms": 3.15,
-      "p95_ms": 29.28,
-      "p99_ms": 42.75,
-      "peak_ram_mib": 11.8,
-      "peak_cpu_pct": 78.0,
-      "build_s": 0.10,
-      "binary_mib": 0.109,
-      "binary_label": "109 KiB"
+      "peak_rps": 2969.0,
+      "p50_ms": 91.5,
+      "p95_ms": 291.19,
+      "p99_ms": 581.66,
+      "peak_ram_mib": 13.1,
+      "peak_cpu_pct": 49.7,
+      "build_s": 15.86,
+      "binary_mib": 0.11,
+      "binary_label": "112 KiB"
     },
     {
-      "id": "laravel-rust",
-      "name": "Laravel Rust 0.1.0",
-      "cls": "is-rust",
-      "peak_rps": 3706.2,
-      "p50_ms": 2.17,
-      "p95_ms": 18.75,
-      "p99_ms": 42.31,
-      "peak_ram_mib": 161.9,
-      "peak_cpu_pct": 98.7,
-      "build_s": 92.2,
-      "binary_mib": 32.1,
-      "binary_label": "32.1 MiB"
+      "id": "asmvel-edge",
+      "name": "Asmvel v0.8.0 (edge gzip)",
+      "cls": "is-asmvel",
+      "peak_rps": 2624.3,
+      "p50_ms": 123.82,
+      "p95_ms": 289.66,
+      "p99_ms": 379.13,
+      "peak_ram_mib": 8.7,
+      "peak_cpu_pct": 30.9,
+      "build_s": 15.86,
+      "binary_mib": 0.11,
+      "binary_label": "112 KiB"
     },
     {
-      "id": "laravel-go",
-      "name": "Laravel Go 0.1.1",
-      "cls": "is-go",
-      "peak_rps": 2040.2,
-      "p50_ms": 637.32,
-      "p95_ms": 1563.79,
-      "p99_ms": 2102.56,
-      "peak_ram_mib": 171.7,
-      "peak_cpu_pct": 102.4,
-      "build_s": 10.3,
-      "binary_mib": 31.7,
-      "binary_label": "31.7 MiB"
+      "id": "rails",
+      "name": "Rails 8.1 (Ruby)",
+      "cls": "is-dyn",
+      "peak_rps": 229.1,
+      "p50_ms": 4873.3,
+      "p95_ms": 5000.68,
+      "p99_ms": 5000.94,
+      "peak_ram_mib": 262.9,
+      "peak_cpu_pct": 105.4,
+      "build_s": 0.0,
+      "binary_mib": 0.0,
+      "binary_label": "\u2014"
     }
   ],
   "realistic": {
-    "binary_kib": 150,
-    "rest_crud_rps": 5887.5,
-    "rest_p50_ms": 0.94,
-    "rest_p95_ms": 3.50,
-    "rest_p99_ms": 5.75,
-    "rest_ram_mib": 11.6,
-    "grpc_rps": 7823.8,
-    "grpc_p50_ms": 0.23,
-    "grpc_p95_ms": 0.51,
-    "grpc_p99_ms": 0.92,
-    "grpc_ram_mib": 35.3
+    "binary_kib": 153,
+    "rest_crud_rps": 4561.9,
+    "rest_p50_ms": 87.05,
+    "rest_p95_ms": 239.26,
+    "rest_p99_ms": 319.73,
+    "rest_ram_mib": 8.6,
+    "grpc_rps": 2068.2,
+    "grpc_p50_ms": 0.25,
+    "grpc_p95_ms": 0.43,
+    "grpc_p99_ms": 4.6,
+    "grpc_ram_mib": 9.4
   },
   "http_arena": {
-    "binary_kib": 126,
+    "binary_kib": 130,
     "validate_passed": 95,
     "validate_total": 95,
     "validate_json_passed": 24,
     "validate_json_total": 24,
     "profiles": [
-      { "name": "baseline11", "rps": 78415, "p50_ms": 0.30, "p95_ms": 1.35, "ram_mib": 4.86 },
-      { "name": "json (RFC 8259 DOM + k)", "rps": 57502, "p50_ms": 0.38, "p95_ms": 1.98, "ram_mib": 4.86 },
-      { "name": "echo-10k", "rps": 32714, "p50_ms": 0.56, "p95_ms": 3.55, "ram_mib": 4.86 },
-      { "name": "unary-grpc (HTTP/2 h2c)", "rps": 18308, "p50_ms": 0.29, "p95_ms": 1.49, "ram_mib": 11.71 },
-      { "name": "json-comp (50 + gzip)", "rps": 5853, "p50_ms": 2.19, "p95_ms": 74.72, "ram_mib": 4.86 },
-      { "name": "static (12 KiB disk + gz)", "rps": 4230, "p50_ms": 2.45, "p95_ms": 84.98, "ram_mib": 4.86 }
+      {
+        "id": "baseline11",
+        "name": "baseline11",
+        "rps": 35433,
+        "p50_ms": 1.23,
+        "p95_ms": 4.92,
+        "ram_mib": 3.3
+      },
+      {
+        "id": "json",
+        "name": "json (RFC 8259 DOM + k)",
+        "rps": 29483,
+        "p50_ms": 1.5,
+        "p95_ms": 5.83,
+        "ram_mib": 3.3
+      },
+      {
+        "id": "echo-10k",
+        "name": "echo-10k",
+        "rps": 20304,
+        "p50_ms": 2.15,
+        "p95_ms": 8.89,
+        "ram_mib": 3.4
+      },
+      {
+        "id": "unary-grpc",
+        "name": "unary-grpc (HTTP/2 h2c)",
+        "rps": 5479,
+        "p50_ms": 0.25,
+        "p95_ms": 0.67,
+        "ram_mib": 5.3
+      },
+      {
+        "id": "json-comp",
+        "name": "json-comp (50 + gzip)",
+        "rps": 32077,
+        "p50_ms": 1.38,
+        "p95_ms": 5.36,
+        "ram_mib": 4.0
+      },
+      {
+        "id": "static",
+        "name": "static (12 KiB disk + gz)",
+        "rps": 17379,
+        "p50_ms": 2.36,
+        "p95_ms": 11.25,
+        "ram_mib": 4.2
+      }
     ]
   }
 }

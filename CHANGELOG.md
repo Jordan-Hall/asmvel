@@ -2,6 +2,34 @@
 
 All notable changes to **Asmvel** are documented in this file using [Conventional Commits v1.0.0](https://www.conventionalcommits.org/en/v1.0.0/) and [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [0.8.0](https://github.com/Jordan-Hall/asmvel/compare/v0.7.0...v0.8.0) (2026-12-14)
+
+
+### Features
+
+* **benchmarks:** gate all 3 suites with host spec, good/bad verdicts & fix site.js hydration ([03996d9](https://github.com/Jordan-Hall/asmvel/commit/03996d9f40c984f05a62e2f242480930b26cc986))
+* **benchmarks:** run all 8 frameworks (incl. Laravel PHP, Django & Rails) on same machine ([83e70dd](https://github.com/Jordan-Hall/asmvel/commit/83e70dd3c6be33778c79649b6b6d1012f0eb76b0))
+
+
+### Bug Fixes
+
+* **benchmarks:** build http-arena on trixie OpenSSL 3.5, 4-core MySQL & pages artifact v4 ([7095648](https://github.com/Jordan-Hall/asmvel/commit/70956482395b4d83b20fdc4e524a42892279e378))
+* **benchmarks:** fix Go/Rust/Rocket DB URLs, binary copy & signed BIGINT for all 8 frameworks ([ea8add9](https://github.com/Jordan-Hall/asmvel/commit/ea8add98c362efde896f9b820d4be49d043dc037))
+* **benchmarks:** strip -- [@down](https://github.com/down) section when seeding MySQL 8.4 in CI benchmarks ([2cb2d85](https://github.com/Jordan-Hall/asmvel/commit/2cb2d85ab03b67ee52ecdb85c6fb5a10716fa7fb))
+* **benchmarks:** strip Accept-Encoding in nginx proxy for true edge gzip ([51816b9](https://github.com/Jordan-Hall/asmvel/commit/51816b9cec37182d06ff83ecbe6c4f97e75b4835))
+
+
+### Performance Improvements
+
+* **runtime:** add vDSO clock, libdeflate gzip, O(1) router, zero-copy MySQL & io_uring ([239eba5](https://github.com/Jordan-Hall/asmvel/commit/239eba5f170ec443f190edcb78e644d7524beaad))
+
+
+### CI/CD & Benchmarks
+
+* **benchmarks:** add pre-release perf regression gate & auto-cascade release pipeline ([4069b2b](https://github.com/Jordan-Hall/asmvel/commit/4069b2bf185a4bfd0bfb7e56fae91020707bd582))
+* **benchmarks:** gate all PRs, update results only inside Release Please PR & sync VERSION ([33f9fce](https://github.com/Jordan-Hall/asmvel/commit/33f9fcedfaf24f66c77518425be4d9403c605c56))
+* **benchmarks:** refresh Release Please PR comment & results on every master base update ([63bc6a4](https://github.com/Jordan-Hall/asmvel/commit/63bc6a4744ad47fdfaf0a8e7ea923201e5c1e264))
+
 ## [0.7.0](https://github.com/Jordan-Hall/asmvel/compare/v0.6.0...v0.7.0) (2026-12-14)
 
 
