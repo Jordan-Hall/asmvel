@@ -1198,9 +1198,554 @@
     }
   }
 
+  // ==========================================================================
+  // REAL x86-64 ASSEMBLY -> WEBASSEMBLY 1.0 BINARY (.wasm) + WAT COMPILER
+  // Emits spec-compliant WebAssembly 1.0 bytecode verified by WebAssembly.validate
+  // and executed natively on V8 / SpiderMonkey / JavaScriptCore Wasm JIT!
+  // ==========================================================================
+  function uleb128(val) {
+    let v = BigInt(val);
+    const out = [];
+    do {
+      let b = Number(v & 0x7Fn);
+      v >>= 7n;
+      if (v !== 0n) b |= 0x80;
+      out.push(b);
+    } while (v !== 0n);
+    return out;
+  }
+
+  function sleb128(val) {
+    let v = BigInt(val);
+    const out = [];
+    while (true) {
+      const b = Number(v & 0x7Fn);
+      v >>= 7n;
+      const done = (v === 0n && (b & 0x40) === 0) || (v === -1n && (b & 0x40) !== 0);
+      out.push(done ? b : (b | 0x80));
+      if (done) break;
+    }
+    return out;
+  }
+
+  function wasmStr(s) {
+    const b = encodeUtf8(s);
+    return [...uleb128(b.length), ...b];
+  }
+
+  function wasmSection(id, payload) {
+    return [id, ...uleb128(payload.length), ...payload];
+  }
+
+  function compileToWasm(program) {
+    if (!program || !program.ok) {
+      return { ok: false, error: 'Program has assembly errors.' };
+    }
+    // Check if program uses Asmvel HTTP macros (not pure CPU ops)
+    const hasHttpMacros = program.instrs.some(i => i.op.startsWith('__av_') || i.op.startsWith('v'));
+    if (hasHttpMacros) {
+      return { ok: false, error: 'Selected program uses Asmvel HTTP/SIMD macros — use a pure x86-64 program (01..05) to compile to standalone WebAssembly!' };
+    }
+
+    // Local indices in func _start:
+    // 0..15  : i64 registers (REG64 order: rax=0, rcx=1, rdx=2, rbx=3, rsp=4, rbp=5, rsi=6, rdi=7, r8..r15=8..15)
+    // 16     : i64 tmpA
+    // 17     : i64 tmpB
+    // 18     : i64 tmpR
+    // 19     : i32 pc
+    // 20     : i32 zf
+    // 21     : i32 sf
+    // 22     : i32 cf
+    // 23     : i32 of
+    // 24     : i32 steps
+    const L_TMPA = 16, L_TMPB = 17, L_TMPR = 18;
+    const L_PC = 19, L_ZF = 20, L_SF = 21, L_CF = 22, L_OF = 23, L_STEPS = 24;
+
+    const regIdx = name => {
+      const m = REG_MAP[(name || '').toLowerCase()];
+      return m ? { idx: REG64.indexOf(m[0]), bits: m[1] } : null;
+    };
+
+    const resolveStatic = tok => {
+      const t = tok.trim();
+      if (t in program.equs) return BigInt(program.equs[t]);
+      if (t in program.symbols) return BigInt(program.symbols[t].addr);
+      if (/^'.'$/.test(t)) return BigInt(t.charCodeAt(1));
+      if (/^-?(0x[0-9a-f]+|0b[01]+|\d+)$/i.test(t)) return BigInt(t);
+      return null;
+    };
+
+    const resolveJump = (tok, curIdx) => {
+      const t = tok.trim();
+      const nm = t.match(/^(\d+)([bf])$/i);
+      if (nm) {
+        const num = nm[1], dir = nm[2].toLowerCase();
+        if (dir === 'b') {
+          for (let i = program.numLabels.length - 1; i >= 0; i--) {
+            if (program.numLabels[i].num === num && program.numLabels[i].idx <= curIdx) return program.numLabels[i].idx;
+          }
+        } else {
+          for (let i = 0; i < program.numLabels.length; i++) {
+            if (program.numLabels[i].num === num && program.numLabels[i].idx > curIdx) return program.numLabels[i].idx;
+          }
+        }
+        return -1;
+      }
+      if (t in program.symbols && program.symbols[t].kind === 'text') return program.symbols[t].idx;
+      return -1;
+    };
+
+    // Bytecode builder helpers
+    const B = [];
+    const emit = (...xs) => { for (const x of xs) B.push(x); };
+    const i32Const = v => { emit(0x41, ...sleb128(v)); };
+    const i64Const = v => { emit(0x42, ...sleb128(BigInt.asIntN(64, BigInt(v)))); };
+    const lGet = i => { emit(0x20, ...uleb128(i)); };
+    const lSet = i => { emit(0x21, ...uleb128(i)); };
+    const lTee = i => { emit(0x22, ...uleb128(i)); };
+
+    // Emit i32 Wasm memory offset for an x86-64 address expression `[...]`
+    const emitAddrI32 = expr => {
+      const clean = expr.replace(/\s+/g, '');
+      const parts = clean.match(/[+-]?[^+-]+/g) || [];
+      i64Const(0n);
+      for (const p of parts) {
+        let neg = false, body = p;
+        if (body.startsWith('+')) body = body.slice(1);
+        else if (body.startsWith('-')) { neg = true; body = body.slice(1); }
+        const emitFactor = f => {
+          const fl = f.toLowerCase();
+          if (fl === 'rip') { i64Const(0n); return; }
+          const r = regIdx(fl);
+          if (r) { lGet(r.idx); return; }
+          const sv = resolveStatic(f);
+          if (sv !== null) { i64Const(sv); return; }
+          throw new Error(`Wasm compiler: unknown address term "${f}"`);
+        };
+        if (body.includes('*')) {
+          const [a, b] = body.split('*');
+          emitFactor(a); emitFactor(b); emit(0x7E); // i64.mul
+        } else {
+          emitFactor(body);
+        }
+        emit(neg ? 0x7D : 0x7C); // i64.sub or i64.add
+      }
+      // Convert virtual address -> linear memory offset: (addr - MEM_BASE) & 0xFFFF
+      i64Const(BigInt(MEM_BASE));
+      emit(0x7D); // i64.sub
+      emit(0xA7); // i32.wrap_i64
+      i32Const(0xFFFF);
+      emit(0x71); // i32.and
+    };
+
+    const emitAddrI64 = expr => {
+      const clean = expr.replace(/\s+/g, '');
+      const parts = clean.match(/[+-]?[^+-]+/g) || [];
+      i64Const(0n);
+      for (const p of parts) {
+        let neg = false, body = p;
+        if (body.startsWith('+')) body = body.slice(1);
+        else if (body.startsWith('-')) { neg = true; body = body.slice(1); }
+        const emitFactor = f => {
+          const fl = f.toLowerCase();
+          if (fl === 'rip') { i64Const(0n); return; }
+          const r = regIdx(fl);
+          if (r) { lGet(r.idx); return; }
+          const sv = resolveStatic(f);
+          if (sv !== null) { i64Const(sv); return; }
+          throw new Error(`Wasm compiler: unknown term "${f}"`);
+        };
+        if (body.includes('*')) {
+          const [a, b] = body.split('*');
+          emitFactor(a); emitFactor(b); emit(0x7E);
+        } else {
+          emitFactor(body);
+        }
+        emit(neg ? 0x7D : 0x7C);
+      }
+    };
+
+    const parseOp = (raw, defSz) => {
+      let s = (raw || '').trim();
+      let size = defSz || 8;
+      const pm = s.match(/^(byte|word|dword|qword)\s+ptr\s+(.+)$/i);
+      if (pm) {
+        const kw = pm[1].toLowerCase();
+        size = kw === 'byte' ? 1 : (kw === 'word' ? 2 : (kw === 'dword' ? 4 : 8));
+        s = pm[2].trim();
+      }
+      if (s.startsWith('[') && s.endsWith(']')) return { kind: 'mem', expr: s.slice(1, -1), size };
+      const r = regIdx(s);
+      if (r) return { kind: 'reg', idx: r.idx, bits: r.bits, size: r.bits === 64 ? 8 : (r.bits === 32 ? 4 : (r.bits === 16 ? 2 : 1)) };
+      const sv = resolveStatic(s);
+      if (sv !== null) return { kind: 'imm', val: sv, size };
+      throw new Error(`Wasm compiler: unsupported operand "${raw}"`);
+    };
+
+    const emitReadOp = opnd => {
+      if (opnd.kind === 'imm') { i64Const(opnd.val); return; }
+      if (opnd.kind === 'reg') {
+        lGet(opnd.idx);
+        if (opnd.bits === 32) { i64Const(0xFFFFFFFFn); emit(0x83); }
+        else if (opnd.bits === 16) { i64Const(0xFFFFn); emit(0x83); }
+        else if (opnd.bits === 8)  { i64Const(0xFFn); emit(0x83); }
+        else if (opnd.bits === 80) { i64Const(8n); emit(0x88); i64Const(0xFFn); emit(0x83); }
+        return;
+      }
+      emitAddrI32(opnd.expr);
+      if (opnd.size === 1) emit(0x31, 0x00, 0x00);      // i64.load8_u
+      else if (opnd.size === 2) emit(0x33, 0x01, 0x00); // i64.load16_u
+      else if (opnd.size === 4) emit(0x35, 0x02, 0x00); // i64.load32_u
+      else emit(0x29, 0x03, 0x00);                      // i64.load
+    };
+
+    // Assumes i64 value to write is in L_TMPR
+    const emitWriteFromTmpR = opnd => {
+      if (opnd.kind === 'reg') {
+        if (opnd.bits === 64) { lGet(L_TMPR); lSet(opnd.idx); }
+        else if (opnd.bits === 32) { lGet(L_TMPR); i64Const(0xFFFFFFFFn); emit(0x83); lSet(opnd.idx); }
+        else if (opnd.bits === 16) {
+          lGet(opnd.idx); i64Const(~0xFFFFn); emit(0x83);
+          lGet(L_TMPR); i64Const(0xFFFFn); emit(0x83);
+          emit(0x84); lSet(opnd.idx);
+        } else if (opnd.bits === 8) {
+          lGet(opnd.idx); i64Const(~0xFFn); emit(0x83);
+          lGet(L_TMPR); i64Const(0xFFn); emit(0x83);
+          emit(0x84); lSet(opnd.idx);
+        }
+        return;
+      }
+      if (opnd.kind === 'mem') {
+        emitAddrI32(opnd.expr);
+        lGet(L_TMPR);
+        if (opnd.size === 1) emit(0x3C, 0x00, 0x00);      // i64.store8
+        else if (opnd.size === 2) emit(0x3D, 0x01, 0x00); // i64.store16
+        else if (opnd.size === 4) emit(0x3E, 0x02, 0x00); // i64.store32
+        else emit(0x37, 0x03, 0x00);                      // i64.store
+        return;
+      }
+      throw new Error('Wasm compiler: cannot write to immediate');
+    };
+
+    // Update ZF/SF from L_TMPR (and optional CF/OF already set)
+    const emitFlagsFromTmpR = () => {
+      lGet(L_TMPR); emit(0x50); lSet(L_ZF);              // i64.eqz
+      lGet(L_TMPR); i64Const(0n); emit(0x53); lSet(L_SF); // i64.lt_s 0
+    };
+
+    const watLines = [
+      '(module',
+      '  (import "env" "sys_write" (func $sys_write (param i32 i32 i32) (result i32)))',
+      '  (memory (export "memory") 1 2)',
+      '  (func (export "_start") (result i64)',
+      '    (local $rax i64) (local $rcx i64) (local $rdx i64) (local $rbx i64)',
+      '    (local $rsp i64) (local $rbp i64) (local $rsi i64) (local $rdi i64)',
+      '    (local $pc i32) (local $zf i32) (local $sf i32) (local $cf i32)',
+      `    i64.const 0x${STACK_TOP.toString(16)}  local.set $rsp`,
+      `    i32.const ${program.entryIdx}  local.set $pc`,
+      '    (block $halt (loop $dispatch'
+    ];
+
+    try {
+      // Initialize RSP, RBP, PC
+      i64Const(BigInt(STACK_TOP)); lSet(4); // rsp
+      i64Const(BigInt(STACK_TOP)); lSet(5); // rbp
+      i32Const(program.entryIdx); lSet(L_PC);
+      i32Const(0); lSet(L_STEPS);
+
+      const N = program.instrs.length;
+
+      // Outer block $halt (depth N+2 inside deepest case), loop $dispatch
+      emit(0x02, 0x40); // block $halt
+      emit(0x03, 0x40); // loop $dispatch
+
+      // Safety cycle guard: if steps++ > 50000 -> br $halt
+      lGet(L_STEPS); i32Const(1); emit(0x6A); lTee(L_STEPS);
+      i32Const(50000); emit(0x4B); // i32.gt_u
+      emit(0x0D, 0x01); // br_if $halt
+
+      // Emit N+1 nested blocks for br_table dispatch: block 0..N-1 + default halt block
+      for (let i = 0; i <= N; i++) emit(0x02, 0x40);
+      lGet(L_PC);
+      emit(0x0E, ...uleb128(N)); // br_table with N targets + default N
+      for (let i = 0; i <= N; i++) emit(...uleb128(i));
+
+      for (let i = 0; i < N; i++) {
+        emit(0x0B); // end block for case i
+        const ins = program.instrs[i];
+        const op = ins.op, args = ins.args;
+        watLines.push(`      ;; [0x${ins.addr.toString(16)}] ${ins.raw}`);
+
+        // Default next PC = i + 1
+        i32Const(i + 1); lSet(L_PC);
+
+        if (op === 'nop') {
+          watLines.push('      nop');
+        } else if (op === 'mov' || op === 'movzx' || op === 'movsx') {
+          const dst = parseOp(args[0], 8);
+          const src = parseOp(args[1], dst.size);
+          emitReadOp(src);
+          if (op === 'movsx' && src.size === 1) emit(0xC2);      // i64.extend8_s
+          else if (op === 'movsx' && src.size === 2) emit(0xC3); // i64.extend16_s
+          else if (op === 'movsx' && src.size === 4) emit(0xC4); // i64.extend32_s
+          lSet(L_TMPR);
+          emitWriteFromTmpR(dst);
+          watLines.push(`      ;; -> local.set / i64.store (${args[0]} = ${args[1]})`);
+        } else if (op === 'lea') {
+          const dst = parseOp(args[0], 8);
+          const src = parseOp(args[1], 8);
+          emitAddrI64(src.expr);
+          lSet(L_TMPR);
+          emitWriteFromTmpR(dst);
+          watLines.push(`      ;; -> i64.add effective address into ${args[0]}`);
+        } else if (op === 'add' || op === 'sub' || op === 'cmp') {
+          const a = parseOp(args[0], 8), b = parseOp(args[1], a.size);
+          emitReadOp(a); lSet(L_TMPA);
+          emitReadOp(b); lSet(L_TMPB);
+          lGet(L_TMPA); lGet(L_TMPB);
+          emit(op === 'add' ? 0x7C : 0x7D); // i64.add / i64.sub
+          lSet(L_TMPR);
+          if (op === 'add') {
+            lGet(L_TMPR); lGet(L_TMPA); emit(0x54); lSet(L_CF); // i64.lt_u
+          } else {
+            lGet(L_TMPA); lGet(L_TMPB); emit(0x54); lSet(L_CF); // i64.lt_u
+          }
+          i32Const(0); lSet(L_OF);
+          emitFlagsFromTmpR();
+          if (op !== 'cmp') emitWriteFromTmpR(a);
+          watLines.push(`      ${op === 'add' ? 'i64.add' : 'i64.sub'}  ;; update $zf/$sf/$cf`);
+        } else if (op === 'inc' || op === 'dec' || op === 'neg' || op === 'not') {
+          const a = parseOp(args[0], 8);
+          emitReadOp(a); lSet(L_TMPA);
+          if (op === 'inc') { lGet(L_TMPA); i64Const(1n); emit(0x7C); }
+          else if (op === 'dec') { lGet(L_TMPA); i64Const(1n); emit(0x7D); }
+          else if (op === 'neg') { i64Const(0n); lGet(L_TMPA); emit(0x7D); }
+          else { lGet(L_TMPA); i64Const(-1n); emit(0x85); }
+          lSet(L_TMPR);
+          emitFlagsFromTmpR();
+          emitWriteFromTmpR(a);
+          watLines.push(`      ;; ${op} ${args[0]} (native i64)`);
+        } else if (op === 'imul') {
+          const a = parseOp(args[0], 8), b = parseOp(args[1], a.size);
+          emitReadOp(a); emitReadOp(b); emit(0x7E); // i64.mul
+          lSet(L_TMPR); emitFlagsFromTmpR(); emitWriteFromTmpR(a);
+          watLines.push('      i64.mul');
+        } else if (op === 'and' || op === 'or' || op === 'xor' || op === 'test') {
+          const a = parseOp(args[0], 8), b = parseOp(args[1], a.size);
+          emitReadOp(a); emitReadOp(b);
+          emit(op === 'or' ? 0x84 : (op === 'xor' ? 0x85 : 0x83));
+          lSet(L_TMPR);
+          i32Const(0); lSet(L_CF); i32Const(0); lSet(L_OF);
+          emitFlagsFromTmpR();
+          if (op !== 'test') emitWriteFromTmpR(a);
+          watLines.push(`      i64.${op === 'test' ? 'and' : op}`);
+        } else if (op === 'shl' || op === 'shr' || op === 'sar') {
+          const a = parseOp(args[0], 8), b = parseOp(args[1], 1);
+          emitReadOp(a); emitReadOp(b);
+          emit(op === 'shl' ? 0x86 : (op === 'shr' ? 0x88 : 0x87));
+          lSet(L_TMPR); emitFlagsFromTmpR(); emitWriteFromTmpR(a);
+          watLines.push(`      i64.${op === 'sar' ? 'shr_s' : (op === 'shr' ? 'shr_u' : 'shl')}`);
+        } else if (op === 'push') {
+          const src = parseOp(args[0], 8);
+          lGet(4); i64Const(8n); emit(0x7D); lSet(4); // rsp -= 8
+          lGet(4); i64Const(BigInt(MEM_BASE)); emit(0x7D); emit(0xA7); i32Const(0xFFFF); emit(0x71);
+          emitReadOp(src);
+          emit(0x37, 0x03, 0x00); // i64.store
+          watLines.push('      ;; rsp -= 8; i64.store [rsp]');
+        } else if (op === 'pop') {
+          const dst = parseOp(args[0], 8);
+          lGet(4); i64Const(BigInt(MEM_BASE)); emit(0x7D); emit(0xA7); i32Const(0xFFFF); emit(0x71);
+          emit(0x29, 0x03, 0x00); // i64.load
+          lSet(L_TMPR);
+          lGet(4); i64Const(8n); emit(0x7C); lSet(4); // rsp += 8
+          emitWriteFromTmpR(dst);
+          watLines.push('      ;; i64.load [rsp]; rsp += 8');
+        } else if (op === 'call') {
+          const tidx = resolveJump(args[0], i);
+          if (tidx < 0) throw new Error(`Wasm compiler: unknown call target "${args[0]}"`);
+          // Push return instruction index (i + 1) onto stack
+          lGet(4); i64Const(8n); emit(0x7D); lSet(4);
+          lGet(4); i64Const(BigInt(MEM_BASE)); emit(0x7D); emit(0xA7); i32Const(0xFFFF); emit(0x71);
+          i64Const(BigInt(i + 1));
+          emit(0x37, 0x03, 0x00);
+          i32Const(tidx); lSet(L_PC);
+          watLines.push(`      ;; call ${args[0]} (push ret_pc=${i + 1}, pc=${tidx})`);
+        } else if (op === 'ret') {
+          // If rsp >= STACK_TOP -> halt
+          lGet(4); i64Const(BigInt(STACK_TOP)); emit(0x5A); // i64.ge_u
+          emit(0x04, 0x40); // if
+          i32Const(N); lSet(L_PC);
+          emit(0x05); // else
+          lGet(4); i64Const(BigInt(MEM_BASE)); emit(0x7D); emit(0xA7); i32Const(0xFFFF); emit(0x71);
+          emit(0x29, 0x03, 0x00); emit(0xA7); lSet(L_PC);
+          lGet(4); i64Const(8n); emit(0x7C); lSet(4);
+          emit(0x0B); // end if
+          watLines.push('      ;; ret (pop pc from stack)');
+        } else if (op === 'jmp' || /^j[a-z]{1,3}$/.test(op)) {
+          const tidx = resolveJump(args[0], i);
+          if (tidx < 0) throw new Error(`Wasm compiler: unknown jump label "${args[0]}"`);
+          if (op === 'jmp') {
+            i32Const(tidx); lSet(L_PC);
+          } else {
+            // Compute i32 condition
+            if (op === 'je' || op === 'jz') lGet(L_ZF);
+            else if (op === 'jne' || op === 'jnz') { lGet(L_ZF); emit(0x45); }
+            else if (op === 'js') lGet(L_SF);
+            else if (op === 'jns') { lGet(L_SF); emit(0x45); }
+            else if (op === 'jb' || op === 'jc') lGet(L_CF);
+            else if (op === 'jae' || op === 'jnc') { lGet(L_CF); emit(0x45); }
+            else if (op === 'jbe') { lGet(L_CF); lGet(L_ZF); emit(0x72); }
+            else if (op === 'ja')  { lGet(L_CF); lGet(L_ZF); emit(0x72); emit(0x45); }
+            else if (op === 'jl')  { lGet(L_SF); lGet(L_OF); emit(0x47); }
+            else if (op === 'jge') { lGet(L_SF); lGet(L_OF); emit(0x46); }
+            else if (op === 'jle') { lGet(L_ZF); lGet(L_SF); lGet(L_OF); emit(0x47); emit(0x72); }
+            else if (op === 'jg')  { lGet(L_ZF); emit(0x45); lGet(L_SF); lGet(L_OF); emit(0x46); emit(0x71); }
+            else throw new Error(`Wasm compiler: unsupported branch "${op}"`);
+            emit(0x04, 0x40); // if cond
+            i32Const(tidx); lSet(L_PC);
+            emit(0x0B); // end if
+          }
+          watLines.push(`      ;; ${op} ${args[0]} -> target pc=${tidx}`);
+        } else if (op === 'syscall') {
+          // SYS_write (1): call env.sys_write(rdi, rsi - MEM_BASE, rdx)
+          lGet(0); i64Const(1n); emit(0x51); // rax == 1
+          emit(0x04, 0x40);
+          lGet(7); emit(0xA7);                                                     // fd
+          lGet(6); i64Const(BigInt(MEM_BASE)); emit(0x7D); emit(0xA7); i32Const(0xFFFF); emit(0x71); // buf off
+          lGet(2); emit(0xA7);                                                     // len
+          emit(0x10, 0x00);                                                        // call $sys_write
+          emit(0xAC); lSet(0);                                                     // i64.extend_i32_s -> rax
+          emit(0x0B);
+          // SYS_getpid (39): rax = 1337
+          lGet(0); i64Const(39n); emit(0x51);
+          emit(0x04, 0x40);
+          i64Const(1337n); lSet(0);
+          emit(0x0B);
+          // SYS_exit (60): jump to halt
+          lGet(0); i64Const(60n); emit(0x51);
+          emit(0x04, 0x40);
+          i32Const(N); lSet(L_PC);
+          emit(0x0B);
+          watLines.push('      call $sys_write  ;; Linux syscall bridge');
+        } else {
+          throw new Error(`Wasm compiler: unsupported opcode "${op}"`);
+        }
+
+        // Branch back to $dispatch (depth = (N - 1 - i) + 1 = N - i)
+        emit(0x0C, ...uleb128(N - i));
+      }
+
+      emit(0x0B); // end default halt block
+      // Break out of $halt (depth 1: loop is 0, block $halt is 1)
+      emit(0x0C, 0x01);
+      emit(0x0B); // end loop $dispatch
+      emit(0x0B); // end block $halt
+
+      // Store all 16 x86-64 i64 registers to Wasm linear memory [0x00..0x7F]
+      for (let r = 0; r < 16; r++) {
+        i32Const(r * 8);
+        lGet(r);
+        emit(0x37, 0x03, 0x00);
+      }
+      // Return $rax (local 0)
+      lGet(0);
+      emit(0x0B); // end func _start
+    } catch (e) {
+      return { ok: false, error: e.message };
+    }
+
+    watLines.push('    ))', '    local.get $rax)', ')');
+
+    // Assemble Func 1 body: 19 i64 locals (0..18) + 6 i32 locals (19..24)
+    const func1Locals = [...uleb128(2), ...uleb128(19), 0x7E, ...uleb128(6), 0x7F];
+    const func1Body = [...func1Locals, ...B];
+    const func1Entry = [...uleb128(func1Body.length), ...func1Body];
+
+    // Assemble Func 2 (`get_reg(idx: i32) -> i64`): return i64.load(idx * 8)
+    const func2Body = [0x00, 0x20, 0x00, 0x41, 0x08, 0x6C, 0x29, 0x03, 0x00, 0x0B];
+    const func2Entry = [...uleb128(func2Body.length), ...func2Body];
+
+    // Section 1: Type (3 types)
+    const secType = wasmSection(1, [
+      0x03,
+      0x60, 0x03, 0x7F, 0x7F, 0x7F, 0x01, 0x7F, // (i32, i32, i32) -> i32
+      0x60, 0x00, 0x01, 0x7E,                   // () -> i64
+      0x60, 0x01, 0x7F, 0x01, 0x7E              // (i32) -> i64
+    ]);
+    // Section 2: Import (env.sys_write -> func type 0)
+    const secImport = wasmSection(2, [
+      0x01, ...wasmStr('env'), ...wasmStr('sys_write'), 0x00, 0x00
+    ]);
+    // Section 3: Function (func1=type1, func2=type2)
+    const secFunc = wasmSection(3, [0x02, 0x01, 0x02]);
+    // Section 5: Memory (min 1 page = 64 KiB, max 2 pages)
+    const secMem = wasmSection(5, [0x01, 0x01, 0x01, 0x02]);
+    // Section 7: Export (memory, _start, get_reg)
+    const secExport = wasmSection(7, [
+      0x03,
+      ...wasmStr('memory'), 0x02, 0x00,
+      ...wasmStr('_start'), 0x00, 0x01,
+      ...wasmStr('get_reg'), 0x00, 0x02
+    ]);
+    // Section 10: Code (2 functions)
+    const secCode = wasmSection(10, [0x02, ...func1Entry, ...func2Entry]);
+    // Section 11: Data (.rodata + .data segments if non-empty)
+    const dataSegs = [];
+    if (program.rodataSize > 0) {
+      const off = RODATA_BASE - MEM_BASE;
+      const seg = Array.from(program.memInit.subarray(off, off + program.rodataSize));
+      dataSegs.push([0x00, 0x41, ...sleb128(off), 0x0B, ...uleb128(seg.length), ...seg]);
+    }
+    if (program.dataSize > 0) {
+      const off = DATA_BASE - MEM_BASE;
+      const seg = Array.from(program.memInit.subarray(off, off + program.dataSize));
+      dataSegs.push([0x00, 0x41, ...sleb128(off), 0x0B, ...uleb128(seg.length), ...seg]);
+    }
+    const secData = dataSegs.length
+      ? wasmSection(11, [...uleb128(dataSegs.length), ...dataSegs.flat()])
+      : [];
+
+    const bytes = new Uint8Array([
+      0x00, 0x61, 0x73, 0x6D, 0x01, 0x00, 0x00, 0x00,
+      ...secType, ...secImport, ...secFunc, ...secMem, ...secExport, ...secCode, ...secData
+    ]);
+
+    return { ok: true, bytes, wat: watLines.join('\n') };
+  }
+
+  async function runAsWasm(program) {
+    const compiled = compileToWasm(program);
+    if (!compiled.ok) return compiled;
+    if (typeof WebAssembly === 'undefined') return { ok: false, error: 'WebAssembly API unavailable.' };
+    if (!WebAssembly.validate(compiled.bytes)) return { ok: false, error: 'Generated Wasm failed WebAssembly.validate().' };
+    let stdout = '';
+    let memRef = null;
+    const imports = {
+      env: {
+        sys_write(fd, ptr, len) {
+          if (memRef && len > 0) {
+            const view = new Uint8Array(memRef.buffer, ptr, len);
+            stdout += decodeUtf8(view);
+          }
+          return len;
+        }
+      }
+    };
+    const t0 = (typeof performance !== 'undefined' ? performance.now() : Date.now());
+    const { instance } = await WebAssembly.instantiate(compiled.bytes, imports);
+    memRef = instance.exports.memory;
+    const rax = instance.exports._start();
+    const dtMs = (typeof performance !== 'undefined' ? performance.now() : Date.now()) - t0;
+    const regs = {};
+    for (let i = 0; i < REG64.length; i++) regs[REG64[i]] = BigInt.asUintN(64, instance.exports.get_reg(i));
+    return { ok: true, rax: BigInt.asUintN(64, rax), regs, stdout, ms: dtMs, bytes: compiled.bytes, wat: compiled.wat };
+  }
+
   root.AsmvelX86 = {
     assemble,
     AsmvelVM,
+    compileToWasm,
+    runAsWasm,
     REG64,
     MEM_BASE,
     TEXT_BASE,

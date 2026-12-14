@@ -28,6 +28,7 @@ anvil target:list
 | `macos-x86_64` | Intel Mac | macOS `kqueue` |
 | `windows-x86_64` | Windows 10/11 / Server | Winsock2 `WSAPoll` + CUDA/DX12 probe |
 | `embedded` | ARM Cortex-M / bare-metal MCU | Freestanding weak HAL (`<64 KiB` SRAM) |
+| `wasm32` | WebAssembly 1.0 (Browser / WASI / Edge) | Pure `.wat` linear-RAM HTTP runtime |
 
 ## Quick Start: Measure Elapsed Time & Generate Secure Random Bytes
 

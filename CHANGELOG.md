@@ -2,6 +2,20 @@
 
 All notable changes to **Asmvel** are documented in this file using [Conventional Commits v1.0.0](https://www.conventionalcommits.org/en/v1.0.0/) and [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [0.5.0] - 2026-12-14
+
+### Added
+- **Real x86-64 Assembly → WebAssembly 1.0 Binary Compiler & Browser Studio (`docs/learn/x86-engine.js`, `docs/learn/index.html`):**
+  - Compiles live-edited Intel-syntax x86-64 assembly (`mov`, `add`, `sub`, `imul`, `xor`, `cmp`, `jmp`/`jcc`, `push`/`pop`, `call`/`ret`, `.rodata`/`.bss`, Linux `SYS_write`/`SYS_exit` syscalls) directly into spec-compliant standalone `.wasm` 1.0 binaries verified by `WebAssembly.validate()` and executed natively via `WebAssembly.instantiate()`.
+  - Added downloadable `.wasm` export, live WAT disassembly preview, Unkernel-inspired `asmvel-vm` virtual Linux shell, 64 KiB linear RAM hex inspector, real `objdump -d`, live Asmvel HTTP route tester, and 6 auto-graded browser challenges.
+- **11th Target: Pure WebAssembly (`packages/pal/targets/wasm32/`):**
+  - Added hand-written pure WebAssembly Text (`pal.wat` WASI Preview 1 PAL + `runtime.wat` HTTP/1.1 runtime handling `/up`, `/api/health`, `/metrics`), compiled with `wat2wasm`, validated with `wasm-validate`, and executed live in CI.
+- **Complete 22/22 Package Pure-Assembly Unit Tests (`47 passed, 0 failed`):**
+  - Added self-contained pure-assembly unit tests across every single framework package (`packages/*/tests/*Test.s`).
+  - Fixed `anvil test:unit` to work cleanly from any directory (`def_pkgs` + automatic `testing` package resolution + automatic SQLite parent directory creation in `av_db`).
+- **Studio Visual Trilogy & 60fps Animations (`docs/`):**
+  - Unified obsidian + anodized-titanium brand identity across all 6 pages with matching studio renders (`hero-silicon.jpg`, `gpu-compute.jpg`, `cpu-learn.jpg`, `og-card.png`), scroll-triggered reveals, live streaming terminal playback, and mobile-first responsive layouts.
+
 ## [0.4.0] - 2026-12-14
 
 ### Added

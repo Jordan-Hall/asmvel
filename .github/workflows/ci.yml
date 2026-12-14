@@ -18,7 +18,36 @@ jobs:
       - name: Install native build & modern codec deps
         run: |
           sudo apt-get update
-          sudo apt-get install -y binutils gcc make libsqlite3-dev zlib1g-dev libssl-dev libzstd1 libbrotli1 curl python3
+          sudo apt-get install -y binutils gcc make libsqlite3-dev zlib1g-dev libssl-dev libzstd1 libbrotli1 curl python3 wabt nodejs
+      - name: Build & run LIVE pure WebAssembly (wasm32) HTTP runtime + PAL
+        run: |
+          wat2wasm packages/pal/targets/wasm32/pal.wat -o /tmp/asmvel-pal-wasm32.wasm
+          wat2wasm packages/pal/targets/wasm32/runtime.wat -o /tmp/asmvel-wasm32.wasm
+          wasm-validate /tmp/asmvel-pal-wasm32.wasm
+          wasm-validate /tmp/asmvel-wasm32.wasm
+          ls -lh /tmp/asmvel-pal-wasm32.wasm /tmp/asmvel-wasm32.wasm
+          node -e '
+            const fs = require("fs");
+            const bytes = fs.readFileSync("/tmp/asmvel-wasm32.wasm");
+            WebAssembly.instantiate(bytes).then(({ instance }) => {
+              const { memory, av_handle_request, av_requests_total } = instance.exports;
+              const mem = new Uint8Array(memory.buffer);
+              const send = (req) => {
+                const enc = new TextEncoder().encode(req);
+                mem.set(enc, 0x1000);
+                const n = av_handle_request(0x1000, enc.length, 0x2000);
+                return new TextDecoder().decode(mem.subarray(0x2000, 0x2000 + n));
+              };
+              const r1 = send("GET /up HTTP/1.1\r\n\r\n");
+              const r2 = send("GET /api/health HTTP/1.1\r\n\r\n");
+              const r3 = send("GET /metrics HTTP/1.1\r\n\r\n");
+              if (!r1.includes("200 OK") || !r1.endsWith("OK")) throw new Error("wasm /up fail: " + r1);
+              if (!r2.includes("\"target\":\"wasm32\"")) throw new Error("wasm /api/health fail: " + r2);
+              if (!r3.includes("asmvel_up{target=\"wasm32\"} 1")) throw new Error("wasm /metrics fail: " + r3);
+              if (av_requests_total() !== 3n) throw new Error("req count mismatch");
+              console.log("LIVE wasm32 pure-WebAssembly runtime PASS:", bytes.length, "bytes ->", r2.split("\r\n\r\n")[1]);
+            });
+          '
       - name: Build pure x86-64 assembly anvil & all apps
         run: |
           make clean

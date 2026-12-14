@@ -438,6 +438,7 @@
         </div>
         <div class="wb-controls">
           <button class="wb-btn primary" type="button" id="wbRunBtn">&#9654; Run</button>
+          <button class="wb-btn" type="button" id="wbWasmBtn" style="border-color:rgba(168,85,247,0.5);color:#d8b4fe">&#9889; Run Native Wasm</button>
           <button class="wb-btn" type="button" id="wbAutoBtn">Auto-Step</button>
           <button class="wb-btn" type="button" id="wbBackBtn">&larr; Back</button>
           <button class="wb-btn" type="button" id="wbStepBtn">Step &rarr;</button>
@@ -467,6 +468,7 @@
         <div class="wb-inspect-col">
           <div class="wb-tabs" role="tablist">
             <button class="wb-tab active" type="button" data-pane="cpu">CPU &amp; Stack</button>
+            <button class="wb-tab" type="button" data-pane="wasm">Wasm (.wasm)</button>
             <button class="wb-tab" type="button" data-pane="shell">Kernel Shell</button>
             <button class="wb-tab" type="button" data-pane="http">HTTP Tester</button>
             <button class="wb-tab" type="button" data-pane="mem">RAM &amp; Objdump</button>
@@ -504,6 +506,23 @@
                 <pre class="wb-console" id="wbConsole"></pre>
               </div>
             </div>
+          </div>
+
+          <!-- PANE 1B: Real x86-64 -> WebAssembly 1.0 Binary Compiler -->
+          <div class="wb-pane" data-pane="wasm">
+            <div class="wb-subhead" style="margin-bottom:0">
+              <span>x86-64 &rarr; WebAssembly 1.0 JIT (WebAssembly.instantiate)</span>
+              <div style="display:flex;gap:6px;align-items:center">
+                <span id="wasmMetaBadge" style="color:#d8b4fe">ready</span>
+                <button class="wb-btn" type="button" id="wbWasmDlBtn" style="padding:3px 8px;font-size:10.5px">&darr; Download .wasm</button>
+              </div>
+            </div>
+            <pre class="http-resp" id="wasmRunOut" style="min-height:92px;max-height:118px;color:#d8b4fe"># Click "⚡ Run Native Wasm" to compile your x86-64 assembly into a real WebAssembly 1.0 binary (.wasm) and execute it directly on your browser's native Wasm JIT!</pre>
+            <div class="wb-subhead" style="margin-bottom:0">
+              <span>Generated WebAssembly Text (WAT) &amp; Binary Magic</span>
+              <span id="wasmHexHdr" style="color:#fde68a">00 61 73 6d 01 00 00 00</span>
+            </div>
+            <pre class="mem-pre obj" id="wasmWatPre" style="max-height:175px;color:#c4b5fd"></pre>
           </div>
 
           <!-- PANE 2: Unkernel-Style Virtual Linux Kernel Shell -->
@@ -595,7 +614,7 @@
 // ============================================================================
 // LIVE IN-BROWSER x86-64 + ASMVEL STUDIO & AUTO-GRADED CHALLENGES
 // ============================================================================
-const { assemble, AsmvelVM, RODATA_BASE } = window.AsmvelX86;
+const { assemble, AsmvelVM, compileToWasm, runAsWasm, RODATA_BASE } = window.AsmvelX86;
 
 const STUDIO_TEMPLATES = [
   {
@@ -910,6 +929,24 @@ function renderAll() {
   document.getElementById('objDumpPre').textContent = curVm.objdump() || '# No executable instructions assembled.';
   document.getElementById('objBytesInfo').textContent = `${curProg.textSize} bytes`;
 
+  // Live Wasm preview (compileToWasm)
+  const wres = compileToWasm(curProg);
+  const wBadge = document.getElementById('wasmMetaBadge');
+  const wWat = document.getElementById('wasmWatPre');
+  const wHdr = document.getElementById('wasmHexHdr');
+  if (wres.ok) {
+    const valid = (typeof WebAssembly !== 'undefined') && WebAssembly.validate(wres.bytes);
+    wBadge.textContent = `${wres.bytes.length} B · ${valid ? 'WebAssembly.validate() ✓' : 'binary'}`;
+    wBadge.style.color = '#4ade80';
+    wHdr.textContent = Array.from(wres.bytes.slice(0, 12)).map(b => b.toString(16).padStart(2, '0')).join(' ') + ' ...';
+    wWat.textContent = wres.wat;
+  } else {
+    wBadge.textContent = 'x86-64 only';
+    wBadge.style.color = '#fbbf24';
+    wHdr.textContent = 'N/A';
+    wWat.textContent = '; ' + wres.error;
+  }
+
   // Kernel Shell log
   const kshOut = document.getElementById('kshOut');
   kshOut.textContent = kshLines.join('\n');
@@ -1079,6 +1116,12 @@ function execShellCmd(raw) {
   } else if (head === 'test' || (head === 'anvil' && parts[1] === 'test:unit')) {
     const res = runGrade();
     kshLines.push(res.pass ? '  PASS  ' + res.msg : '  FAIL  ' + res.msg);
+  } else if (head === 'wasm') {
+    runNativeWasm().then(() => {
+      const wres = compileToWasm(curProg);
+      kshLines.push(wres.ok ? `  WASM  Compiled ${wres.bytes.length} B .wasm & executed natively via WebAssembly.instantiate!` : '  ERR   ' + wres.error);
+      renderAll();
+    });
   } else if (head === 'anvil' && parts[1] === 'gpu:info') {
     kshLines.push('  CPU   x86_64 Virtual Core (AVX2 + FMA3 256-bit YMM0..YMM3)', '  MEM   64 KiB Linear RAM + Bump Arena (O(1) reset)');
   } else {
@@ -1114,10 +1157,51 @@ function runGrade() {
   }
 }
 
+async function runNativeWasm() {
+  if (!rebuildFromEditor(true)) return;
+  switchPane('wasm');
+  const outEl = document.getElementById('wasmRunOut');
+  const res = await runAsWasm(curProg);
+  if (!res.ok) {
+    outEl.textContent = 'Wasm compiler note: ' + res.error;
+    statusEl.className = 'wb-status-bar err';
+    statusEl.textContent = res.error;
+    return;
+  }
+  // Sync native Wasm results back into CPU view too!
+  Object.assign(curVm.regs, res.regs);
+  if (res.stdout) curVm.stdout = res.stdout;
+  outEl.textContent =
+    `⚡ WebAssembly.validate() = true (${res.bytes.length} bytes standalone .wasm)\n` +
+    `⚡ Executed natively on browser Wasm JIT in ${res.ms.toFixed(2)} ms\n` +
+    `   RAX = ${BigInt.asIntN(64, res.rax)} (${fmtHex64(res.rax)})   RBX = ${BigInt.asIntN(64, res.regs.rbx)}   RCX = ${BigInt.asIntN(64, res.regs.rcx)}   R12 = ${BigInt.asIntN(64, res.regs.r12)}` +
+    (res.stdout ? `\n   STDOUT: ${JSON.stringify(res.stdout)}` : '');
+  statusEl.className = 'wb-status-bar';
+  statusEl.textContent = `Compiled to ${res.bytes.length} B .wasm & executed natively via WebAssembly.instantiate in ${res.ms.toFixed(2)} ms!`;
+  renderAll();
+}
+
+function downloadWasmBinary() {
+  if (!curProg && !rebuildFromEditor(true)) return;
+  const wres = compileToWasm(curProg);
+  if (!wres.ok) { statusEl.className = 'wb-status-bar err'; statusEl.textContent = wres.error; return; }
+  const blob = new Blob([wres.bytes], { type: 'application/wasm' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = STUDIO_TEMPLATES[curTplIdx].file.replace(/\.s$/, '') + '.wasm';
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
 // Event Bindings
 document.querySelectorAll('.wb-tab').forEach(b => b.onclick = () => switchPane(b.dataset.pane));
 document.querySelectorAll('[data-mem]').forEach(b => b.onclick = () => { memViewTarget = b.dataset.mem; renderAll(); });
 document.getElementById('wbRunBtn').onclick = runFull;
+document.getElementById('wbWasmBtn').onclick = runNativeWasm;
+document.getElementById('wbWasmDlBtn').onclick = downloadWasmBinary;
 document.getElementById('wbStepBtn').onclick = () => { stopAuto(); stepOne(); };
 document.getElementById('wbBackBtn').onclick = () => {
   stopAuto();
