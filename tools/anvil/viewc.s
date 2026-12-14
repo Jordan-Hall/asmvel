@@ -1402,7 +1402,7 @@ afn vc_compile_view, 320
     # Build sym = "av_cv_v_" + sanitized dot_name
     mov rdi, rsp
     lit rsi, "av_cv_v_"
-    call strcpy@PLT
+    call safe_strcpy
     lea r13, [rsp + 8]
     mov r14, [rsp + 240]
 1:  movzx edi, byte ptr [r14]
@@ -1641,7 +1641,7 @@ afn vc_walk_views, 1568
     jmp 12f
 11: lea rdi, [rsp + 512]
     mov rsi, r13
-    call strcpy@PLT
+    call safe_strcpy
 12: mov rdi, rsp
     lea rsi, [rsp + 512]
     call vc_walk_views

@@ -52,9 +52,12 @@ jobs:
         run: |
           make clean
           make anvil demo chirper realistic http-arena
+          ./anvil check --strict packages
+          ./anvil check --strict tools
           (cd examples/demo && ../../anvil check --strict)
           (cd benchmarks/chirper && ../../anvil check --strict)
           (cd benchmarks/realistic && ../../anvil check --strict)
+          (cd benchmarks/http-arena && ../../anvil check --strict)
           ls -lh anvil examples/demo/build/app benchmarks/chirper/build/app benchmarks/realistic/build/app benchmarks/http-arena/build/app
           size anvil examples/demo/build/app benchmarks/chirper/build/app
       - name: Run official standards vectors & native pure-assembly test suite (make test-specs)

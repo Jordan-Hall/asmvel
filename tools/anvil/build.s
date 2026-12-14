@@ -58,7 +58,7 @@ afn collect_s_dir, 544
     lea rdi, [rip + src_paths]
     add rdi, rax
     mov rsi, rsp
-    call strcpy@PLT
+    call safe_strcpy
     inc qword ptr [rip + src_count]
     jmp 1b
 8:  mov rdi, r12
@@ -72,7 +72,7 @@ afn make_obj_path
     mov r12, rsi
     mov rdi, r12
     lit rsi, "build/obj/"
-    call strcpy@PLT
+    call safe_strcpy
     add r12, 10
 1:  mov al, [rbx]
     test al, al
@@ -114,7 +114,7 @@ afn find_resolved_pkg_dir
     lea rsi, [rip + pkg_dirs]
     add rsi, rax
     mov rdi, r12
-    call strcpy@PLT
+    call safe_strcpy
     mov eax, 1
     aret
 8:  xor eax, eax
@@ -408,7 +408,7 @@ afn cmd_build, 640
     lea rdi, [rip + src_paths]
     add rdi, rax
     lit rsi, "storage/framework/views/compiled_views.s"
-    call strcpy@PLT
+    call safe_strcpy
     inc qword ptr [rip + src_count]
 3:  cmp qword ptr [rip + src_count], 0
     jne 31f

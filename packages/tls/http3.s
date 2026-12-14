@@ -881,6 +881,7 @@ h3_run_server:
     cmp eax, 1
     jne .Lh3_fail
     # Create UDP socket (AF_INET=2, SOCK_DGRAM=2 | SOCK_CLOEXEC)
+    mov r12, -1
     mov eax, SYS_socket
     mov edi, 2
     mov esi, 2 | 0x80000
@@ -984,7 +985,12 @@ h3_run_server:
     call SSL_free@PLT
     jmp .Lh3_accept
 .Lh3_fail:
-    mov eax, 1
+    cmp r12, 0
+    jl 90f
+    mov eax, SYS_close
+    mov rdi, r12
+    syscall
+90: mov eax, 1
     add rsp, 48
     pop r15
     pop r14

@@ -74,7 +74,7 @@ afn clone_direct_pkg, 1664
     # Create parent directory of out_dir
     lea rdi, [rsp + 1280]
     mov rsi, r12
-    call strcpy@PLT
+    call safe_strcpy
     lea rdi, [rsp + 1280]
     mov esi, '/'
     call strrchr@PLT
@@ -167,7 +167,7 @@ afn find_pkg_dir
     jz 12f
     mov rdi, r12
     mov rsi, rbx
-    call strcpy@PLT
+    call safe_strcpy
     jmp 7f
 12: # 1) ./packages/<name>
     mov rdi, r12
@@ -233,7 +233,7 @@ afn add_lib, 528
     lea rdi, [rip + lib_names]
     add rdi, rax
     mov rsi, rbx
-    call strcpy@PLT
+    call safe_strcpy
     # resolve concrete shared library path or fallback to -l<name>
     imul r13, r12, PATH_MAX
     lea rax, [rip + lib_paths]
@@ -379,7 +379,7 @@ afn add_pkg_recursive, 1600
     lea rdi, [rip + pkg_dirs]
     add rdi, rax
     mov rsi, rsp
-    call strcpy@PLT
+    call safe_strcpy
     inc qword ptr [rip + pkg_count]
     # Remember core_inc_dir if pkg == "core"
     mov rdi, rbx
@@ -389,7 +389,7 @@ afn add_pkg_recursive, 1600
     jnz 2f
     lea rdi, [rip + core_inc_dir]
     mov rsi, rsp
-    call strcpy@PLT
+    call safe_strcpy
 2:  # Read <dir>/package.conf for deps= and libs=
     lea rdi, [rsp + 512]
     mov esi, PATH_MAX
@@ -463,7 +463,7 @@ afn resolve_manifest, 640
     mov byte ptr [rip + g_profile], 0
     lea rdi, [rip + fw_git_url]
     lea rsi, [rip + def_fw_git]
-    call strcpy@PLT
+    call safe_strcpy
     mov byte ptr [rip + core_inc_dir], 0
     lit rdi, "asmvel.packages"
     lit rsi, "r"
@@ -504,7 +504,7 @@ afn resolve_manifest, 640
     jnz 11f
     lea rdi, [rip + fw_git_url]
     mov rsi, r14
-    call strcpy@PLT
+    call safe_strcpy
     jmp 1b
 11: mov rdi, r13
     lit rsi, "target"
@@ -548,7 +548,7 @@ afn resolve_manifest, 640
     je 71f
     lea rdi, [rip + g_target]
     lea rsi, [rip + g_cli_target]
-    call strcpy@PLT
+    call safe_strcpy
     jmp 73f
 71: lit rdi, "ASMVEL_TARGET"
     call getenv@PLT
@@ -565,13 +565,13 @@ afn resolve_manifest, 640
     jne 73f
     lea rdi, [rip + g_target]
     lit rsi, "linux-x86_64"
-    call strcpy@PLT
+    call safe_strcpy
 73: # Resolve active profile: CLI (--profile) > ASMVEL_PROFILE env > manifest profile= > release
     cmp byte ptr [rip + g_cli_profile], 0
     je 74f
     lea rdi, [rip + g_profile]
     lea rsi, [rip + g_cli_profile]
-    call strcpy@PLT
+    call safe_strcpy
     jmp 76f
 74: lit rdi, "ASMVEL_PROFILE"
     call getenv@PLT
@@ -588,7 +588,7 @@ afn resolve_manifest, 640
     jne 76f
     lea rdi, [rip + g_profile]
     lit rsi, "release"
-    call strcpy@PLT
+    call safe_strcpy
 76: # Auto-select target package pal-<g_target> unless a custom pal-* package is already declared
     xor r12d, r12d
     xor r13d, r13d                    # found_pal_target = 0
@@ -646,7 +646,7 @@ afn cmd_package_list, 1184
     # defaults: ver="0.1.0", libs="-", desc=""
     lea rdi, [rsp + 1024]
     lit rsi, "0.1.0"
-    call strcpy@PLT
+    call safe_strcpy
     mov byte ptr [rsp + 512], 0       # desc
     mov byte ptr [rsp + 768], 0       # libs
     mov rdi, rsp
@@ -702,7 +702,7 @@ afn cmd_package_list, 1184
     jnz 21f
     lea rdi, [rsp + 512]
     mov rsi, rdx
-    call strcpy@PLT
+    call safe_strcpy
     jmp 2b
 21: sub rsp, 16
     mov [rsp], rdx
@@ -719,7 +719,7 @@ afn cmd_package_list, 1184
     je 2b
     lea rdi, [rsp + 768]
     mov rsi, rdx
-    call strcpy@PLT
+    call safe_strcpy
     jmp 2b
 22: sub rsp, 16
     mov [rsp], rdx
@@ -734,7 +734,7 @@ afn cmd_package_list, 1184
     je 2b
     lea rdi, [rsp + 1024]
     mov rsi, rdx
-    call strcpy@PLT
+    call safe_strcpy
     jmp 2b
 3:  mov rdi, r14
     call fclose@PLT
@@ -762,7 +762,7 @@ afn cmd_package_sync, 128
     # Read framework_git from asmvel.packages (don't fail if packages not present yet)
     lea rdi, [rip + fw_git_url]
     lea rsi, [rip + def_fw_git]
-    call strcpy@PLT
+    call safe_strcpy
     lit rdi, "asmvel.packages"
     lit rsi, "r"
     call fopen@PLT
@@ -793,7 +793,7 @@ afn cmd_package_sync, 128
     call trim_inplace
     lea rdi, [rip + fw_git_url]
     mov rsi, rax
-    call strcpy@PLT
+    call safe_strcpy
 19: mov rdi, r12
     call fclose@PLT
 2:  lit rdi, ".asmvel/framework/.git"
@@ -954,7 +954,7 @@ afn cmd_package_install, 1152
 21: mov r12, rbx
 22: lea rdi, [rsp + 256]
     mov rsi, r12
-    call strcpy@PLT
+    call safe_strcpy
     lea rdi, [rsp + 256]
     call strlen@PLT
     cmp rax, 4
@@ -1125,11 +1125,11 @@ afn cmd_package_search, 1600
     jz 8f
     mov rdi, rsp
     lit rsi, ".asmvel/framework/packages"
-    call strcpy@PLT
+    call safe_strcpy
     jmp 3f
 2:  mov rdi, rsp
     lit rsi, "packages"
-    call strcpy@PLT
+    call safe_strcpy
 3:  lit rdi, "\n  Asmvel Registry (https://jordan-hall.github.io/asmvel/packages/)\n  ------------------------------------------------------------------------------\n"
     xor eax, eax
     call printf@PLT
@@ -1236,7 +1236,7 @@ afn cmd_package_lock, 1024
     jne 22f
     lea rdi, [rsp + 512]
     lit rsi, "local"
-    call strcpy@PLT
+    call safe_strcpy
 22: mov rdi, r12
     lit rsi, "# This file is automatically generated by `anvil package:lock`.\n# Do not edit manually. Pin reproducible package graph for Asmvel.\nversion = 1\ngit_head = \"%s\"\n\n"
     lea rdx, [rsp + 512]

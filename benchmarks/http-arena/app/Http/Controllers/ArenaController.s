@@ -23,13 +23,16 @@
 
 .bss
 .balign 16
+.equ PERM_POOL_CAP, 512*1024
 ds_raw:       .skip 2*1024*1024       # raw dataset.json buffer (loaded once per worker)
 ds_items:     .skip MAX_DS_ITEMS * DS_ITEM_SZ
+perm_pool:    .skip PERM_POOL_CAP     # bounds-checked permanent dataset string pool (zero malloc!)
 
 .data
 .balign 8
 ds_loaded:    .quad 0
 ds_count:     .quad 0
+perm_pos:     .quad 0
 
 .section .rodata
 ct_plain:     .asciz "text/plain; charset=utf-8"
@@ -447,25 +450,34 @@ load_dataset_once:
     pop rbx
     ret
 
-# Copy (rdi, rsi) to heap via malloc so it survives arena resets -> (rax, rdx)
+# Copy (rdi, rsi) into bounds-checked permanent .bss pool (zero malloc, zero leak) -> (rax, rdx)
 perm_dup:
     push rbx
     push r12
     sub rsp, 8
     mov rbx, rdi
     mov r12, rsi
-    lea rdi, [r12 + 1]
-    call malloc@PLT
-    mov rdi, rax
+    mov rax, [rip + perm_pos]
+    lea rcx, [rax + r12 + 1]
+    cmp rcx, PERM_POOL_CAP
+    ja .Lpd_oom
+    mov [rip + perm_pos], rcx
+    lea rdi, [rip + perm_pool]
+    add rdi, rax
+    push rdi
     mov rsi, rbx
     mov rcx, r12
     rep movsb
     mov byte ptr [rdi], 0
+    pop rax
     mov rdx, r12
     add rsp, 8
     pop r12
     pop rbx
     ret
+.Lpd_oom:
+    cstr rdi, "dataset permanent pool exhausted"
+    jmp av_panic
 
 # GET /json/{count}?m=<m>
 controller_fn Arena_json_items

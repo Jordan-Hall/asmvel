@@ -213,7 +213,7 @@ afn main, 64
     jnz 3012f
     mov rdi, rsp
     lit rsi, ".asmvel/framework/skills"
-    call strcpy@PLT
+    call safe_strcpy
 3012: lea rdi, [rsp + 512]
     mov esi, 512
     lit rdx, "mkdir -p '%s' && cp -r '%s'/* '%s'/"

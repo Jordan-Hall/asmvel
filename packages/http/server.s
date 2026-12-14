@@ -86,6 +86,8 @@ sig_restorer:
 # Master SIGTERM/SIGINT handler: terminate all workers cleanly and exit 0
 master_stop_handler:
     and rsp, -16
+    push rbx
+    push r12
     mov qword ptr [rip + master_stopping], 1
     xor rbx, rbx
     mov r12, [rip + num_workers]
@@ -168,6 +170,8 @@ av_install_crash_handlers:
 .globl av_panic
 av_panic:
     and rsp, -16
+    push rbx
+    push r12
     mov rbx, rdi
     cstr rdi, "asmvel panic: "
     call av_eprint_cstr

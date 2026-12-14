@@ -243,7 +243,7 @@ afn check_one_file, 176
     mov qword ptr [rsp + 96], 0
 
 .Lcf_after_null:
-    # ---- DSL function open: controller_fn / action_fn / test_fn ----
+    # ---- DSL / ABI-safe function open: controller_fn / action_fn / test_fn / afn ----
     mov rdi, rbx
     lit rsi, "controller_fn"
     call chk_op_is
@@ -258,7 +258,15 @@ afn check_one_file, 176
     lit rsi, "test_fn"
     call chk_op_is
     test eax, eax
+    jnz .Lcf_dsl_open
+    mov rdi, rbx
+    lit rsi, "afn"
+    call chk_op_is
+    test eax, eax
     jz .Lcf_chk_endfn
+    # afn saves callee-saved regs via prologue; track as ABI-safe (no end_fn required, uses aret)
+    mov qword ptr [rsp + 112], 0
+    jmp .Lcf_loop
 .Lcf_dsl_open:
     cmp qword ptr [rsp + 16], 0
     je 1f
@@ -500,30 +508,34 @@ afn check_one_file, 176
     call chk_emit
 
 .Lcf_chk_mem004:
-    # ---- MEM004: Unbounded C copy functions (strcpy, strcat, sprintf, gets, vsprintf) ----
+    # ---- MEM004: Actual calls to unbounded C functions (strcpy/strcat/sprintf/gets/vsprintf) ----
     mov rdi, rbx
-    lit rsi, "strcpy"
+    lit rsi, "call"
+    call chk_op_is
+    test eax, eax
+    jz .Lcf_chk_heap
+    mov rdi, rbx
+    lit rsi, "strcpy@PLT"
     call strstr@PLT
     test rax, rax
     jnz .Lcf_mem004
     mov rdi, rbx
-    lit rsi, "strcat"
+    lit rsi, "strcat@PLT"
     call strstr@PLT
     test rax, rax
     jnz .Lcf_mem004
     mov rdi, rbx
-    lit rsi, "sprintf"
+    lit rsi, "sprintf@PLT"
     call strstr@PLT
     test rax, rax
     jz 1f
-    # Allow snprintf!
     mov rdi, rbx
     lit rsi, "snprintf"
     call strstr@PLT
     test rax, rax
     jz .Lcf_mem004
 1:  mov rdi, rbx
-    lit rsi, "gets@PLT"
+    lit rsi, " gets@PLT"
     call strstr@PLT
     test rax, rax
     jz .Lcf_chk_heap

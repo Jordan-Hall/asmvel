@@ -26,11 +26,11 @@ afn parse_nested_name, 256
     mov byte ptr [rcx + r12], 0
     lea rdi, [rip + sc_base]
     lea rsi, [rbx + r12 + 1]
-    call strcpy@PLT
+    call safe_strcpy
     jmp 2f
 1:  lea rdi, [rip + sc_base]
     mov rsi, rbx
-    call strcpy@PLT
+    call safe_strcpy
 2:  # Build sc_sym (replace '/' and '-' with '_') and sc_uri (lowercase) and sc_dot (replace '/' with '.')
     mov r12, rbx
     lea r13, [rip + sc_sym]
@@ -82,7 +82,7 @@ afn write_new_file, 528
     aret
 1:  mov rdi, rsp
     mov rsi, rbx
-    call strcpy@PLT
+    call safe_strcpy
     mov rdi, rsp
     mov esi, '/'
     call strrchr@PLT
@@ -263,7 +263,7 @@ afn cmd_make, 2048
     # Convert dots to slashes in sc_uri
     lea rdi, [rsp + 512]
     mov rsi, r12
-    call strcpy@PLT
+    call safe_strcpy
     lea rcx, [rsp + 512]
 31: mov al, [rcx]
     test al, al

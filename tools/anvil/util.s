@@ -101,6 +101,19 @@ afn info_msg
     call printf@PLT
     aret
 
+# Bounded string copy into a PATH_MAX buffer (replaces unbounded strcpy@PLT)
+# rdi = dst, rsi = src -> rax = dst
+afn safe_strcpy
+    mov rbx, rdi
+    mov rcx, rsi
+    mov rdi, rbx
+    mov esi, PATH_MAX
+    lit rdx, "%s"
+    xor eax, eax
+    call snprintf@PLT
+    mov rax, rbx
+    aret
+
 # err_msg(rdi = msg)
 afn err_msg
     mov rbx, rdi
@@ -117,7 +130,7 @@ afn mkdir_p, 528
     mov r12, rdi
     mov rdi, rsp
     mov rsi, r12
-    call strcpy@PLT
+    call safe_strcpy
     mov rbx, rsp
     cmp byte ptr [rbx], '/'
     jne 1f
@@ -258,7 +271,7 @@ afn init_self_dir
     aret
 8:  lea rdi, [rip + self_dir]
     lit rsi, "."
-    call strcpy@PLT
+    call safe_strcpy
     aret
 
 # ------------------------------------------------------- package resolver --

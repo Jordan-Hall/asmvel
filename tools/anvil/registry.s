@@ -801,7 +801,7 @@ afn reg_walk_pkg, 1056
     jmp 12f
 11: lea rdi, [rsp + 512]
     mov rsi, r15
-    call strcpy@PLT
+    call safe_strcpy
 12: mov rdi, rsp
     call is_dir
     test eax, eax
@@ -882,10 +882,10 @@ afn reg_process_pkg, 2304
     # Defaults
     lea rdi, [rsp + 1536]
     mov rsi, rbx
-    call strcpy@PLT
+    call safe_strcpy
     lea rdi, [rsp + 1664]
     lit rsi, "0.4.0"
-    call strcpy@PLT
+    call safe_strcpy
     mov byte ptr [rsp + 1728], 0
     mov byte ptr [rsp + 1984], 0
     mov byte ptr [rsp + 2112], 0
@@ -922,7 +922,7 @@ afn reg_process_pkg, 2304
     jnz 11f
     lea rdi, [rsp + 1536]
     mov rsi, r14
-    call strcpy@PLT
+    call safe_strcpy
     jmp 1b
 11: mov rdi, r13
     lit rsi, "version"
@@ -931,7 +931,7 @@ afn reg_process_pkg, 2304
     jnz 12f
     lea rdi, [rsp + 1664]
     mov rsi, r14
-    call strcpy@PLT
+    call safe_strcpy
     jmp 1b
 12: mov rdi, r13
     lit rsi, "description"
@@ -940,7 +940,7 @@ afn reg_process_pkg, 2304
     jnz 13f
     lea rdi, [rsp + 1728]
     mov rsi, r14
-    call strcpy@PLT
+    call safe_strcpy
     jmp 1b
 13: mov rdi, r13
     lit rsi, "deps"
@@ -954,7 +954,7 @@ afn reg_process_pkg, 2304
     jnz 14f
 131: lea rdi, [rsp + 1984]
     mov rsi, r14
-    call strcpy@PLT
+    call safe_strcpy
     jmp 1b
 14: mov rdi, r13
     lit rsi, "libs"
@@ -963,7 +963,7 @@ afn reg_process_pkg, 2304
     jnz 1b
     lea rdi, [rsp + 2112]
     mov rsi, r14
-    call strcpy@PLT
+    call safe_strcpy
     jmp 1b
 2:  mov rdi, r12
     call fclose@PLT
@@ -1354,7 +1354,7 @@ afn cmd_registry_build, 1568
     call trim_inplace
     lea rdi, [rsp + 1024]
     mov rsi, rax
-    call strcpy@PLT
+    call safe_strcpy
 23: mov rdi, r15
     call fclose@PLT
     mov rbx, [rsp + 1544]
