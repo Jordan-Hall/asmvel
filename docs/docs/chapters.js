@@ -96,8 +96,21 @@ $ ../../anvil serve</pre>
         </table>
       </div>
 
-      <h2 id="memory">Automatic Per-Request Memory</h2>
+      <h2 id="memory">Automatic Per-Request Memory &amp; Static Checker (<code>anvil check</code>)</h2>
       <p>You never have to call <code>malloc</code> or <code>free</code> in your controllers. Each request runs inside a fast bump arena — any string or buffer allocated with <code>av_alloc</code> or <code>av_sb_*</code> is wiped cleanly in one instruction as soon as the response finishes.</p>
+      <p>To help catch real native-assembly footguns before they crash or leak — with <strong>zero new syntax</strong> — run <code>anvil check</code> (best-effort static memory, stack, leak &amp; ABI analyzer; <em>not</em> a formal borrow checker like Rust):</p>
+      <div class="code-window">
+        <div class="code-tabs"><div class="code-tab-list"><button class="code-tab active" type="button">Static Safety Checker</button></div></div>
+        <pre class="code-body">$ anvil check --strict
+  Asmvel Static Memory, Leak &amp; ABI Checker (anvil check)
+  Best-effort native assembly analyzer (not a formal borrow checker)
+  ------------------------------------------------------------------
+  Checked 21 file(s): 0 error(s), 0 warning(s).
+
+# Checks MEM001 (unbalanced push/pop &amp; sub/add rsp), MEM002 (raw malloc without free),
+# MEM003 (unclosed SYS_open/SYS_socket), MEM004 (unbounded strcpy/strcat/sprintf/gets),
+# MEM005 (unchecked [rax] after nullable calls), ABI001 (callee-saved clobber), DSL001.</pre>
+      </div>
 
       <h2 id="zero-bloat">Tiny Dead-Stripped Binaries</h2>
       <p>Only the packages listed in <code>asmvel.packages</code> and the functions you actually call are linked into <code>build/app</code>. A typical API compiles to <strong>95–150 KiB</strong> and starts in under a millisecond.</p>`
@@ -113,6 +126,7 @@ $ ../../anvil serve</pre>
         <div class="code-tabs"><div class="code-tab-list"><button class="code-tab active" type="button">Core Workflow</button></div></div>
         <pre class="code-body">$ anvil new my-saas                  # scaffold a complete runnable app + unit tests
 $ anvil dev                          # watch .s / .av.html files and hot-reload server
+$ anvil check [--strict]             # static memory, stack, leak & ABI checker (.s)
 $ anvil doctor                       # check GNU as, ld, SQLite, OpenSSL &amp; cross-toolchains
 $ anvil build                        # dead-stripped release ELF into build/app
 $ anvil serve                        # start HTTP/1.1 + HTTP/2 (h2c) server

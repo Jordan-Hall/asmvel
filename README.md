@@ -61,6 +61,7 @@ Scaffold a full project with routes, a controller, and passing pure-assembly uni
 anvil doctor                     # verify as, ld, SQLite, OpenSSL & cross-compilers
 anvil new my-saas                # scaffolds asmvel.packages, routes/, controllers/ & tests/
 cd my-saas
+anvil check --strict             # static stack, leak, null-deref & ABI checker (best-effort, zero new syntax)
 anvil test:unit                  # 21 passed, 0 failed in 0 ms
 anvil dev                        # watches .s & .av.html files and hot-reloads on :8000
 ```
