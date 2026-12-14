@@ -2,7 +2,7 @@
   "name": "asmvel",
   "displayName": "Asmvel — Pure-Assembly Web Framework",
   "description": "Syntax highlighting, live memory/stack/ABI diagnostics (anvil check), hover docs for 820+ macros/symbols, and autocomplete for Asmvel x86-64/ARM64 assembly.",
-  "version": "0.8.0",
+  "version": "1.0.0",
   "publisher": "asmvel",
   "license": "MIT",
   "repository": {
