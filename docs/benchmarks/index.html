@@ -136,10 +136,12 @@
     </p>
     <div class="table-wrap">
       <table>
-        <thead><tr><th>Component</th><th>Configuration</th></tr></thead>
+        <thead><tr><th>Component</th><th>Configuration (Live From Latest CI Run)</th></tr></thead>
         <tbody>
-          <tr><td><strong>App Container Limit</strong></td><td><code>--cpus=1 --memory=4g</code> (matches Laravel Cloud <code>pro.m-1vcpu-4gb</code>)</td></tr>
-          <tr><td><strong>Database</strong></td><td>Dedicated <code>mysql:8.4</code> container (<code>--cpus=4 --memory=4g</code>, <code>--max-connections=500</code>, <code>--innodb-buffer-pool-size=512M</code>)</td></tr>
+          <tr><td><strong>Host Machine CPU</strong></td><td><code data-bench="host-cpu">Loading...</code> (<span data-bench="host-arch">x86_64</span>)</td></tr>
+          <tr><td><strong>Host RAM &amp; OS / Kernel</strong></td><td><span data-bench="host-ram">—</span> RAM &middot; <code data-bench="host-os">Linux</code> &middot; <code data-bench="host-docker">Docker</code></td></tr>
+          <tr><td><strong>App Container Limit</strong></td><td><code data-bench="host-limit">--cpus=1 --memory=4g</code> (matches Laravel Cloud <code>pro.m-1vcpu-4gb</code>)</td></tr>
+          <tr><td><strong>Database</strong></td><td>Dedicated <code>mysql:8.4</code> container (<code>--cpus=2 --memory=3g</code>, <code>--max-connections=500</code>, <code>--innodb-buffer-pool-size=512M</code>)</td></tr>
           <tr><td><strong>Traffic Mix (k6)</strong></td><td><strong>50%</strong> latest feed (<code>GET /api/v1/chirps</code>), <strong>20%</strong> next page, <strong>10%</strong> previous page, <strong>20%</strong> single chirp (<code>GET /api/v1/chirps/{id}</code>, 80/20 hot-ID skew)</td></tr>
           <tr><td><strong>Scoring Rule</strong></td><td>Non-overlapping 10-second windows scored via <a href="https://github.com/Jordan-Hall/asmvel/blob/master/benchmarks/scripts/analyze_k6.py" style="color:var(--red)"><code>analyze_k6.py</code></a>; winning ramp window must have <strong>0 HTTP failures</strong>; percentiles interpolated at <code>(n - 1) &times; p / 100</code>.</td></tr>
           <tr><td><strong>Edge Compression</strong></td><td>Neither Laravel Rust nor Laravel Go gzips natively (Cloud relies on edge gzip). For apples-to-apples comparison, all three ran behind the same <code>nginx</code> gzip proxy; Asmvel was also measured <strong>standalone with native RFC 1952 gzip and zero proxy</strong>.</td></tr>

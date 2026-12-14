@@ -315,10 +315,24 @@
     const rustRatio = (rust.binary_mib && edge.binary_mib) ? Math.round(rust.binary_mib / edge.binary_mib) : 295;
     const vsRust = (edge.peak_rps && rust.peak_rps) ? (edge.peak_rps / rust.peak_rps).toFixed(2) : '2.25';
     const vsGo = (edge.peak_rps && go.peak_rps) ? (edge.peak_rps / go.peak_rps).toFixed(2) : '4.08';
+    const env = j.environment || {};
+    const hostSummary = [
+      env.host_cpu,
+      env.host_ram_gib ? `${env.host_ram_gib} GiB RAM` : '',
+      env.host_os || '',
+      env.app_limit ? `container ${env.app_limit}` : ''
+    ].filter(Boolean).join(' · ');
     return {
-      'version': j.version || 'v0.6.0',
+      'version': j.version || 'v0.7.0',
       'source': j.source || '',
-      'host-cpu': (j.environment && j.environment.host_cpu) || '',
+      'host-cpu': env.host_cpu || '',
+      'host-ram': env.host_ram_gib ? `${env.host_ram_gib} GiB` : '—',
+      'host-os': [env.host_os, env.host_kernel].filter(Boolean).join(' / ') || 'Linux',
+      'host-arch': env.host_arch || 'x86_64',
+      'host-docker': env.docker_version || 'Docker',
+      'host-runner': env.runner || j.source || '',
+      'host-limit': env.app_limit || '--cpus=1 --memory=4g',
+      'host-summary': hostSummary,
       'updated-at': j.updated_at || '',
       'chirper-edge-rps': edge.peak_rps ? `${edge.peak_rps.toLocaleString('en-US')} RPS` : '8,328.8 RPS',
       'chirper-edge-rps-num': edge.peak_rps ? edge.peak_rps.toLocaleString('en-US') : '8,328.8',
@@ -333,7 +347,7 @@
       'arena-baseline-rps': base11.rps ? `${Math.round(base11.rps).toLocaleString('en-US')} RPS` : '78,415 RPS',
       'arena-baseline-ram': base11.ram_mib ? `HttpArena baseline11 (${base11.ram_mib} MiB RAM)` : 'HttpArena baseline11 (4.86 MiB RAM)',
       'grpc-rps': real.grpc_rps ? `${Math.round(real.grpc_rps).toLocaleString('en-US')} RPS` : '7,824 RPS',
-      'provenance': `${j.source || 'CI Benchmark'} · ${j.version || ''} · ${(j.environment && j.environment.host_cpu) || ''} · updated ${(j.updated_at || '').replace('T', ' ').replace('Z', ' UTC')}`
+      'provenance': `${j.source || 'CI Benchmark'} · ${j.version || ''} · ${hostSummary} · updated ${(j.updated_at || '').replace('T', ' ').replace('Z', ' UTC')}`
     };
   }
 
@@ -346,10 +360,15 @@
         el.textContent = tokens[key];
       }
     });
+    if (tokens.version) {
+      (root || document).querySelectorAll('.brand-ver').forEach(el => {
+        if (/^v\d+\./.test(el.textContent.trim())) el.textContent = tokens.version;
+      });
+    }
   };
 
   function initGlobalBenchHydration() {
-    const base = rootPrefix();
+    const base = getBasePath();
     window.ASMVEL_BENCH_PROMISE = fetch(`${base}benchmarks/results.json`)
       .then(r => r.ok ? r.json() : null)
       .then(data => {
