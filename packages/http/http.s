@@ -1628,6 +1628,127 @@ av_file:
 9:  pop rbx
     ret
 
+### Count uploaded files in a multipart request (rdi = field name C-string, or 0 for ALL uploaded files).
+### Returns rax = file count (0 if not multipart or none found).
+.globl av_file_count
+av_file_count:
+    push rbx
+    push r12
+    push r13
+    push r14
+    push r15
+    mov r12, rdi                      # field name or 0
+    cstr rdi, "Content-Type"
+    call av_header
+    test rax, rax
+    jz 8f
+    mov rdi, rax
+    mov rsi, rdx
+    cstr rdx, "multipart/form-data"
+    call av_starts_with
+    test eax, eax
+    jz 8f
+    call multipart_parse
+    xor r13d, r13d                    # field_len
+    test r12, r12
+    jz 0f
+    mov rdi, r12
+    call av_strlen
+    mov r13, rax
+0:  lea rbx, [rip + mp_parts]
+    xor r14d, r14d                    # loop index
+    xor r15d, r15d                    # match count
+1:  cmp r14, [rip + mp_n]
+    jae 7f
+    cmp qword ptr [rbx + PART_FILENAME + 8], 0
+    je 2f
+    test r12, r12
+    jz 15f
+    mov rdi, [rbx + PART_NAME]
+    mov rsi, [rbx + PART_NAME + 8]
+    mov rdx, r12
+    mov rcx, r13
+    call av_streq
+    test eax, eax
+    jz 2f
+15: inc r15
+2:  add rbx, PART_SIZE
+    inc r14
+    jmp 1b
+7:  mov rax, r15
+    jmp 9f
+8:  xor eax, eax
+9:  pop r15
+    pop r14
+    pop r13
+    pop r12
+    pop rbx
+    ret
+
+### Get the N-th uploaded file part in a multipart request (for multi-file uploads like photos[] / attachments[]).
+### rdi = field name C-string (or 0 for ALL uploaded files), rsi = 0-based index -> rax = PART_* ptr or 0.
+.globl av_file_at
+av_file_at:
+    push rbx
+    push r12
+    push r13
+    push r14
+    push r15
+    push rbp
+    sub rsp, 8
+    mov r12, rdi                      # field name or 0
+    mov rbp, rsi                      # target index
+    cstr rdi, "Content-Type"
+    call av_header
+    test rax, rax
+    jz 8f
+    mov rdi, rax
+    mov rsi, rdx
+    cstr rdx, "multipart/form-data"
+    call av_starts_with
+    test eax, eax
+    jz 8f
+    call multipart_parse
+    xor r13d, r13d
+    test r12, r12
+    jz 0f
+    mov rdi, r12
+    call av_strlen
+    mov r13, rax
+0:  lea rbx, [rip + mp_parts]
+    xor r14d, r14d                    # loop index
+    xor r15d, r15d                    # match index
+1:  cmp r14, [rip + mp_n]
+    jae 8f
+    cmp qword ptr [rbx + PART_FILENAME + 8], 0
+    je 2f
+    test r12, r12
+    jz 15f
+    mov rdi, [rbx + PART_NAME]
+    mov rsi, [rbx + PART_NAME + 8]
+    mov rdx, r12
+    mov rcx, r13
+    call av_streq
+    test eax, eax
+    jz 2f
+15: cmp r15, rbp
+    je 7f
+    inc r15
+2:  add rbx, PART_SIZE
+    inc r14
+    jmp 1b
+7:  mov rax, rbx
+    jmp 9f
+8:  xor eax, eax
+9:  add rsp, 8
+    pop rbp
+    pop r15
+    pop r14
+    pop r13
+    pop r12
+    pop rbx
+    ret
+
 # ------------------------------------------------------------ route params --
 .globl av_params_clear
 av_params_clear:

@@ -168,7 +168,12 @@ storage_disk_mode:
     push rbx
     push r12
     sub rsp, 8
-    cstr rdi, "FILESYSTEM_DISK"
+    mov rax, [rip + disk_active_ptr]
+    test rax, rax
+    jz 1f
+    mov rax, [rax + DISK_MODE]
+    jmp .Lsd_ret
+1:  cstr rdi, "FILESYSTEM_DISK"
     call av_env
     test rdx, rdx
     jz .Lsd_pub
@@ -211,12 +216,237 @@ storage_disk_mode:
 
 # In-memory virtual filesystem (FILESYSTEM_DISK=memory, 64 slots)
 .equ MEMFS_SLOTS, 64
+# Dynamic multi-disk registry (zero .env lock-in! 16 named local/public/memory/s3/R2 disks)
+.equ DISK_MAX,      16
+.equ DISK_NAME,     0                 # char[64]
+.equ DISK_MODE,     64                # qword (0=public, 1=local, 2=s3, 3=memory)
+.equ DISK_ROOT,     72                # char[128] (local root path or S3 bucket name)
+.equ DISK_ENDPOINT, 200               # char[192] (custom S3/R2/MinIO endpoint)
+.equ DISK_REGION,   392               # char[64]  (S3 region, default us-east-1)
+.equ DISK_KEY,      456               # char[128] (AWS_ACCESS_KEY_ID)
+.equ DISK_SECRET,   584               # char[184] (AWS_SECRET_ACCESS_KEY)
+.equ DISK_SIZE,     768
+
 .pushsection .bss
-.balign 8
-memfs_tab: .skip MEMFS_SLOTS * 32     # key_p, key_l, val_p, val_l
+.balign 16
+memfs_tab:       .skip MEMFS_SLOTS * 32     # key_p, key_l, val_p, val_l
+disk_tab:        .skip DISK_MAX * DISK_SIZE
+disk_count:      .skip 8
+disk_active_ptr: .skip 8
 .popsection
 
-# (rax,rdx) = "<root>/<rel>" as a C string (respects FILESYSTEM_ROOT & FILESYSTEM_DISK=local|public)
+# Internal helpers for named disk table
+disk_strcpy:
+    test rdx, rdx
+    jz 9f
+    dec rdx
+1:  test rdx, rdx
+    jz 2f
+    mov al, [rsi]
+    mov [rdi], al
+    test al, al
+    jz 9f
+    inc rdi
+    inc rsi
+    dec rdx
+    jmp 1b
+2:  mov byte ptr [rdi], 0
+9:  ret
+
+disk_streq:
+1:  mov al, [rdi]
+    cmp al, [rsi]
+    jne 2f
+    test al, al
+    jz 3f
+    inc rdi
+    inc rsi
+    jmp 1b
+2:  xor eax, eax
+    ret
+3:  mov eax, 1
+    ret
+
+disk_find:
+    push rbx
+    push r12
+    mov r12, rdi
+    xor rbx, rbx
+1:  cmp rbx, [rip + disk_count]
+    jae 8f
+    imul rax, rbx, DISK_SIZE
+    lea rdi, [rip + disk_tab]
+    add rdi, rax
+    mov rsi, r12
+    call disk_streq
+    test eax, eax
+    jnz 2f
+    inc rbx
+    jmp 1b
+2:  imul rcx, rbx, DISK_SIZE
+    lea rax, [rip + disk_tab]
+    add rax, rcx
+    jmp 9f
+8:  xor eax, eax
+9:  pop r12
+    pop rbx
+    ret
+
+### Register (or update) a named storage disk at runtime without .env.
+### rdi = name ("invoices", "tenant_r2", "tmp_mem"), rsi = driver ("local"|"public"|"s3"|"memory"),
+### rdx = root directory path (for local/public) or bucket name (for s3) -> rax = 0 ok / -1 full.
+.globl av_storage_register_disk
+av_storage_register_disk:
+    push rbx
+    push r12
+    push r13
+    push r14
+    sub rsp, 8
+    mov r12, rdi                      # name
+    mov r13, rsi                      # driver
+    mov r14, rdx                      # root_or_bucket
+    mov rdi, r12
+    call disk_find
+    test rax, rax
+    jnz 1f
+    mov rax, [rip + disk_count]
+    cmp rax, DISK_MAX
+    jae 8f
+    inc qword ptr [rip + disk_count]
+    imul rcx, rax, DISK_SIZE
+    lea rax, [rip + disk_tab]
+    add rax, rcx
+1:  mov rbx, rax
+    lea rdi, [rbx + DISK_NAME]
+    mov rsi, r12
+    mov edx, 64
+    call disk_strcpy
+    mov qword ptr [rbx + DISK_MODE], 0
+    mov rdi, r13
+    cstr rsi, "local"
+    call disk_streq
+    test eax, eax
+    jz 21f
+    mov qword ptr [rbx + DISK_MODE], 1
+    jmp 25f
+21: mov rdi, r13
+    cstr rsi, "s3"
+    call disk_streq
+    test eax, eax
+    jz 22f
+    mov qword ptr [rbx + DISK_MODE], 2
+    jmp 25f
+22: mov rdi, r13
+    cstr rsi, "memory"
+    call disk_streq
+    test eax, eax
+    jz 25f
+    mov qword ptr [rbx + DISK_MODE], 3
+25: mov byte ptr [rbx + DISK_ROOT], 0
+    test r14, r14
+    jz 26f
+    lea rdi, [rbx + DISK_ROOT]
+    mov rsi, r14
+    mov edx, 128
+    call disk_strcpy
+26: lea rdi, [rbx + DISK_REGION]
+    cstr rsi, "us-east-1"
+    mov edx, 64
+    call disk_strcpy
+    xor eax, eax
+    jmp 9f
+8:  mov rax, -1
+9:  add rsp, 8
+    pop r14
+    pop r13
+    pop r12
+    pop rbx
+    ret
+
+### Configure custom S3 / Cloudflare R2 / MinIO endpoint & credentials on a named disk (no .env!).
+### rdi = disk name, rsi = endpoint (or 0 for AWS), rdx = region (or 0), rcx = access_key, r8 = secret_key
+.globl av_storage_disk_s3_config
+av_storage_disk_s3_config:
+    push rbx
+    push r12
+    push r13
+    push r14
+    push r15
+    mov r12, rsi                      # endpoint
+    mov r13, rdx                      # region
+    mov r14, rcx                      # access_key
+    mov r15, r8                       # secret_key
+    call disk_find
+    test rax, rax
+    jz 8f
+    mov rbx, rax
+    mov byte ptr [rbx + DISK_ENDPOINT], 0
+    test r12, r12
+    jz 1f
+    lea rdi, [rbx + DISK_ENDPOINT]
+    mov rsi, r12
+    mov edx, 192
+    call disk_strcpy
+1:  test r13, r13
+    jz 2f
+    lea rdi, [rbx + DISK_REGION]
+    mov rsi, r13
+    mov edx, 64
+    call disk_strcpy
+2:  test r14, r14
+    jz 3f
+    lea rdi, [rbx + DISK_KEY]
+    mov rsi, r14
+    mov edx, 128
+    call disk_strcpy
+3:  test r15, r15
+    jz 4f
+    lea rdi, [rbx + DISK_SECRET]
+    mov rsi, r15
+    mov edx, 184
+    call disk_strcpy
+4:  xor eax, eax
+    jmp 9f
+8:  mov rax, -1
+9:  pop r15
+    pop r14
+    pop r13
+    pop r12
+    pop rbx
+    ret
+
+### Switch active storage disk by registered name (or "default" for .env) -> rax = 0 ok / -1 not found.
+.globl av_storage_use_disk
+av_storage_use_disk:
+    push rbx
+    mov rbx, rdi
+    cstr rsi, "default"
+    call disk_streq
+    test eax, eax
+    jz 1f
+    mov qword ptr [rip + disk_active_ptr], 0
+    xor eax, eax
+    pop rbx
+    ret
+1:  mov rdi, rbx
+    call disk_find
+    test rax, rax
+    jz 8f
+    mov [rip + disk_active_ptr], rax
+    xor eax, eax
+    pop rbx
+    ret
+8:  mov rax, -1
+    pop rbx
+    ret
+
+### Return pointer to active registered disk struct, or 0 when using .env default.
+.globl av_storage_active_disk
+av_storage_active_disk:
+    mov rax, [rip + disk_active_ptr]
+    ret
+
+# (rax,rdx) = "<root>/<rel>" as a C string (respects active registered disk, FILESYSTEM_ROOT & FILESYSTEM_DISK)
 disk_path:
     push rbx
     push r12
@@ -224,7 +454,17 @@ disk_path:
     mov rbx, rdi
     mov r12, rsi
     call av_sb_reset
-    cstr rdi, "FILESYSTEM_ROOT"
+    mov rax, [rip + disk_active_ptr]
+    test rax, rax
+    jz 0f
+    lea rdi, [rax + DISK_ROOT]
+    cmp byte ptr [rdi], 0
+    je 0f
+    call av_sb_cstr
+    mov dil, '/'
+    call av_sb_char
+    jmp 3f
+0:  cstr rdi, "FILESYSTEM_ROOT"
     call av_env
     test rdx, rdx
     jz 1f

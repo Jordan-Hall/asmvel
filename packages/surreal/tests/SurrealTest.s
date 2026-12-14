@@ -57,11 +57,23 @@ test_fn test_pkg_surreal_graph_vector
     assert_contains r12, r13, "search::score(1)", "FTS query must include BM25 score"
     assert_contains r12, r13, "@1@ 'assembly'", "FTS query must use SurrealDB @@ operator"
 
-    # 4) Namespace & auth token setters
+    # 4) Namespace & auth token setters + dynamic multi-connection registry (no .env!)
     surreal_use "prod", "analytics"
     cstr rdi, "eyJhbGciOiJIUzI1NiJ9.test"
     call av_surreal_authenticate
     assert_eq rax, 0, "av_surreal_authenticate must return 0"
     call av_surreal_invalidate
     assert_eq rax, 0, "av_surreal_invalidate must return 0"
+
+    surreal_register "tenant_eu", "https://eu.surreal.cloud:443", "acme_eu", "prod", "tok_eu"
+    assert_eq rax, 0, "surreal_register tenant_eu must succeed"
+    surreal_register "tenant_us", "http://127.0.0.1:8000", "acme_us", "prod", "tok_us"
+    assert_eq rax, 0, "surreal_register tenant_us must succeed"
+    surreal_use_conn "tenant_eu"
+    assert_eq rax, 0, "surreal_use_conn tenant_eu must succeed"
+    surreal_use_conn "tenant_us"
+    assert_eq rax, 0, "surreal_use_conn tenant_us must succeed"
+    cstr rdi, "nonexistent_conn"
+    call av_surreal_use_conn
+    assert_eq rax, -1, "unknown SurrealDB connection must return -1"
 end_fn

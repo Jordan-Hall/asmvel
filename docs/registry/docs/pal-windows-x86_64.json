@@ -7,7 +7,7 @@
   "depends": ["pal"],
   "libs": [],
   "files": ["pal.s", "runtime.s"],
-  "lines": 448,
+  "lines": 572,
   "symbol_count": 19,
   "macro_count": 0,
   "command_count": 0,
@@ -33,7 +33,7 @@
     {"name": "av_pal_clock_ns", "doc": "av_pal_clock_ns() -> rax = monotonic nanoseconds (GetTickCount64 * 1e6)", "file": "packages/pal-windows-x86_64/pal.s", "line": 151},
     {"name": "av_pal_poll_wait", "doc": "av_pal_poll_wait(rcx=WSAPOLLFD*, edx=nfds, r8d=timeout_ms) -> eax", "file": "packages/pal-windows-x86_64/pal.s", "line": 160},
     {"name": "av_pal_gpu_probe", "doc": "av_pal_gpu_probe() -> eax: 1=NVIDIA CUDA, 2=AMD ROCm/HIP, 6=DirectX 12/DirectML, 0=CPU SIMD", "file": "packages/pal-windows-x86_64/pal.s", "line": 168},
-    {"name": "main", "doc": "", "file": "packages/pal-windows-x86_64/runtime.s", "line": 80}
+    {"name": "main", "doc": "", "file": "packages/pal-windows-x86_64/runtime.s", "line": 142}
   ],
   "macros": [
 

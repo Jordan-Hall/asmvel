@@ -15,6 +15,13 @@
 .weak av_tls_read
 .weak av_tls_write_all
 .weak av_tls_close
+.weak av_storage_active_disk
+
+.equ DISK_ROOT_OFF,     72
+.equ DISK_ENDPOINT_OFF, 200
+.equ DISK_REGION_OFF,   392
+.equ DISK_KEY_OFF,      456
+.equ DISK_SECRET_OFF,   584
 
 .equ S3_RX_CAP, 4*1024*1024
 
@@ -100,7 +107,34 @@ s3_request:
     mov qword ptr [rsp + 384], -1
     mov qword ptr [rsp + 392], 0
 
-    # 1) Read AWS credentials & config
+    # 1) Read S3 credentials & config (active registered disk wins over .env!)
+    lea rax, [rip + av_storage_active_disk]
+    test rax, rax
+    jz .Ls3_from_env
+    call rax
+    test rax, rax
+    jz .Ls3_from_env
+    mov r15, rax                      # active disk struct
+    lea rax, [r15 + DISK_KEY_OFF]
+    mov [rsp + 88], rax
+    lea rax, [r15 + DISK_SECRET_OFF]
+    mov [rsp + 96], rax
+    lea rax, [r15 + DISK_REGION_OFF]
+    mov [rsp + 80], rax
+    lea r12, [r15 + DISK_ROOT_OFF]    # bucket C str
+    cmp byte ptr [r12], 0
+    je .Ls3_err
+    lea rax, [r15 + DISK_ENDPOINT_OFF]
+    cmp byte ptr [rax], 0
+    je .Ls3_default_aws
+    mov rdi, rax
+    push rax
+    call av_strlen
+    mov rdx, rax
+    pop rax
+    jmp .Ls3_custom_ep
+
+.Ls3_from_env:
     cstr rdi, "AWS_ACCESS_KEY_ID"
     cstr rsi, ""
     call av_env_or
@@ -125,6 +159,7 @@ s3_request:
     call av_env
     test rdx, rdx
     jnz .Ls3_custom_ep
+.Ls3_default_aws:
     # Default: https://<bucket>.s3.<region>.amazonaws.com:443  URI=/<rel>
     mov qword ptr [rsp + 40], 1       # use_tls = 1
     cstr rax, "443"

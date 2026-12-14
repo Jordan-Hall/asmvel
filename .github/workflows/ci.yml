@@ -90,13 +90,19 @@ jobs:
           aarch64-linux-gnu-gcc -no-pie -Wl,-s tools/anvil/targets/linux-aarch64/anvil.s -o /tmp/anvil-aarch64
           ./anvil build --target=linux-aarch64
           file /tmp/anvil-aarch64 build/linux-aarch64/app
-          PORT=18081 qemu-aarch64 build/linux-aarch64/app &
+          PORT=18081 APP_WORKERS=2 qemu-aarch64 build/linux-aarch64/app &
           PID=$!
           sleep 1
           curl -fsS http://127.0.0.1:18081/up http://127.0.0.1:18081/api/health http://127.0.0.1:18081/metrics | tee /dev/stderr | grep -q '"target":"linux-aarch64"'
           curl -fsS -X POST -d '{"hi":1}' http://127.0.0.1:18081/api/echo | grep -q '"echo":true'
+          curl -fsS http://127.0.0.1:18081/api/items | grep -q '"tier":"production"'
+          test "$(curl -s -o /dev/null -w '%{http_code}' -X POST -d '{}' http://127.0.0.1:18081/api/items)" = "201"
+          curl -fsS -X PUT -d '{}' http://127.0.0.1:18081/api/items | grep -q '"updated":true'
+          curl -fsS -X DELETE http://127.0.0.1:18081/api/items | grep -q '"deleted":true'
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:18081/api/secure)" = "401"
+          curl -fsS -H "Authorization: Bearer prod-token" http://127.0.0.1:18081/api/secure | grep -q '"authenticated":true'
           test "$(curl -s -o /dev/null -w '%{http_code}' -X OPTIONS http://127.0.0.1:18081/api/echo)" = "204"
-          kill "$PID" || true
+          kill "$PID" || true; pkill -P "$PID" || true
       - name: Build & run LIVE pure-assembly linux-riscv64 HTTP/1.1 Keep-Alive runtime via anvil --target
         run: |
           riscv64-linux-gnu-gcc -no-pie -Wl,-s tools/anvil/targets/linux-riscv64/anvil.s -o /tmp/anvil-riscv64
@@ -176,12 +182,16 @@ jobs:
           ./anvil-arm64 target:list
           ./anvil-arm64 skill:list
           ./anvil-arm64 doc core | head -n 5
-          PORT=18083 ./asmvel-macos-arm64 &
+          PORT=18083 APP_WORKERS=2 ./asmvel-macos-arm64 &
           PID=$!
           sleep 1
           curl -fsS http://127.0.0.1:18083/up http://127.0.0.1:18083/api/health http://127.0.0.1:18083/metrics | tee /dev/stderr | grep -q '"target":"macos-arm64"'
           curl -fsS -X POST -d '{"hi":1}' http://127.0.0.1:18083/api/echo | grep -q '"echo":true'
-          kill "$PID" || true
+          curl -fsS http://127.0.0.1:18083/api/items | grep -q '"tier":"production"'
+          test "$(curl -s -o /dev/null -w '%{http_code}' -X POST -d '{}' http://127.0.0.1:18083/api/items)" = "201"
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:18083/api/secure)" = "401"
+          curl -fsS -H "Authorization: Bearer prod-token" http://127.0.0.1:18083/api/secure | grep -q '"authenticated":true'
+          kill "$PID" || true; pkill -P "$PID" || true
 
   windows:
     name: Windows x86-64 (PE-COFF PAL + Native anvil.exe)
@@ -204,4 +214,8 @@ jobs:
           sleep 1
           curl -fsS http://127.0.0.1:18084/up http://127.0.0.1:18084/api/health http://127.0.0.1:18084/metrics | grep -q '"target":"windows-x86_64"'
           curl -fsS -X POST -d '{"hi":1}' http://127.0.0.1:18084/api/echo | grep -q '"echo":true'
+          curl -fsS http://127.0.0.1:18084/api/items | grep -q '"tier":"production"'
+          test "$(curl -s -o /dev/null -w '%{http_code}' -X POST -d '{}' http://127.0.0.1:18084/api/items)" = "201"
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:18084/api/secure)" = "401"
+          curl -fsS -H "Authorization: Bearer prod-token" http://127.0.0.1:18084/api/secure | grep -q '"authenticated":true'
           kill "$PID" || true

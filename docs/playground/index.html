@@ -1,0 +1,708 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Assembly &rarr; WebAssembly Standalone Playground — Asmvel</title>
+<meta name="description" content="Write any x86-64 Linux assembly code and compile it directly into a real WebAssembly 1.0 binary (.wasm) that runs natively in your browser with Linux syscalls.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Geist+Mono:wght@400;500;600;700&family=Geist:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/site.css">
+<style>
+.pg-wrap { max-width: 1380px; margin: 0 auto; padding: 24px 20px 64px; }
+.pg-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin-bottom: 20px; }
+.pg-head h1 { margin: 4px 0 6px; font-size: clamp(1.55rem, 2.8vw, 2.1rem); letter-spacing: -0.04em; line-height: 1.1; }
+.pg-head p { margin: 0; color: var(--fg-muted); font-size: 14.5px; max-width: 68ch; }
+.pg-toolbar {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+  padding: 12px 14px; border: 1px solid var(--border); border-radius: 12px 12px 0 0;
+  background: var(--bg-canvas);
+}
+.pg-toolbar-group { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.pg-select {
+  padding: 7px 10px; border-radius: 7px; border: 1px solid var(--border-strong);
+  background: var(--bg); color: var(--fg); font: 500 13px/1.2 var(--sans); cursor: pointer;
+}
+.pg-grid {
+  display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
+  border: 1px solid var(--border); border-top: 0; border-radius: 0 0 12px 12px;
+  overflow: hidden; background: var(--bg-card); min-height: 540px;
+}
+.pg-left { display: flex; flex-direction: column; border-right: 1px solid var(--border); min-width: 0; }
+.pg-editor {
+  flex: 1; width: 100%; min-height: 410px; resize: vertical;
+  padding: 16px 18px; border: 0; outline: none;
+  background: #09090d; color: #f4f4f5;
+  font: 13px/1.62 var(--mono); tab-size: 4;
+}
+.pg-stdin-bar {
+  display: flex; align-items: center; gap: 10px; padding: 10px 14px;
+  border-top: 1px solid var(--border); background: var(--bg-canvas);
+}
+.pg-stdin-bar label { font: 600 11.5px/1 var(--mono); color: var(--fg-muted); white-space: nowrap; }
+.pg-stdin-bar input {
+  flex: 1; min-width: 0; padding: 7px 10px; border-radius: 6px;
+  border: 1px solid var(--border); background: var(--bg); color: var(--fg);
+  font: 13px/1.3 var(--mono); outline: none;
+}
+.pg-stdin-bar input:focus { border-color: var(--red); }
+
+.pg-right { display: flex; flex-direction: column; min-width: 0; background: #0c0c11; color: #f4f4f5; }
+.pg-tabs {
+  display: flex; align-items: center; gap: 2px; padding: 8px 10px;
+  border-bottom: 1px solid rgba(255,255,255,0.08); background: #101016; overflow-x: auto;
+}
+.pg-tab {
+  background: none; border: 0; padding: 6px 11px; border-radius: 6px;
+  color: #a1a1aa; font: 500 12px/1 var(--mono); cursor: pointer; white-space: nowrap;
+}
+.pg-tab:hover { color: #fafafa; background: rgba(255,255,255,0.05); }
+.pg-tab.active { color: #fff; background: rgba(255,59,47,0.18); box-shadow: inset 0 0 0 1px rgba(255,59,47,0.45); }
+.pg-pane { display: none; flex: 1; padding: 16px 18px; overflow: auto; font: 12.5px/1.6 var(--mono); }
+.pg-pane.active { display: block; }
+.pg-term-out { margin: 0; white-space: pre-wrap; color: #6ee7b7; min-height: 200px; }
+.pg-term-err { margin: 12px 0 0; white-space: pre-wrap; color: #fca5a5; }
+.pg-stats {
+  display: flex; flex-wrap: wrap; gap: 10px 18px; padding: 11px 16px;
+  border-top: 1px solid rgba(255,255,255,0.08); background: #09090d;
+  font: 11.5px/1.4 var(--mono); color: #a1a1aa;
+}
+.pg-stats strong { color: #fafafa; }
+.pg-stats .ok { color: #4ade80; }
+.pg-stats .bad { color: #f87171; }
+.reg-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.reg-cell {
+  display: flex; justify-content: space-between; gap: 8px; padding: 8px 10px;
+  border-radius: 6px; background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.07);
+  font-size: 12px;
+}
+.reg-cell .rn { color: #7dd3fc; font-weight: 600; }
+.reg-cell .rv { color: #fde68a; }
+.pg-cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; margin-top: 24px; }
+.pg-card { padding: 18px 20px; border-radius: 10px; border: 1px solid var(--border); background: var(--bg-card); }
+.pg-card h3 { margin: 0 0 6px; font-size: 15px; font-weight: 600; }
+.pg-card p { margin: 0; font-size: 13.5px; color: var(--fg-muted); line-height: 1.55; }
+@media (max-width: 960px) {
+  .pg-grid { grid-template-columns: 1fr; }
+  .pg-left { border-right: 0; border-bottom: 1px solid var(--border); }
+  .pg-cards { grid-template-columns: 1fr; }
+}
+</style>
+
+<!-- ASMVEL_SEO_START -->
+<link rel="canonical" href="https://jordan-hall.github.io/asmvel/playground/">
+<meta name="robots" content="index, follow">
+<meta name="theme-color" content="#09090b">
+<link rel="icon" type="image/svg+xml" href="../assets/favicon.svg">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Asmvel">
+<meta property="og:title" content="Standalone x86-64 Assembly -> WebAssembly Playground — Asmvel">
+<meta property="og:description" content="Write any x86-64 Linux assembly program and compile it directly into a valid WebAssembly 1.0 binary (.wasm) running natively in your browser.">
+<meta property="og:url" content="https://jordan-hall.github.io/asmvel/playground/">
+<meta property="og:image" content="https://jordan-hall.github.io/asmvel/assets/og-card.png">
+<!-- ASMVEL_SEO_END -->
+</head>
+<body>
+
+<header class="topbar">
+  <div class="topbar-inner">
+    <a class="brand" href="../">
+      <span class="brand-mark accent"><svg width="13" height="13" viewBox="0 0 16 16" fill="none"><path d="M2 5h12l-2 4H6l-1.5 3H13v2H3v-2l1.5-3L2 5z" fill="currentColor"/></svg></span>
+      <span>Asmvel</span>
+      <span class="brand-ver">v0.6.0</span>
+    </a>
+    <nav class="topnav">
+      <a href="../">Overview</a>
+      <a href="../learn/">Learn</a>
+      <a class="active" href="./">Playground</a>
+      <a href="../docs/">Docs</a>
+      <a href="../benchmarks/">Benchmarks</a>
+      <a href="../packages/">Packages</a>
+      <a href="../skills/">AI &amp; Skills</a>
+    </nav>
+    <div class="top-actions">
+      <button class="btn-ghost" id="themeBtn" type="button">Light</button>
+      <a class="btn-ghost" href="https://github.com/Jordan-Hall/asmvel" target="_blank" rel="noopener">GitHub</a>
+    </div>
+  </div>
+</header>
+
+<main class="pg-wrap">
+  <div class="pg-head">
+    <div>
+      <div class="sec-kicker">Standalone Compiler &middot; Zero Server &middot; Real WebAssembly 1.0</div>
+      <h1>x86-64 Assembly &rarr; WebAssembly Sandbox</h1>
+      <p>Write any x86-64 Linux assembly program (<code>.text</code>, <code>.rodata</code>, <code>.bss</code>, <code>call</code>/<code>ret</code>, stack, and real Linux syscalls) and compile it live into a verified <code>.wasm</code> 1.0 binary running natively in your browser&mdash;or export a single-file offline HTML app.</p>
+    </div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap">
+      <a class="btn-outline" href="asm2wasm.js" download="asm2wasm.js">Download asm2wasm.js</a>
+      <a class="btn-outline" href="../learn/">10-Lesson Course &rarr;</a>
+    </div>
+  </div>
+
+  <div class="pg-toolbar">
+    <div class="pg-toolbar-group">
+      <select class="pg-select" id="presetSel" aria-label="Choose assembly example">
+        <option value="hello">1. Hello Linux Syscall (SYS_write + SYS_exit)</option>
+        <option value="fib">2. Recursive Fibonacci(10) + Stack Frames</option>
+        <option value="stdin">3. Interactive Stdin Uppercase Filter (SYS_read)</option>
+        <option value="uname">4. Linux Kernel SYS_uname + SYS_getpid + SYS_getrandom</option>
+        <option value="brk">5. Dynamic Heap Allocation (SYS_brk) &amp; Reverse</option>
+        <option value="http">6. Pure x86-64 HTTP/1.1 JSON Response Emitter</option>
+      </select>
+      <button class="btn-primary" id="runBtn" type="button" style="padding:7px 16px;font-size:13px">&#9654; Compile &amp; Run in Wasm</button>
+    </div>
+    <div class="pg-toolbar-group">
+      <button class="btn-ghost" id="dlWasmBtn" type="button">Download .wasm</button>
+      <button class="btn-ghost" id="dlHtmlBtn" type="button">Export Standalone .html</button>
+      <button class="btn-ghost" id="shareBtn" type="button">Copy Share Link</button>
+    </div>
+  </div>
+
+  <div class="pg-grid">
+    <div class="pg-left">
+      <textarea id="codeEditor" class="pg-editor" spellcheck="false" aria-label="x86-64 Assembly Source Editor"></textarea>
+      <div class="pg-stdin-bar">
+        <label for="stdinInput">STDIN (fd 0)</label>
+        <input id="stdinInput" type="text" value="Hello from the browser! Asmvel compiles x86-64 straight to WebAssembly." placeholder="Input bytes read by Linux SYS_read (rax=0, rdi=0)...">
+      </div>
+    </div>
+
+    <div class="pg-right">
+      <div class="pg-tabs" role="tablist">
+        <button class="pg-tab active" data-tab="out" type="button">Terminal</button>
+        <button class="pg-tab" data-tab="regs" type="button">Registers (16)</button>
+        <button class="pg-tab" data-tab="mem" type="button">RAM Hex</button>
+        <button class="pg-tab" data-tab="wat" type="button">WAT</button>
+        <button class="pg-tab" data-tab="hex" type="button">.wasm Bytes</button>
+      </div>
+
+      <div class="pg-pane active" id="pane-out">
+        <pre class="pg-term-out" id="termOut"></pre>
+        <pre class="pg-term-err" id="termErr"></pre>
+      </div>
+
+      <div class="pg-pane" id="pane-regs">
+        <div class="reg-grid" id="regGrid"></div>
+      </div>
+
+      <div class="pg-pane" id="pane-mem">
+        <pre id="memDump" style="margin:0;color:#d4d4d8;white-space:pre"></pre>
+      </div>
+
+      <div class="pg-pane" id="pane-wat">
+        <pre id="watView" style="margin:0;color:#93c5fd;white-space:pre-wrap"></pre>
+      </div>
+
+      <div class="pg-pane" id="pane-hex">
+        <pre id="hexView" style="margin:0;color:#fde68a;white-space:pre-wrap"></pre>
+      </div>
+
+      <div class="pg-stats" id="pgStats">
+        <span>Status: <strong id="stValid">Ready</strong></span>
+        <span>Wasm: <strong id="stSize">0 B</strong></span>
+        <span>Exit: <strong id="stExit">0</strong></span>
+        <span>Steps: <strong id="stSteps">0</strong></span>
+        <span>JIT Time: <strong id="stTime">0.0 ms</strong></span>
+      </div>
+    </div>
+  </div>
+
+  <div class="pg-cards">
+    <div class="pg-card">
+      <h3>Real WebAssembly 1.0 Binary</h3>
+      <p>Every compile generates genuine <code>\0asm\x01\0\0\0</code> bytecode verified by <code>WebAssembly.validate()</code> and executed inside your browser&rsquo;s native Wasm JIT—zero server round-trip.</p>
+    </div>
+    <div class="pg-card">
+      <h3>Linux x86-64 Syscall Bridge</h3>
+      <p>Supports <code>SYS_read (0)</code>, <code>SYS_write (1)</code>, <code>SYS_open (2)</code>, <code>SYS_brk (12)</code>, <code>SYS_getpid (39)</code>, <code>SYS_exit (60)</code>, <code>SYS_uname (63)</code>, <code>SYS_clock_gettime (228)</code>, and <code>SYS_getrandom (318)</code>.</p>
+    </div>
+    <div class="pg-card">
+      <h3>Embed Anywhere (Zero Dependencies)</h3>
+      <p>Include standalone <code>asm2wasm.js</code> in any web app, Node.js, Bun, or Deno project, or click <strong>Export Standalone .html</strong> to bundle your assembly into a single offline webpage.</p>
+    </div>
+  </div>
+</main>
+
+<footer>
+  <div class="footer-bottom" style="margin-top:0;padding-top:0;border-top:0">
+    <span><strong>Asmvel v0.6.0</strong> &middot; Standalone x86-64 &rarr; WebAssembly 1.0 Compiler</span>
+    <span style="display:flex;gap:16px"><a href="../">Overview</a><a href="../learn/">Learn</a><a href="../docs/">Docs</a><a href="../packages/">Packages</a></span>
+  </div>
+</footer>
+
+<script src="../assets/site.js"></script>
+<script src="asm2wasm.js"></script>
+<script>
+const PRESETS = {
+  hello: `# Standard Linux x86-64 assembly compiled directly to WebAssembly 1.0
+.section .rodata
+msg:
+    .ascii "Hello from standalone x86-64 -> WebAssembly 1.0!\\n"
+    .ascii "Zero servers. Zero C. Real Linux syscalls in your browser.\\n"
+msg_end:
+.equ msg_len, msg_end - msg
+
+.text
+.globl _start
+_start:
+    # write(fd=1, buf=msg, len=msg_len)
+    mov rax, 1
+    mov rdi, 1
+    lea rsi, [rip + msg]
+    mov rdx, msg_len
+    syscall
+
+    # exit(0)
+    mov rax, 60
+    xor rdi, rdi
+    syscall`,
+
+  fib: `# Recursive Fibonacci(10) = 55 using real call/ret & stack frames
+.section .rodata
+hdr: .ascii "Fibonacci(10) = "
+nl:  .ascii "\\n"
+.bss
+digits: .skip 32
+
+.text
+.globl _start
+_start:
+    mov rax, 1
+    mov rdi, 1
+    lea rsi, [rip + hdr]
+    mov rdx, 16
+    syscall
+
+    mov rdi, 10
+    call fib                # rax = 55
+    mov r12, rax            # save result as exit code too
+    mov rdi, rax
+    call print_u64
+
+    mov rax, 1
+    mov rdi, 1
+    lea rsi, [rip + nl]
+    mov rdx, 1
+    syscall
+
+    mov rax, 60
+    mov rdi, r12
+    syscall
+
+fib:
+    cmp rdi, 1
+    jle .base
+    push rdi
+    dec rdi
+    call fib
+    pop rdi
+    push rax
+    sub rdi, 2
+    call fib
+    pop rbx
+    add rax, rbx
+    ret
+.base:
+    mov rax, rdi
+    ret
+
+# Convert unsigned integer in rdi to ASCII and write(1, ...)
+print_u64:
+    lea r8, [rip + digits + 31]
+    mov r9, r8
+    mov rax, rdi
+    mov r10, 10
+.p_loop:
+    xor rdx, rdx
+    div r10
+    add dl, 48
+    dec r8
+    mov byte ptr [r8], dl
+    test rax, rax
+    jnz .p_loop
+    mov rax, 1
+    mov rdi, 1
+    mov rsi, r8
+    mov rdx, r9
+    sub rdx, r8
+    syscall
+    ret`,
+
+  stdin: `# Interactive Linux SYS_read(0, buf, 256) -> Uppercase -> SYS_write(1)
+# Edit the STDIN box below and click Compile & Run!
+.section .rodata
+prefix: .ascii "UPPERCASE STDIN: "
+nl:     .ascii "\\n"
+.bss
+buf:    .skip 256
+
+.text
+.globl _start
+_start:
+    mov rax, 0              # SYS_read
+    mov rdi, 0              # stdin
+    lea rsi, [rip + buf]
+    mov rdx, 256
+    syscall
+    mov r12, rax            # bytes read
+
+    xor rcx, rcx
+.up_loop:
+    cmp rcx, r12
+    jge .done
+    movzx rax, byte ptr [rsi + rcx]
+    cmp rax, 'a'
+    jl .skip
+    cmp rax, 'z'
+    jg .skip
+    sub rax, 32
+    mov byte ptr [rsi + rcx], al
+.skip:
+    inc rcx
+    jmp .up_loop
+
+.done:
+    mov rax, 1
+    mov rdi, 1
+    lea rsi, [rip + prefix]
+    mov rdx, 17
+    syscall
+
+    mov rax, 1
+    mov rdi, 1
+    lea rsi, [rip + buf]
+    mov rdx, r12
+    syscall
+
+    mov rax, 1
+    mov rdi, 1
+    lea rsi, [rip + nl]
+    mov rdx, 1
+    syscall
+
+    mov rax, 60
+    xor rdi, rdi
+    syscall`,
+
+  uname: `# Query virtual Linux kernel via SYS_uname (63), SYS_getpid (39) & SYS_getrandom (318)
+.section .rodata
+l1: .ascii "OS      : "
+l2: .ascii "\\nNode    : "
+l3: .ascii "\\nRelease : "
+l4: .ascii "\\nArch    : "
+l5: .ascii "\\nEntropy : 0x"
+nl: .ascii "\\n"
+hex: .ascii "0123456789abcdef"
+
+.bss
+uts: .skip 390
+rnd: .skip 8
+hbuf: .skip 16
+
+.text
+.globl _start
+_start:
+    mov rax, 63             # SYS_uname
+    lea rdi, [rip + uts]
+    syscall
+
+    lea rsi, [rip + l1]
+    mov rdx, 10
+    call puts_len
+    lea rsi, [rip + uts]
+    call puts_cstr
+
+    lea rsi, [rip + l2]
+    mov rdx, 11
+    call puts_len
+    lea rsi, [rip + uts + 65]
+    call puts_cstr
+
+    lea rsi, [rip + l3]
+    mov rdx, 11
+    call puts_len
+    lea rsi, [rip + uts + 130]
+    call puts_cstr
+
+    lea rsi, [rip + l4]
+    mov rdx, 11
+    call puts_len
+    lea rsi, [rip + uts + 260]
+    call puts_cstr
+
+    # Fill 8 bytes of crypto entropy via SYS_getrandom
+    mov rax, 318
+    lea rdi, [rip + rnd]
+    mov rsi, 8
+    xor rdx, rdx
+    syscall
+
+    lea rsi, [rip + l5]
+    mov rdx, 13
+    call puts_len
+
+    # Format 8 random bytes as 16 hex chars
+    xor rcx, rcx
+    lea r8, [rip + rnd]
+    lea r9, [rip + hbuf]
+    lea r10, [rip + hex]
+.hx:
+    cmp rcx, 8
+    jge .hx_done
+    movzx rax, byte ptr [r8 + rcx]
+    mov rbx, rax
+    shr rax, 4
+    and rbx, 15
+    movzx r11, byte ptr [r10 + rax]
+    mov byte ptr [r9], r11b
+    inc r9
+    movzx r11, byte ptr [r10 + rbx]
+    mov byte ptr [r9], r11b
+    inc r9
+    inc rcx
+    jmp .hx
+.hx_done:
+    lea rsi, [rip + hbuf]
+    mov rdx, 16
+    call puts_len
+    lea rsi, [rip + nl]
+    mov rdx, 1
+    call puts_len
+
+    mov rax, 39             # SYS_getpid -> exit with pid
+    mov rdi, rax
+    mov rax, 60
+    xor rdi, rdi
+    syscall
+
+puts_len:
+    mov rax, 1
+    mov rdi, 1
+    syscall
+    ret
+
+puts_cstr:
+    xor rdx, rdx
+.cl:
+    movzx rax, byte ptr [rsi + rdx]
+    test rax, rax
+    jz .cd
+    inc rdx
+    jmp .cl
+.cd:
+    mov rax, 1
+    mov rdi, 1
+    syscall
+    ret`,
+
+  brk: `# Dynamic heap allocation via Linux SYS_brk (12) + in-place string reverse
+.section .rodata
+src: .ascii "!ylbmessAbeW >- 46-68x levmsA"
+.equ src_len, 29
+nl:  .ascii "\\n"
+
+.text
+.globl _start
+_start:
+    # Query current program break
+    mov rax, 12
+    xor rdi, rdi
+    syscall
+    mov r12, rax            # heap_ptr
+
+    # Grow heap by 64 bytes
+    mov rdi, r12
+    add rdi, 64
+    mov rax, 12
+    syscall
+
+    # Copy reversed bytes into allocated heap buffer
+    lea r8, [rip + src]
+    xor rcx, rcx
+.rev:
+    cmp rcx, src_len
+    jge .print
+    mov r9, src_len
+    dec r9
+    sub r9, rcx
+    movzx rax, byte ptr [r8 + r9]
+    mov byte ptr [r12 + rcx], al
+    inc rcx
+    jmp .rev
+
+.print:
+    mov rax, 1
+    mov rdi, 1
+    mov rsi, r12
+    mov rdx, src_len
+    syscall
+
+    mov rax, 1
+    mov rdi, 1
+    lea rsi, [rip + nl]
+    mov rdx, 1
+    syscall
+
+    mov rax, 60
+    xor rdi, rdi
+    syscall`,
+
+  http: `# Emit a spec-compliant HTTP/1.1 JSON response from pure x86-64 -> WebAssembly
+.section .rodata
+resp:
+    .ascii "HTTP/1.1 200 OK\\r\\n"
+    .ascii "Content-Type: application/json\\r\\n"
+    .ascii "X-Powered-By: Asmvel-Wasm1\\r\\n"
+    .ascii "Content-Length: 56\\r\\n\\r\\n"
+    .ascii "{\\"ok\\":true,\\"engine\\":\\"asm2wasm\\",\\"target\\":\\"wasm32-jit\\"}\\n"
+resp_end:
+.equ resp_len, resp_end - resp
+
+.text
+.globl _start
+_start:
+    mov rax, 1
+    mov rdi, 1
+    lea rsi, [rip + resp]
+    mov rdx, resp_len
+    syscall
+    mov rax, 60
+    xor rdi, rdi
+    syscall`
+};
+
+const editor = document.getElementById('codeEditor');
+const stdinInput = document.getElementById('stdinInput');
+const presetSel = document.getElementById('presetSel');
+let lastCompiled = null;
+
+function formatHexDump(mem, base, len) {
+  const lines = [];
+  for (let off = 0; off < len; off += 16) {
+    const addr = (base + off).toString(16).padStart(6, '0');
+    let hex = '', asc = '';
+    for (let j = 0; j < 16; j++) {
+      const b = mem[base + off + j] || 0;
+      hex += b.toString(16).padStart(2, '0') + (j === 7 ? '  ' : ' ');
+      asc += (b >= 32 && b < 127) ? String.fromCharCode(b) : '.';
+    }
+    lines.push(`0x${addr}:  ${hex} |${asc}|`);
+  }
+  return lines.join('\n');
+}
+
+async function compileAndRun() {
+  const outEl = document.getElementById('termOut');
+  const errEl = document.getElementById('termErr');
+  errEl.textContent = '';
+
+  const compiled = Asm2Wasm.compile(editor.value);
+  lastCompiled = compiled;
+  document.getElementById('watView').textContent = compiled.wat || '';
+
+  if (!compiled.ok) {
+    outEl.textContent = '';
+    errEl.textContent = 'Compile errors:\n' + compiled.errors.join('\n');
+    document.getElementById('stValid').innerHTML = '<span class="bad">Error</span>';
+    document.getElementById('stSize').textContent = '0 B';
+    return;
+  }
+
+  // Render .wasm hex bytes
+  const bytes = compiled.wasmBytes;
+  const hexRows = [];
+  for (let i = 0; i < bytes.length; i += 16) {
+    const chunk = Array.from(bytes.subarray(i, i + 16)).map(b => b.toString(16).padStart(2, '0')).join(' ');
+    hexRows.push(`${i.toString(16).padStart(4, '0')}: ${chunk}`);
+  }
+  document.getElementById('hexView').textContent = hexRows.join('\n');
+
+  try {
+    const res = await Asm2Wasm.run(bytes, { stdin: stdinInput.value });
+    outEl.textContent = res.stdout || '(program exited with no stdout)';
+    if (res.stderr) errEl.textContent = res.stderr;
+
+    document.getElementById('stValid').innerHTML = res.valid ? '<span class="ok">Wasm 1.0 Valid</span>' : '<span class="bad">Invalid</span>';
+    document.getElementById('stSize').textContent = `${bytes.length} B`;
+    document.getElementById('stExit').textContent = String(res.exitCode);
+    document.getElementById('stSteps').textContent = res.steps.toLocaleString();
+    document.getElementById('stTime').textContent = `${res.elapsedMs.toFixed(2)} ms`;
+
+    // Registers
+    document.getElementById('regGrid').innerHTML = Asm2Wasm.REG64.map(r => {
+      const v = BigInt.asUintN(64, res.regs[r] || 0n);
+      return `<div class="reg-cell"><span class="rn">${r.toUpperCase()}</span><span class="rv">0x${v.toString(16).padStart(16, '0')}</span></div>`;
+    }).join('');
+
+    // RAM dump around .rodata/.data (0x1000) and heap (0x6000)
+    document.getElementById('memDump').textContent =
+      '=== .rodata / .data / .bss (0x1000) ===\n' + formatHexDump(res.memory, 0x1000, 192) +
+      '\n\n=== Heap / SYS_brk (0x6000) ===\n' + formatHexDump(res.memory, 0x6000, 96);
+  } catch (e) {
+    errEl.textContent = 'Runtime error: ' + (e && e.message ? e.message : String(e));
+    document.getElementById('stValid').innerHTML = '<span class="bad">Trap</span>';
+  }
+}
+
+document.querySelectorAll('.pg-tab').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.pg-tab').forEach(b => b.classList.remove('active'));
+    document.querySelectorAll('.pg-pane').forEach(p => p.classList.remove('active'));
+    btn.classList.add('active');
+    document.getElementById('pane-' + btn.dataset.tab).classList.add('active');
+  });
+});
+
+presetSel.addEventListener('change', () => {
+  editor.value = PRESETS[presetSel.value] || PRESETS.hello;
+  compileAndRun();
+});
+
+document.getElementById('runBtn').addEventListener('click', compileAndRun);
+editor.addEventListener('keydown', e => {
+  if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') { e.preventDefault(); compileAndRun(); }
+});
+
+document.getElementById('dlWasmBtn').addEventListener('click', () => {
+  if (!lastCompiled || !lastCompiled.ok) return;
+  const blob = new Blob([lastCompiled.wasmBytes], { type: 'application/wasm' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `asmvel-${presetSel.value}.wasm`;
+  a.click();
+});
+
+document.getElementById('dlHtmlBtn').addEventListener('click', () => {
+  if (!lastCompiled || !lastCompiled.ok) return;
+  const html = Asm2Wasm.exportStandaloneHtml(lastCompiled.wasmBytes, `Asmvel Wasm — ${presetSel.value}`);
+  const blob = new Blob([html], { type: 'text/html' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `asmvel-${presetSel.value}.html`;
+  a.click();
+});
+
+document.getElementById('shareBtn').addEventListener('click', function () {
+  const b64 = btoa(unescape(encodeURIComponent(editor.value)));
+  const url = location.origin + location.pathname + '#code=' + b64;
+  if (navigator.clipboard) navigator.clipboard.writeText(url);
+  const old = this.textContent;
+  this.textContent = 'Copied!';
+  setTimeout(() => { this.textContent = old; }, 1400);
+});
+
+// Load from #code= share link if present, else default preset
+(function init() {
+  const m = /#code=([A-Za-z0-9+/=]+)/.exec(location.hash || '');
+  if (m) {
+    try { editor.value = decodeURIComponent(escape(atob(m[1]))); } catch (_) { editor.value = PRESETS.hello; }
+  } else {
+    editor.value = PRESETS.hello;
+  }
+  compileAndRun();
+})();
+</script>
+</body>
+</html>

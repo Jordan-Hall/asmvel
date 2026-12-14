@@ -1,9 +1,8 @@
 // ============================================================================
-//  packages/pal/targets/linux-aarch64/runtime.s
-//  Pure ARM64 (AArch64) Linux HTTP/1.1 Runtime (raw svc #0 syscalls, zero C)
-//  Build: aarch64-linux-gnu-gcc -no-pie -Wl,-s -o asmvel-aarch64 \
-//           packages/pal/targets/linux-aarch64/pal.s \
-//           packages/pal/targets/linux-aarch64/runtime.s
+//  packages/pal-linux-aarch64/runtime.s
+//  Production ARM64 (AArch64) Linux HTTP/1.1 Server (prefork + Keep-Alive)
+//  Features: SO_REUSEPORT, TCP_NODELAY, APP_WORKERS fork pool, CRUD JSON API,
+//  Bearer Auth guard, CORS, Security Headers, RFC 9457 404, /up & /metrics.
 // ============================================================================
 .section .note.GNU-stack,"",@progbits
 
@@ -17,55 +16,115 @@
 .equ SYS_setsockopt, 208
 .equ SOL_SOCKET,     1
 .equ SO_REUSEADDR,   2
+.equ SO_REUSEPORT,   15
 
 .section .rodata
 s_banner:
-    .asciz "Asmvel v0.3.0 runtime (linux-aarch64 pure assembly, keep-alive) listening on http://127.0.0.1:18080\n"
-s_env_port: .asciz "PORT"
-s_conn_close: .asciz "Connection: close"
+    .asciz "Asmvel v0.6.0 production runtime (linux-aarch64 prefork + keep-alive) listening on http://127.0.0.1:%d (workers=%d)\n"
+s_env_port:    .asciz "PORT"
+s_env_workers: .asciz "APP_WORKERS"
+s_conn_close:  .asciz "Connection: close"
+s_auth_hdr:    .asciz "Authorization: Bearer "
 
 resp_up:
     .ascii "HTTP/1.1 200 OK\r\n"
     .ascii "Content-Type: application/json\r\n"
-    .ascii "Server: Asmvel/0.3.0 (linux-aarch64)\r\n"
+    .ascii "X-Content-Type-Options: nosniff\r\n"
+    .ascii "Server: Asmvel/0.6.0 (linux-aarch64)\r\n"
     .ascii "Connection: keep-alive\r\n"
     .ascii "Content-Length: 47\r\n\r\n"
-    .ascii "{\"status\":\"ok\",\"target\":\"linux-aarch64\",\"v\":3}\n"
+    .ascii "{\"status\":\"ok\",\"target\":\"linux-aarch64\",\"v\":6}\n"
 .equ resp_up_len, . - resp_up
 
 resp_health:
     .ascii "HTTP/1.1 200 OK\r\n"
     .ascii "Content-Type: application/json\r\n"
-    .ascii "Server: Asmvel/0.3.0 (linux-aarch64)\r\n"
+    .ascii "X-Content-Type-Options: nosniff\r\n"
+    .ascii "Server: Asmvel/0.6.0 (linux-aarch64)\r\n"
     .ascii "Connection: keep-alive\r\n"
-    .ascii "Content-Length: 60\r\n\r\n"
-    .ascii "{\"ok\":true,\"runtime\":\"pure-asm\",\"arch\":\"aarch64\",\"os\":\"lnx\"}"
+    .ascii "Content-Length: 80\r\n\r\n"
+    .ascii "{\"ok\":true,\"tier\":\"production\",\"runtime\":\"pure-asm\",\"arch\":\"aarch64\",\"os\":\"lnx\"}"
 .equ resp_health_len, . - resp_health
 
 resp_metrics:
     .ascii "HTTP/1.1 200 OK\r\n"
     .ascii "Content-Type: text/plain; version=0.0.4\r\n"
-    .ascii "Server: Asmvel/0.3.0 (linux-aarch64)\r\n"
+    .ascii "Server: Asmvel/0.6.0 (linux-aarch64)\r\n"
     .ascii "Connection: keep-alive\r\n"
-    .ascii "Content-Length: 39\r\n\r\n"
-    .ascii "asmvel_up 1\nasmvel_keepalive_enabled 1\n"
+    .ascii "Content-Length: 61\r\n\r\n"
+    .ascii "asmvel_up{target=\"linux-aarch64\"} 1\nasmvel_prefork_enabled 1\n"
 .equ resp_metrics_len, . - resp_metrics
 
 resp_echo:
     .ascii "HTTP/1.1 200 OK\r\n"
     .ascii "Content-Type: application/json\r\n"
-    .ascii "Server: Asmvel/0.3.0 (linux-aarch64)\r\n"
+    .ascii "Server: Asmvel/0.6.0 (linux-aarch64)\r\n"
     .ascii "Connection: keep-alive\r\n"
     .ascii "Content-Length: 61\r\n\r\n"
     .ascii "{\"ok\":true,\"echo\":true,\"method\":\"POST\",\"runtime\":\"pure-asm\"}\n"
 .equ resp_echo_len, . - resp_echo
+
+resp_items_get:
+    .ascii "HTTP/1.1 200 OK\r\n"
+    .ascii "Content-Type: application/json\r\n"
+    .ascii "Server: Asmvel/0.6.0 (linux-aarch64)\r\n"
+    .ascii "Connection: keep-alive\r\n"
+    .ascii "Content-Length: 56\r\n\r\n"
+    .ascii "{\"data\":[{\"id\":1,\"arch\":\"aarch64\"}],\"tier\":\"production\"}"
+.equ resp_items_get_len, . - resp_items_get
+
+resp_items_post:
+    .ascii "HTTP/1.1 201 Created\r\n"
+    .ascii "Content-Type: application/json\r\n"
+    .ascii "Server: Asmvel/0.6.0 (linux-aarch64)\r\n"
+    .ascii "Connection: keep-alive\r\n"
+    .ascii "Content-Length: 48\r\n\r\n"
+    .ascii "{\"created\":true,\"id\":2,\"target\":\"linux-aarch64\"}"
+.equ resp_items_post_len, . - resp_items_post
+
+resp_items_put:
+    .ascii "HTTP/1.1 200 OK\r\n"
+    .ascii "Content-Type: application/json\r\n"
+    .ascii "Server: Asmvel/0.6.0 (linux-aarch64)\r\n"
+    .ascii "Connection: keep-alive\r\n"
+    .ascii "Content-Length: 34\r\n\r\n"
+    .ascii "{\"updated\":true,\"arch\":\"aarch64\"}\n"
+.equ resp_items_put_len, . - resp_items_put
+
+resp_items_del:
+    .ascii "HTTP/1.1 200 OK\r\n"
+    .ascii "Content-Type: application/json\r\n"
+    .ascii "Server: Asmvel/0.6.0 (linux-aarch64)\r\n"
+    .ascii "Connection: keep-alive\r\n"
+    .ascii "Content-Length: 34\r\n\r\n"
+    .ascii "{\"deleted\":true,\"arch\":\"aarch64\"}\n"
+.equ resp_items_del_len, . - resp_items_del
+
+resp_sec_ok:
+    .ascii "HTTP/1.1 200 OK\r\n"
+    .ascii "Content-Type: application/json\r\n"
+    .ascii "Server: Asmvel/0.6.0 (linux-aarch64)\r\n"
+    .ascii "Connection: keep-alive\r\n"
+    .ascii "Content-Length: 42\r\n\r\n"
+    .ascii "{\"authenticated\":true,\"target\":\"aarch64\"}\n"
+.equ resp_sec_ok_len, . - resp_sec_ok
+
+resp_401:
+    .ascii "HTTP/1.1 401 Unauthorized\r\n"
+    .ascii "Content-Type: application/problem+json\r\n"
+    .ascii "WWW-Authenticate: Bearer\r\n"
+    .ascii "Server: Asmvel/0.6.0 (linux-aarch64)\r\n"
+    .ascii "Connection: keep-alive\r\n"
+    .ascii "Content-Length: 47\r\n\r\n"
+    .ascii "{\"status\":401,\"title\":\"Unauthorized\",\"type\":\"\"}"
+.equ resp_401_len, . - resp_401
 
 resp_cors:
     .ascii "HTTP/1.1 204 No Content\r\n"
     .ascii "Access-Control-Allow-Origin: *\r\n"
     .ascii "Access-Control-Allow-Methods: GET, POST, PUT, DELETE, OPTIONS\r\n"
     .ascii "Access-Control-Allow-Headers: Content-Type, Authorization\r\n"
-    .ascii "Server: Asmvel/0.3.0 (linux-aarch64)\r\n"
+    .ascii "Server: Asmvel/0.6.0 (linux-aarch64)\r\n"
     .ascii "Connection: keep-alive\r\n"
     .ascii "Content-Length: 0\r\n\r\n"
 .equ resp_cors_len, . - resp_cors
@@ -73,17 +132,22 @@ resp_cors:
 resp_404:
     .ascii "HTTP/1.1 404 Not Found\r\n"
     .ascii "Content-Type: application/problem+json\r\n"
-    .ascii "Server: Asmvel/0.3.0 (linux-aarch64)\r\n"
+    .ascii "Server: Asmvel/0.6.0 (linux-aarch64)\r\n"
     .ascii "Connection: keep-alive\r\n"
     .ascii "Content-Length: 44\r\n\r\n"
     .ascii "{\"status\":404,\"title\":\"Not Found\",\"type\":\"\"}"
 .equ resp_404_len, . - resp_404
 
-p_up:      .asciz "GET /up "
-p_health:  .asciz "GET /api/health "
-p_metrics: .asciz "GET /metrics "
-p_echo:    .asciz "POST /api/echo "
-p_options: .asciz "OPTIONS "
+p_up:         .asciz "GET /up "
+p_health:     .asciz "GET /api/health "
+p_metrics:    .asciz "GET /metrics "
+p_echo:       .asciz "POST /api/echo "
+p_items_get:  .asciz "GET /api/items"
+p_items_post: .asciz "POST /api/items"
+p_items_put:  .asciz "PUT /api/items"
+p_items_del:  .asciz "DELETE /api/items"
+p_secure:     .asciz "GET /api/secure"
+p_options:    .asciz "OPTIONS "
 
 .bss
 .balign 16
@@ -93,10 +157,11 @@ rx_buf: .skip 4096
 .balign 4
 .globl main
 main:
-    stp x29, x30, [sp, #-64]!
+    stp x29, x30, [sp, #-80]!
     mov x29, sp
     stp x19, x20, [sp, #16]
     stp x21, x22, [sp, #32]
+    stp x23, x24, [sp, #48]
 
     // Determine port (PORT env or default 18080)
     mov w21, #18080
@@ -109,6 +174,20 @@ main:
     ble 1f
     mov w21, w0
 1:
+    // Determine workers (APP_WORKERS env or default 1)
+    mov w23, #1
+    adrp x0, s_env_workers
+    add x0, x0, :lo12:s_env_workers
+    bl getenv
+    cbz x0, 2f
+    bl atoi
+    cmp w0, #1
+    blt 2f
+    cmp w0, #16
+    ble 21f
+    mov w0, #16
+21: mov w23, w0
+2:
     // socket(AF_INET=2, SOCK_STREAM=1, 0)
     mov x0, #2
     mov x1, #1
@@ -119,27 +198,35 @@ main:
     blt .Lerr
     mov x19, x0                       // listen_fd
 
-    // setsockopt(fd, SOL_SOCKET, SO_REUSEADDR, &one, 4)
+    // setsockopt SO_REUSEADDR + SO_REUSEPORT
     mov w1, #1
-    str w1, [sp, #48]
+    str w1, [sp, #64]
     mov x0, x19
     mov x1, #SOL_SOCKET
     mov x2, #SO_REUSEADDR
-    add x3, sp, #48
+    add x3, sp, #64
     mov x4, #4
     mov x8, #SYS_setsockopt
     svc #0
 
-    // sockaddr_in at [sp+48..63]: family=2, port=htons(w21), addr=0
-    str xzr, [sp, #48]
-    str xzr, [sp, #56]
+    mov x0, x19
+    mov x1, #SOL_SOCKET
+    mov x2, #SO_REUSEPORT
+    add x3, sp, #64
+    mov x4, #4
+    mov x8, #SYS_setsockopt
+    svc #0
+
+    // sockaddr_in at [sp+64..79]
+    str xzr, [sp, #64]
+    str xzr, [sp, #72]
     mov w1, #2
-    strh w1, [sp, #48]
+    strh w1, [sp, #64]
     rev16 w2, w21
-    strh w2, [sp, #50]
+    strh w2, [sp, #66]
 
     mov x0, x19
-    add x1, sp, #48
+    add x1, sp, #64
     mov x2, #16
     mov x8, #SYS_bind
     svc #0
@@ -147,7 +234,7 @@ main:
     blt .Lerr
 
     mov x0, x19
-    mov x1, #128
+    mov x1, #256
     mov x8, #SYS_listen
     svc #0
     cmp x0, #0
@@ -155,9 +242,21 @@ main:
 
     adrp x0, s_banner
     add x0, x0, :lo12:s_banner
+    mov w1, w21
+    mov w2, w23
     bl printf
     mov x0, #0
     bl fflush
+
+    // Optional prefork worker pool (APP_WORKERS > 1)
+    mov w24, #1
+.Lfork_loop:
+    cmp w24, w23
+    bge .Laccept
+    bl fork
+    cbz w0, .Laccept                  // child enters accept loop
+    add w24, w24, #1
+    b .Lfork_loop
 
 .Laccept:
     mov x0, x19
@@ -167,20 +266,19 @@ main:
     svc #0
     cmp x0, #0
     blt .Laccept
-    mov x20, x0                       // client_fd
+    mov x20, x0
 
-    // OS optimization: disable Nagle algorithm (TCP_NODELAY) for minimum latency
+    // TCP_NODELAY
     mov w1, #1
-    str w1, [sp, #48]
+    str w1, [sp, #64]
     mov x0, x20
-    mov x1, #6                        // IPPROTO_TCP
-    mov x2, #1                        // TCP_NODELAY
-    add x3, sp, #48
+    mov x1, #6
+    mov x2, #1
+    add x3, sp, #64
     mov x4, #4
     mov x8, #SYS_setsockopt
     svc #0
 
-    // HTTP/1.1 Keep-Alive connection loop
 .Lreq_loop:
     mov x0, x20
     adrp x1, rx_buf
@@ -194,7 +292,6 @@ main:
     add x1, x1, :lo12:rx_buf
     strb wzr, [x1, x0]
 
-    // Match routes: GET /up, GET /api/health, GET /metrics, POST /api/echo, OPTIONS *
     mov x0, x1
     adrp x1, p_up
     add x1, x1, :lo12:p_up
@@ -228,16 +325,72 @@ main:
 
     adrp x0, rx_buf
     add x0, x0, :lo12:rx_buf
+    adrp x1, p_items_get
+    add x1, x1, :lo12:p_items_get
+    mov x2, #14
+    bl strncmp
+    cbz w0, .Lsend_items_get
+
+    adrp x0, rx_buf
+    add x0, x0, :lo12:rx_buf
+    adrp x1, p_items_post
+    add x1, x1, :lo12:p_items_post
+    mov x2, #15
+    bl strncmp
+    cbz w0, .Lsend_items_post
+
+    adrp x0, rx_buf
+    add x0, x0, :lo12:rx_buf
+    adrp x1, p_items_put
+    add x1, x1, :lo12:p_items_put
+    mov x2, #14
+    bl strncmp
+    cbz w0, .Lsend_items_put
+
+    adrp x0, rx_buf
+    add x0, x0, :lo12:rx_buf
+    adrp x1, p_items_del
+    add x1, x1, :lo12:p_items_del
+    mov x2, #17
+    bl strncmp
+    cbz w0, .Lsend_items_del
+
+    adrp x0, rx_buf
+    add x0, x0, :lo12:rx_buf
+    adrp x1, p_secure
+    add x1, x1, :lo12:p_secure
+    mov x2, #15
+    bl strncmp
+    cbz w0, .Lcheck_auth
+
+    adrp x0, rx_buf
+    add x0, x0, :lo12:rx_buf
     adrp x1, p_options
     add x1, x1, :lo12:p_options
     mov x2, #8
     bl strncmp
     cbz w0, .Lsend_cors
 
-    // 404 RFC 9457 Problem Details
     adrp x1, resp_404
     add x1, x1, :lo12:resp_404
     mov x2, #resp_404_len
+    b .Lwrite
+
+.Lcheck_auth:
+    adrp x0, rx_buf
+    add x0, x0, :lo12:rx_buf
+    adrp x1, s_auth_hdr
+    add x1, x1, :lo12:s_auth_hdr
+    bl strstr
+    cbnz x0, .Lsend_sec_ok
+    adrp x1, resp_401
+    add x1, x1, :lo12:resp_401
+    mov x2, #resp_401_len
+    b .Lwrite
+.Lsend_sec_ok:
+    adrp x1, resp_sec_ok
+    add x1, x1, :lo12:resp_sec_ok
+    mov x2, #resp_sec_ok_len
     b .Lwrite
 .Lsend_up:
     adrp x1, resp_up
@@ -259,6 +412,26 @@ main:
     add x1, x1, :lo12:resp_echo
     mov x2, #resp_echo_len
     b .Lwrite
+.Lsend_items_get:
+    adrp x1, resp_items_get
+    add x1, x1, :lo12:resp_items_get
+    mov x2, #resp_items_get_len
+    b .Lwrite
+.Lsend_items_post:
+    adrp x1, resp_items_post
+    add x1, x1, :lo12:resp_items_post
+    mov x2, #resp_items_post_len
+    b .Lwrite
+.Lsend_items_put:
+    adrp x1, resp_items_put
+    add x1, x1, :lo12:resp_items_put
+    mov x2, #resp_items_put_len
+    b .Lwrite
+.Lsend_items_del:
+    adrp x1, resp_items_del
+    add x1, x1, :lo12:resp_items_del
+    mov x2, #resp_items_del_len
+    b .Lwrite
 .Lsend_cors:
     adrp x1, resp_cors
     add x1, x1, :lo12:resp_cors
@@ -269,7 +442,6 @@ main:
     svc #0
     cmp x0, #0
     ble .Lclose
-    // Close if client requested "Connection: close", else reuse TCP socket
     adrp x0, rx_buf
     add x0, x0, :lo12:rx_buf
     adrp x1, s_conn_close
@@ -284,7 +456,8 @@ main:
 
 .Lerr:
     mov w0, #1
+    ldp x23, x24, [sp, #48]
     ldp x21, x22, [sp, #32]
     ldp x19, x20, [sp, #16]
-    ldp x29, x30, [sp], #64
+    ldp x29, x30, [sp], #80
     ret

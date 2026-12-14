@@ -935,6 +935,21 @@
     call av_file
 .endm
 
+.macro file_count field=""
+    .ifb \field
+        xor edi, edi
+    .else
+        cstr rdi, "\field"
+    .endif
+    call av_file_count
+.endm
+
+.macro file_at field, idx_reg
+    mov rsi, \idx_reg
+    cstr rdi, "\field"
+    call av_file_at
+.endm
+
 .macro raw_body
     call av_body
 .endm
@@ -999,6 +1014,18 @@
     mov rdi, \path_p
     mov rsi, \path_l
     call av_storage_delete
+.endm
+
+.macro storage_register_disk name, driver, root_or_bucket
+    cstr rdi, "\name"
+    cstr rsi, "\driver"
+    cstr rdx, "\root_or_bucket"
+    call av_storage_register_disk
+.endm
+
+.macro storage_use_disk name
+    cstr rdi, "\name"
+    call av_storage_use_disk
 .endm
 
 # Inertia.js v1/v2 Protocol DSL
@@ -1276,6 +1303,39 @@
 .macro surreal_kill uuid_reg
     mov rdi, \uuid_reg
     call av_surreal_kill
+.endm
+
+# Multi-Tenant / Dynamic Multi-Connection Database & SurrealDB DSL (zero .env lock-in!)
+.macro db_register name, driver, dsn
+    cstr rdi, "\name"
+    cstr rsi, "\driver"
+    cstr rdx, "\dsn"
+    call av_db_register
+.endm
+
+.macro db_use name
+    cstr rdi, "\name"
+    call av_db_use
+.endm
+
+.macro db_use_dynamic drv_reg, dsn_reg
+    mov rdi, \drv_reg
+    mov rsi, \dsn_reg
+    call av_db_use_dsn
+.endm
+
+.macro surreal_register name, url, ns, db, token=""
+    cstr rdi, "\name"
+    cstr rsi, "\url"
+    cstr rdx, "\ns"
+    cstr rcx, "\db"
+    cstr r8, "\token"
+    call av_surreal_register
+.endm
+
+.macro surreal_use_conn name
+    cstr rdi, "\name"
+    call av_surreal_use_conn
 .endm
 
 

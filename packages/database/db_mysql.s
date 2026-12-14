@@ -41,9 +41,10 @@ my_fd:       .quad -1
 my_rx_pos:   .quad 0
 my_rx_len:   .quad 0
 my_seq:      .quad 0
-my_affected: .quad 0
-my_last_id:  .quad 0
-my_cfg_ok:   .quad 0
+my_affected:     .quad 0
+my_last_id:      .quad 0
+my_cfg_ok:       .quad 0
+my_override_url: .quad 0              # dynamic runtime mysql:// URL override (no .env required)
 
 .section .rodata
 my_def_host: .asciz "127.0.0.1"
@@ -151,8 +152,17 @@ my_load_cfg:
     mov rsi, rax
     mov edx, 128
     call my_strcpy_n
-2:  # 2) DATABASE_URL overrides DB_* when set (standard Laravel / Cloud behavior)
-    cstr rdi, "DATABASE_URL"
+2:  # 2) Dynamic runtime URL override (av_db_use / av_mysql_use_url) or DATABASE_URL
+    mov rax, [rip + my_override_url]
+    test rax, rax
+    jz 20f
+    mov rdi, rax
+    mov rsi, rsp
+    call av_parse_db_url
+    test eax, eax
+    jnz 201f
+    jmp 25f
+20: cstr rdi, "DATABASE_URL"
     call av_env
     test rdx, rdx
     jz 25f
@@ -164,7 +174,7 @@ my_load_cfg:
     call av_parse_db_url
     test eax, eax
     jz 25f
-    mov rax, [rsp + 8]                # user
+201: mov rax, [rsp + 8]               # user
     cmp byte ptr [rax], 0
     je 21f
     lea rdi, [rip + my_user_buf]
@@ -204,6 +214,13 @@ my_load_cfg:
     pop r12
     pop rbx
 9:  ret
+
+# Set dynamic runtime MySQL URL (rdi = mysql://... C-string or 0 for .env default)
+.globl av_mysql_use_url
+av_mysql_use_url:
+    mov [rip + my_override_url], rdi
+    mov qword ptr [rip + my_cfg_ok], 0
+    jmp my_close
 
 # Forget inherited socket after fork()
 .globl av_mysql_forget

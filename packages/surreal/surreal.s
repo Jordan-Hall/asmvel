@@ -27,6 +27,16 @@ sr_resp_buf:   .skip 131072           # 128 KiB response buffer
 sr_resp_len:   .skip 8
 sr_status:     .skip 8
 
+.equ SR_MAX_CONNS, 16
+.equ SR_C_NAME,    0                  # char[64]
+.equ SR_C_URL,     64                 # char[256]
+.equ SR_C_NS,      320                # char[128]
+.equ SR_C_DB,      448                # char[128]
+.equ SR_C_TOKEN,   576                # char[448]
+.equ SR_C_SIZE,    1024
+sr_conns:      .skip SR_MAX_CONNS * SR_C_SIZE
+sr_conn_count: .skip 8
+
 .text
 
 # Helper: sr_copy_cstr(rdi = dst, rsi = src, rdx = max_len)
@@ -181,6 +191,138 @@ av_surreal_connect:
     call sr_parse_url
     xor eax, eax
     add rsp, 8
+    ret
+
+# Internal helper: compare C-strings rdi, rsi -> eax = 1 equal / 0 not
+sr_cstr_eq:
+1:  mov al, [rdi]
+    cmp al, [rsi]
+    jne 2f
+    test al, al
+    jz 3f
+    inc rdi
+    inc rsi
+    jmp 1b
+2:  xor eax, eax
+    ret
+3:  mov eax, 1
+    ret
+
+### Register (or update) a named SurrealDB connection at runtime without .env.
+### Useful for multi-tenant SaaS or connecting to multiple SurrealDB clusters simultaneously.
+### rdi = name, rsi = url, rdx = ns, rcx = db, r8 = token (or 0) -> rax = 0 ok / -1 full.
+.globl av_surreal_register
+av_surreal_register:
+    push rbx
+    push r12
+    push r13
+    push r14
+    push r15
+    push rbp
+    sub rsp, 8
+    mov r12, rdi                      # name
+    mov r13, rsi                      # url
+    mov r14, rdx                      # ns
+    mov r15, rcx                      # db
+    mov rbp, r8                       # token (or 0)
+    # Find existing slot or allocate new
+    xor rbx, rbx
+1:  cmp rbx, [rip + sr_conn_count]
+    jae 2f
+    imul rcx, rbx, SR_C_SIZE
+    lea rdi, [rip + sr_conns]
+    add rdi, rcx
+    mov rsi, r12
+    call sr_cstr_eq
+    test eax, eax
+    jnz 3f
+    inc rbx
+    jmp 1b
+2:  mov rbx, [rip + sr_conn_count]
+    cmp rbx, SR_MAX_CONNS
+    jae 8f
+    inc qword ptr [rip + sr_conn_count]
+3:  imul rcx, rbx, SR_C_SIZE
+    lea rbx, [rip + sr_conns]
+    add rbx, rcx
+    lea rdi, [rbx + SR_C_NAME]
+    mov rsi, r12
+    mov edx, 64
+    call sr_copy_cstr
+    lea rdi, [rbx + SR_C_URL]
+    mov rsi, r13
+    mov edx, 256
+    call sr_copy_cstr
+    lea rdi, [rbx + SR_C_NS]
+    mov rsi, r14
+    mov edx, 128
+    call sr_copy_cstr
+    lea rdi, [rbx + SR_C_DB]
+    mov rsi, r15
+    mov edx, 128
+    call sr_copy_cstr
+    mov byte ptr [rbx + SR_C_TOKEN], 0
+    test rbp, rbp
+    jz 4f
+    lea rdi, [rbx + SR_C_TOKEN]
+    mov rsi, rbp
+    mov edx, 448
+    call sr_copy_cstr
+4:  xor eax, eax
+    jmp 9f
+8:  mov rax, -1
+9:  add rsp, 8
+    pop rbp
+    pop r15
+    pop r14
+    pop r13
+    pop r12
+    pop rbx
+    ret
+
+### Switch active SurrealDB connection by registered name (swaps URL, NS, DB, and JWT token).
+### rdi = name C-string -> rax = 0 ok / -1 not found.
+.globl av_surreal_use_conn
+av_surreal_use_conn:
+    push rbx
+    push r12
+    sub rsp, 8
+    mov r12, rdi
+    xor rbx, rbx
+1:  cmp rbx, [rip + sr_conn_count]
+    jae 8f
+    imul rcx, rbx, SR_C_SIZE
+    lea rdi, [rip + sr_conns]
+    add rdi, rcx
+    mov rsi, r12
+    call sr_cstr_eq
+    test eax, eax
+    jnz 2f
+    inc rbx
+    jmp 1b
+2:  imul rcx, rbx, SR_C_SIZE
+    lea rbx, [rip + sr_conns]
+    add rbx, rcx
+    lea rdi, [rbx + SR_C_URL]
+    call sr_parse_url
+    lea rdi, [rip + sr_ns]
+    lea rsi, [rbx + SR_C_NS]
+    mov edx, 128
+    call sr_copy_cstr
+    lea rdi, [rip + sr_db]
+    lea rsi, [rbx + SR_C_DB]
+    mov edx, 128
+    call sr_copy_cstr
+    lea rdi, [rip + sr_token]
+    lea rsi, [rbx + SR_C_TOKEN]
+    mov edx, 448
+    call sr_copy_cstr
+    xor eax, eax
+    jmp 9f
+8:  mov rax, -1
+9:  add rsp, 8
+    pop r12
+    pop rbx
     ret
 
 ### Select active SurrealDB namespace and database (rdi = ns C-string, rsi = db C-string).

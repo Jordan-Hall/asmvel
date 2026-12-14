@@ -37,3 +37,48 @@ test_fn test_pkg_db_sqlite
     cstr rdi, "DROP TABLE IF EXISTS _unit_kv"
     call av_db_exec
 end_fn
+
+test_case "Package/Database", "multi-tenant db_register & db_use isolate multiple SQLite DBs without .env", test_pkg_db_multitenant
+test_fn test_pkg_db_multitenant
+    # Register two completely separate tenant databases dynamically at runtime (zero .env!)
+    db_register "tenant_alpha", "sqlite", "/tmp/asmvel_tenant_alpha.sqlite"
+    assert_eq rax, 0, "db_register tenant_alpha must succeed"
+    db_register "tenant_beta", "sqlite", "/tmp/asmvel_tenant_beta.sqlite"
+    assert_eq rax, 0, "db_register tenant_beta must succeed"
+
+    # Write into tenant_alpha
+    db_use "tenant_alpha"
+    assert_eq rax, 0, "db_use tenant_alpha must succeed"
+    cstr rdi, "CREATE TABLE IF NOT EXISTS orgs (name TEXT); DELETE FROM orgs; INSERT INTO orgs VALUES ('Alpha Corp')"
+    call av_db_exec
+    assert_eq rax, 0, "tenant_alpha insert must succeed"
+
+    # Switch to tenant_beta and write different data
+    db_use "tenant_beta"
+    assert_eq rax, 0, "db_use tenant_beta must succeed"
+    cstr rdi, "CREATE TABLE IF NOT EXISTS orgs (name TEXT); DELETE FROM orgs; INSERT INTO orgs VALUES ('Beta Labs')"
+    call av_db_exec
+    assert_eq rax, 0, "tenant_beta insert must succeed"
+
+    # Verify tenant_alpha still returns ONLY Alpha Corp (cached handle O(1) swap!)
+    db_use "tenant_alpha"
+    call av_out_reset
+    db_raw_json "SELECT name FROM orgs"
+    assert_eq rax, 1, "tenant_alpha must have exactly 1 row"
+    lea r12, [rip + av_out_buf]
+    mov r13, [rip + av_out_len]
+    assert_contains r12, r13, "Alpha Corp", "tenant_alpha must isolate Alpha Corp"
+
+    # Verify tenant_beta returns ONLY Beta Labs
+    db_use "tenant_beta"
+    call av_out_reset
+    db_raw_json "SELECT name FROM orgs"
+    assert_eq rax, 1, "tenant_beta must have exactly 1 row"
+    lea r12, [rip + av_out_buf]
+    mov r13, [rip + av_out_len]
+    assert_contains r12, r13, "Beta Labs", "tenant_beta must isolate Beta Labs"
+
+    # Restore default connection cleanly
+    db_use "default"
+    assert_eq rax, 0, "db_use default must succeed"
+end_fn

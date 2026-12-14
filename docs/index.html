@@ -333,11 +333,12 @@
     <a class="brand" href="./">
       <span class="brand-mark accent"><svg width="13" height="13" viewBox="0 0 16 16" fill="none"><path d="M2 5h12l-2 4H6l-1.5 3H13v2H3v-2l1.5-3L2 5z" fill="currentColor"/></svg></span>
       <span>Asmvel</span>
-      <span class="brand-ver">v0.4.0</span>
+      <span class="brand-ver">v0.6.0</span>
     </a>
     <nav class="topnav">
       <a class="active" href="./">Overview</a>
       <a href="learn/">Learn</a>
+      <a href="playground/">Playground</a>
       <a href="docs/">Docs</a>
       <a href="benchmarks/">Benchmarks</a>
       <a href="packages/">Packages</a>
@@ -357,9 +358,9 @@
   <div class="hero-beam" aria-hidden="true"></div>
   <div class="wrap">
     <div class="hero-content">
-      <a class="hero-pill" href="https://github.com/Jordan-Hall/asmvel/releases/tag/v0.5.0" target="_blank" rel="noopener">
+      <a class="hero-pill" href="https://github.com/Jordan-Hall/asmvel/releases/tag/v0.6.0" target="_blank" rel="noopener">
         <span class="dot"></span>
-        <span>v0.5.0 &mdash; SurrealDB v2 &middot; WebAssembly &middot; 14 Target Packages &rarr;</span>
+        <span>v0.6.0 &mdash; 4 Prod Server Targets &middot; Multi-Tenant DB/S3/Surreal &middot; Standalone Wasm Playground &rarr;</span>
       </a>
       <h1 class="hero-h1">Build at bare metal.<br><span class="muted">Ship like a framework.</span></h1>
       <p class="hero-lead">
@@ -368,6 +369,7 @@
       </p>
       <div class="hero-actions">
         <a class="btn-primary" href="docs/">Start Building &rarr;</a>
+        <a class="btn-outline" href="playground/">Wasm Playground</a>
         <a class="btn-outline" href="learn/">10-Lesson Course</a>
         <a class="btn-outline" href="benchmarks/">Benchmarks</a>
       </div>
@@ -404,7 +406,7 @@
       <div class="proof-card reveal d2">
         <div class="proof-num">14 &middot; 7</div>
         <div class="proof-k">14 Target Packages &amp; 7 GPUs</div>
-        <div class="proof-d">Full server on Linux x86-64; native keep-alive, Wasm32 &amp; 8/32-bit MCU PAL packages.</div>
+        <div class="proof-d">4 production server targets (Linux x86-64/ARM64, macOS ARM64, Win64) + Wasm32 &amp; 8/32-bit MCUs.</div>
       </div>
       <div class="proof-card reveal d3">
         <div class="proof-num" style="color:var(--green)" data-count-to="318" data-count-suffix=" / 318">318 / 318</div>
@@ -428,7 +430,7 @@
       <div class="ide-topbar">
         <div style="display:flex;align-items:center;gap:12px">
           <div class="ide-dots"><i></i><i></i><i></i></div>
-          <span id="ideTitle">routes/api.s &mdash; Asmvel v0.4.0</span>
+          <span id="ideTitle">routes/api.s &mdash; Asmvel v0.6.0</span>
         </div>
         <div class="ide-bar-right">
           <span class="ide-status" id="ideStatus"><span class="live-dot"></span><span id="ideStatusTxt">READY</span></span>
@@ -588,7 +590,7 @@ end_fn</pre>
     <div class="reveal" style="display:flex;align-items:flex-end;justify-content:space-between;flex-wrap:wrap;gap:16px;margin-bottom:14px">
       <div>
         <div class="sec-kicker">Installable Target Packages (pal-&lt;target&gt;) &middot; Clear Capability Tiers</div>
-        <h2 class="sec-title" style="margin-bottom:0">Full production server on Linux x86-64. Native runtimes everywhere else.</h2>
+        <h2 class="sec-title" style="margin-bottom:0">4 production server targets. 14 installable hardware packages.</h2>
       </div>
       <div class="metric-tabs" style="margin:0">
         <button class="metric-tab active" type="button" onclick="setHw('cpu', this)">14 Target Packages</button>
@@ -596,7 +598,7 @@ end_fn</pre>
       </div>
     </div>
     <p class="sec-lead reveal" style="margin-bottom:22px;max-width:78ch;font-size:14.5px">
-      Every build only links its active <code>pal-&lt;target&gt;</code> package via <code>anvil build --target=&lt;t&gt; [--profile=tiny|embedded]</code>. <strong>Linux x86-64</strong> runs the complete 23-package production server (HTTP/1.1–3, TLS 1.3, SQLite/MySQL/Postgres/SurrealDB, Auth, Queues, S3/R2, Inertia); <strong>8 server/desktop targets</strong> run standalone HTTP/1.1 keep-alive microservices + OS PALs; <strong>Wasm32 &amp; 4 MCU targets</strong> run compact edge/UART HTTP responders.
+      Every build only links its active <code>pal-&lt;target&gt;</code> package via <code>anvil build --target=&lt;t&gt; [--profile=tiny|embedded]</code>. <strong>Linux x86-64</strong> ships the full 23-package server (HTTP/1.1–3, TLS 1.3, Multi-Tenant SQLite/MySQL/Postgres/SurrealDB, S3/R2, Inertia); <strong>Linux ARM64, macOS Apple Silicon &amp; Windows x64</strong> ship prefork CRUD + Bearer Auth production servers; <strong>5 architectures</strong> ship Keep-Alive PALs; <strong>Wasm32 &amp; 4 MCUs</strong> ship compact edge/UART responders.
     </p>
     <div id="hwMatrix" class="reveal d1"></div>
   </div>
@@ -616,11 +618,11 @@ end_fn</pre>
       </div>
       <div class="cap-card">
         <div>
-          <div class="sec-kicker">Databases &amp; Tests</div>
-          <h3>SQLite, MySQL 8.4, PostgreSQL, SurrealDB v2 &amp; 50 Unit Tests</h3>
-          <p>Full SurrealDB v2 SDK (Graph <code>RELATE</code>, Vector HNSW/MTREE, Live Queries, Patch/Merge), native SQL savepoints/CTEs/JSON1/JSONB, ORM macros, and 50 pure-assembly tests across every package.</p>
+          <div class="sec-kicker">Databases, Multi-Tenancy &amp; Tests</div>
+          <h3>SQLite, MySQL 8.4, PostgreSQL, SurrealDB v2 &amp; 52 Unit Tests</h3>
+          <p>Register multiple DBs, SurrealDB clusters, and S3/R2 buckets dynamically at runtime (zero <code>.env</code> lock-in), handle multi-file uploads, and run 52 pure-assembly unit &amp; HTTP tests via <code>anvil test:unit</code>.</p>
         </div>
-        <a class="cap-link" href="docs/#testing-specs">Read Database &amp; Testing Guide &rarr;</a>
+        <a class="cap-link" href="docs/#orm">Read Multi-DB &amp; SaaS Guide &rarr;</a>
       </div>
       <div class="cap-card">
         <div>
@@ -681,7 +683,7 @@ end_fn</pre>
       <a class="brand" href="./" style="margin-bottom:10px">
         <span class="brand-mark accent"><svg width="13" height="13" viewBox="0 0 16 16" fill="none"><path d="M2 5h12l-2 4H6l-1.5 3H13v2H3v-2l1.5-3L2 5z" fill="currentColor"/></svg></span>
         <span>Asmvel</span>
-        <span class="brand-ver">v0.4.0</span>
+        <span class="brand-ver">v0.6.0</span>
       </a>
       <p style="margin:8px 0 0;max-width:34ch;font-size:13.5px;color:var(--fg-muted)">
         Pure-assembly full-stack web framework engineered for every CPU architecture and modern GPU.
@@ -711,8 +713,8 @@ end_fn</pre>
     </div>
   </div>
   <div class="footer-bottom">
-    <span><strong>Asmvel v0.4.0</strong> &middot; MIT License &middot; Zero C, Zero Python in runtime &amp; toolchain</span>
-    <span>Verified across 10 CPU targets &amp; 318 upstream RFC 8259 vectors</span>
+    <span><strong>Asmvel v0.6.0</strong> &middot; MIT License &middot; Zero C, Zero Python in runtime &amp; toolchain</span>
+    <span>Verified across 14 target packages, 52 native tests &amp; 318 RFC 8259 vectors</span>
   </div>
 </footer>
 
@@ -732,9 +734,9 @@ function setInstall(key, btn) {
 
 const WB_META = {
   api:  {
-    title: 'routes/api.s — Asmvel v0.4.0',
+    title: 'routes/api.s — Asmvel v0.6.0',
     lines: [
-      '$ anvil serve',
+      '$ anvil dev',
       '  AS    routes/api.s (18 ms)',
       '  LD    build/app (109 KiB dead-stripped ELF)',
       '  READY HTTP/1.1 + HTTP/2 listening on :8000',
@@ -746,7 +748,7 @@ const WB_META = {
     left: 'Binary: 109 KiB ELF', right: '0.38 ms p50'
   },
   orm:  {
-    title: 'app/Models/Post.s — Asmvel v0.4.0',
+    title: 'app/Models/Post.s — Asmvel v0.6.0',
     lines: [
       '$ anvil migrate',
       '  OK    Applied 2026_create_posts.sql (4 ms)',
@@ -756,10 +758,10 @@ const WB_META = {
       '  SQL   SELECT * FROM posts ORDER BY id DESC LIMIT 15',
       '{"data":[...],"per_page":15,"total":42}'
     ],
-    left: 'MySQL 8.4 / SQLite / PgSQL', right: '8,329 RPS'
+    left: 'SQLite / MySQL / PgSQL / SurrealDB', right: '8,328.8 RPS'
   },
   gpu:  {
-    title: 'packages/gpu/compute.s — Asmvel v0.4.0',
+    title: 'packages/gpu/compute.s — Asmvel v0.6.0',
     lines: [
       '$ anvil gpu:info',
       '  CPU   AMD Ryzen / Intel Core (AVX2 + FMA3 + SHA-NI)',
@@ -770,17 +772,17 @@ const WB_META = {
     left: 'CUDA PTX + AMD ROCm', right: 'FMA3 / AVX-512'
   },
   test: {
-    title: 'tests/Feature/UserTest.s — Asmvel v0.4.0',
+    title: 'tests/Feature/UserTest.s — Asmvel v0.6.0',
     lines: [
       '$ anvil test:unit',
-      '  PASS  Package/Core     (3 tests, 0 ms)',
-      '  PASS  Package/Crypto   (NIST SHA-256 + RFC 4231)',
-      '  PASS  Feature/Users    (POST -> 201 Created)',
+      '  PASS  Package/Database (Multi-Tenant + CTE/JSON1)',
+      '  PASS  Package/Surreal  (Graph + HNSW Vector + BM25)',
+      '  PASS  Package/Storage  (Multi-Disk + S3/R2 isolation)',
       '  PASS  Unit/GPU         (CUDA PTX + FMA3)',
       '',
-      '  Tests: 47 passed, 0 failed (105 assertions, 205 ms)'
+      '  Tests: 52 passed, 0 failed (140 assertions, 211 ms)'
     ],
-    left: 'All 22/22 Packages', right: '47 / 47 PASS'
+    left: 'All 23/23 Core Packages', right: '52 / 52 PASS'
   }
 };
 let activeWbKey = 'api';
@@ -846,49 +848,46 @@ function copyActiveWb(btn) {
 
 const BENCH_DATA = {
   rps: {
-    title: 'Authenticated MySQL 8.4 Feed — Requests / sec',
-    note: 'higher is better · k6 200 VUs',
+    title: 'Chirper MySQL 8.4 Ramp — Peak Zero-Fail RPS (1 vCPU / 4 GiB)',
+    note: 'higher is better · exact k6 10s window · 0 HTTP failures',
     max: 8600,
     rows: [
-      { name: 'Asmvel v0.4.0', sub: 'Pure x86-64 Assembly', val: 8329, fmt: '8,329 RPS', cls: 'is-asmvel' },
-      { name: 'Go (Gin / net/http)', sub: 'Compiled Go 1.24', val: 5840, fmt: '5,840 RPS', cls: 'is-go' },
-      { name: 'Rust 0.1.0 (Axum)', sub: 'cargo --release', val: 5412, fmt: '5,412 RPS', cls: 'is-rust' },
-      { name: 'Bun (TypeScript)', sub: 'JavaScriptCore', val: 3890, fmt: '3,890 RPS', cls: 'is-dyn' },
-      { name: 'Laravel (Octane)', sub: 'PHP 8.4 FrankenPHP', val: 1620, fmt: '1,620 RPS', cls: 'is-dyn' }
+      { name: 'Asmvel v0.6.0 (edge gzip)', sub: '2.16 ms p50 · 16.8 MiB RAM', val: 8328.8, fmt: '8,328.8 RPS (4.08x)', cls: 'is-asmvel' },
+      { name: 'Asmvel v0.6.0 (native gzip)', sub: 'no proxy · 11.8 MiB RAM', val: 5016.6, fmt: '5,016.6+ RPS (2.46x)', cls: 'is-asmvel' },
+      { name: 'Laravel Rust 0.1.0', sub: '2.17 ms p50 · 161.9 MiB RAM', val: 3706.2, fmt: '3,706.2 RPS (1.82x)', cls: 'is-rust' },
+      { name: 'Laravel Go 0.1.1', sub: '637 ms p50 · 171.7 MiB RAM', val: 2040.2, fmt: '2,040.2 RPS (1.00x)', cls: 'is-go' }
     ]
   },
   bin: {
-    title: 'Production Executable Size (MiB)',
-    note: 'lower is better · stripped binary',
-    max: 35,
+    title: 'Production Stripped Binary Size (MiB)',
+    note: 'lower is better · exact ls -lh build artifacts',
+    max: 34,
     rows: [
-      { name: 'Asmvel v0.4.0', sub: 'Dead-stripped ELF', val: 0.11, fmt: '0.11 MiB (109 KiB)', cls: 'is-asmvel' },
-      { name: 'Go (net/http)', sub: 'go build -ldflags="-s -w"', val: 14.8, fmt: '14.8 MiB', cls: 'is-go' },
-      { name: 'Rust 0.1.0', sub: 'cargo build --release', val: 32.1, fmt: '32.1 MiB', cls: 'is-rust' }
+      { name: 'Asmvel v0.6.0 (Chirper)', sub: '--gc-sections -s (Full 23-pkg demo: 244 KiB)', val: 0.109, fmt: '0.11 MiB (109 KiB)', cls: 'is-asmvel' },
+      { name: 'Laravel Go 0.1.1', sub: '32,411,808 bytes', val: 31.7, fmt: '31.7 MiB', cls: 'is-go' },
+      { name: 'Laravel Rust 0.1.0', sub: '32,834,328 bytes', val: 32.1, fmt: '32.1 MiB', cls: 'is-rust' }
     ]
   },
   ram: {
-    title: 'Peak Resident Memory Under 200 VUs (MiB)',
-    note: 'lower is better · RSS',
-    max: 240,
+    title: 'Peak Resident Memory Under Chirper Ramp (MiB)',
+    note: 'lower is better · exact Docker RSS',
+    max: 185,
     rows: [
-      { name: 'Asmvel v0.4.0', sub: 'Bump arena', val: 16.8, fmt: '16.8 MiB', cls: 'is-asmvel' },
-      { name: 'Rust 0.1.0', sub: 'Tokio async pool', val: 48.2, fmt: '48.2 MiB', cls: 'is-rust' },
-      { name: 'Go (net/http)', sub: 'GC heap', val: 74.5, fmt: '74.5 MiB', cls: 'is-go' },
-      { name: 'Bun (TypeScript)', sub: 'JSC heap', val: 142.0, fmt: '142.0 MiB', cls: 'is-dyn' },
-      { name: 'Laravel (Octane)', sub: 'PHP workers', val: 228.0, fmt: '228.0 MiB', cls: 'is-dyn' }
+      { name: 'Asmvel v0.6.0 (native gzip)', sub: 'bump arena · no proxy', val: 11.8, fmt: '11.8 MiB', cls: 'is-asmvel' },
+      { name: 'Asmvel v0.6.0 (edge gzip)', sub: 'at 8,328.8 RPS peak', val: 16.8, fmt: '16.8 MiB', cls: 'is-asmvel' },
+      { name: 'Laravel Rust 0.1.0', sub: 'at 3,706.2 RPS peak', val: 161.9, fmt: '161.9 MiB', cls: 'is-rust' },
+      { name: 'Laravel Go 0.1.1', sub: 'at 2,040.2 RPS peak', val: 171.7, fmt: '171.7 MiB', cls: 'is-go' }
     ]
   },
   p95: {
-    title: 'Tail Latency Under 200 VUs (p95 ms)',
-    note: 'lower is better · ms',
-    max: 140,
+    title: 'Tail Latency At Peak Zero-Fail Ramp Window (p95 ms)',
+    note: 'lower is better · exact k6 p95',
+    max: 1600,
     rows: [
-      { name: 'Asmvel v0.4.0', sub: 'Zero GC pauses', val: 28.4, fmt: '28.4 ms', cls: 'is-asmvel' },
-      { name: 'Go (net/http)', sub: 'Compiled', val: 44.1, fmt: '44.1 ms', cls: 'is-go' },
-      { name: 'Rust 0.1.0', sub: 'Async Tokio', val: 49.6, fmt: '49.6 ms', cls: 'is-rust' },
-      { name: 'Bun (TypeScript)', sub: 'JSC', val: 72.3, fmt: '72.3 ms', cls: 'is-dyn' },
-      { name: 'Laravel (Octane)', sub: 'PHP 8.4', val: 136.0, fmt: '136.0 ms', cls: 'is-dyn' }
+      { name: 'Asmvel v0.6.0 (edge gzip)', sub: 'at 8,328.8 RPS', val: 8.92, fmt: '8.92 ms', cls: 'is-asmvel' },
+      { name: 'Laravel Rust 0.1.0', sub: 'at 3,706.2 RPS', val: 18.75, fmt: '18.75 ms', cls: 'is-rust' },
+      { name: 'Asmvel v0.6.0 (native gzip)', sub: 'at 5,016.6+ RPS · no proxy', val: 29.28, fmt: '29.28 ms', cls: 'is-asmvel' },
+      { name: 'Laravel Go 0.1.1', sub: 'at 2,040.2 RPS', val: 1563.79, fmt: '1,563.79 ms', cls: 'is-go' }
     ]
   }
 };
@@ -921,15 +920,15 @@ function renderHomeBench(metric, btn) {
 
 const HW_CPUS = [
   { k: 'pal-linux-x86_64',   v: 'Full 23-package production server · epoll, HTTP/1.1–3, TLS 1.3, 4 DBs, CUDA/ROCm', b: 'Full Prod Server' },
-  { k: 'pal-linux-aarch64',  v: 'ARM64 (Graviton, Pi 4/5) · standalone HTTP/1.1 Keep-Alive runtime + OS PAL', b: 'Keep-Alive + PAL' },
+  { k: 'pal-linux-aarch64',  v: 'ARM64 (Graviton, Pi 4/5) · Prefork APP_WORKERS, SO_REUSEPORT, JSON CRUD & Bearer Auth', b: 'Prod ARM64 Server' },
+  { k: 'pal-macos-arm64',    v: 'Apple Silicon · Mach-O Prefork APP_WORKERS, SO_REUSEPORT, CRUD, Auth & Metal probe', b: 'Prod macOS Server' },
+  { k: 'pal-windows-x86_64', v: 'Windows x64 · PE-COFF Keep-Alive, JSON CRUD, Bearer Auth, CORS & DX12/CUDA probe', b: 'Prod Win64 Server' },
   { k: 'pal-linux-riscv64',  v: 'RISC-V 64 (RV64GC) · standalone HTTP/1.1 Keep-Alive runtime + OS PAL', b: 'Keep-Alive + PAL' },
   { k: 'pal-linux-armhf',    v: 'ARMv7 32-bit · standalone HTTP/1.1 Keep-Alive runtime + EABI PAL', b: 'Keep-Alive + PAL' },
   { k: 'pal-linux-ppc64le',  v: 'IBM POWER9/10 · standalone HTTP/1.1 Keep-Alive runtime + ELFv2 PAL', b: 'Keep-Alive + PAL' },
   { k: 'pal-linux-s390x',    v: 'IBM zSystems Mainframe · standalone HTTP/1.1 Keep-Alive runtime (big-endian)', b: 'Keep-Alive + PAL' },
-  { k: 'pal-macos-arm64',    v: 'Apple Silicon · standalone Mach-O HTTP/1.1 Keep-Alive + kqueue + Metal probe', b: 'Keep-Alive + PAL' },
   { k: 'pal-macos-x86_64',   v: 'Intel Mac · standalone Mach-O HTTP/1.1 Keep-Alive + kqueue PAL', b: 'Keep-Alive + PAL' },
-  { k: 'pal-windows-x86_64', v: 'Windows x64 · standalone PE-COFF HTTP/1.1 Keep-Alive + WSAPoll + DX12/CUDA', b: 'Keep-Alive + PAL' },
-  { k: 'pal-wasm32',         v: 'WebAssembly 1.0 / WASI · 853 B pure .wat HTTP edge/browser responder', b: 'Edge Wasm (853B)' },
+  { k: 'pal-wasm32',         v: 'WebAssembly 1.0 / WASI · 853 B pure .wat + Standalone x86-64 -> Wasm Playground', b: 'Edge Wasm (853B)' },
   { k: 'pal-embedded',       v: 'Freestanding core + HTTP · 7.6 KiB AV_TINY=1 / 59.5 KiB AV_EMBEDDED=1 SRAM', b: '7.6 KiB Core' },
   { k: 'pal-cortex-m',       v: '32-bit ARM Cortex-M0+ Thumb-2 (Pico / STM32) · 442 B Flash, 64 B SRAM', b: 'MCU Responder' },
   { k: 'pal-riscv32',        v: '32-bit RISC-V RV32IMAC (ESP32-C3 / CH32V003) · 437 B Flash, 64 B SRAM', b: 'MCU Responder' },

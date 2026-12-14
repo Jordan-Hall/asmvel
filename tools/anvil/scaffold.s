@@ -457,3 +457,118 @@ afn cmd_make, 2048
     call write_new_file
     aret
 
+# =============================================================== anvil new ==
+# cmd_new() — scaffolds a complete ready-to-run Asmvel project in <name>/
+afn cmd_new, 2048
+    # [0..511] path, [512..2047] content
+    cmp qword ptr [rip + g_argc], 3
+    jge 1f
+    lit rdi, "Usage: anvil new <project-name>"
+    call err_msg
+    mov eax, 1
+    aret
+1:  mov rax, [rip + g_argv]
+    mov r12, [rax + 16]               # project name
+    # 1) <name>/asmvel.packages
+    lea rdi, [rsp]
+    mov esi, 512
+    lit rdx, "%s/asmvel.packages"
+    mov rcx, r12
+    xor eax, eax
+    call snprintf@PLT
+    lea rdi, [rsp]
+    lit rsi, "# Asmvel package manifest — run `anvil package:sync` or `anvil serve`\nframework_git = https://github.com/Jordan-Hall/asmvel.git\ntarget = linux-x86_64\nprofile = release\npackages = pal core http database surreal validation testing console\n"
+    call write_new_file
+
+    # 2) <name>/.env
+    lea rdi, [rsp]
+    mov esi, 512
+    lit rdx, "%s/.env"
+    mov rcx, r12
+    xor eax, eax
+    call snprintf@PLT
+    lea rdi, [rsp]
+    lit rsi, "APP_NAME=AsmvelApp\nAPP_ENV=local\nPORT=8000\nDB_CONNECTION=sqlite\nDB_DATABASE=database/database.sqlite\nSURREAL_URL=http://127.0.0.1:8000\nSURREAL_NS=app\nSURREAL_DB=main\n"
+    call write_new_file
+
+    # 3) <name>/routes/api.s
+    lea rdi, [rsp]
+    mov esi, 512
+    lit rdx, "%s/routes/api.s"
+    mov rcx, r12
+    xor eax, eax
+    call snprintf@PLT
+    lea rdi, [rsp]
+    lit rsi, "# routes/api.s — HTTP routes for your new Asmvel app\n.include \"asmvel.inc\"\n\nroute \"GET\", \"/\", HomeController_index, \"home\"\nroute_group \"/api\"\n    route \"GET\", \"/hello/{name}\", HomeController_hello, \"api.hello\"\nend_group\n"
+    call write_new_file
+
+    # 4) <name>/app/Controllers/HomeController.s
+    lea rdi, [rsp]
+    mov esi, 512
+    lit rdx, "%s/app/Controllers/HomeController.s"
+    mov rcx, r12
+    xor eax, eax
+    call snprintf@PLT
+    lea rdi, [rsp]
+    lit rsi, "# app/Controllers/HomeController.s\n.include \"asmvel.inc\"\n\ncontroller_fn HomeController_index\n    respond_json\n    json_obj\n        json_field_lit \"app\", \"Asmvel\"\n        json_field_lit \"status\", \"running\"\n    json_end\nend_fn\n\ncontroller_fn HomeController_hello\n    param \"name\"\n    mov r12, rax\n    mov r13, rdx\n    respond_json\n    json_obj\n        json_field_lit \"greeting\", \"Hello from bare metal\"\n        json_field_str \"name\", r12, r13\n    json_end\nend_fn\n"
+    call write_new_file
+
+    # 5) <name>/tests/Feature/HomeTest.s
+    lea rdi, [rsp]
+    mov esi, 512
+    lit rdx, "%s/tests/Feature/HomeTest.s"
+    mov rcx, r12
+    xor eax, eax
+    call snprintf@PLT
+    lea rdi, [rsp]
+    lit rsi, "# tests/Feature/HomeTest.s\n.include \"asmvel.inc\"\n\ntest_case \"Feature/Home\", \"GET /api/hello/World returns 200 JSON\", test_home_hello\ntest_fn test_home_hello\n    test_get_json \"/api/hello/World\"\n    assert_status 200\n    assert_ctype \"application/json\"\n    assert_body_contains \"World\"\nend_fn\n"
+    call write_new_file
+
+    # 6) <name>/.gitignore
+    lea rdi, [rsp]
+    mov esi, 512
+    lit rdx, "%s/.gitignore"
+    mov rcx, r12
+    xor eax, eax
+    call snprintf@PLT
+    lea rdi, [rsp]
+    lit rsi, "build/\n.asmvel/\ndatabase/*.sqlite*\nstorage/logs/\n"
+    call write_new_file
+
+    lea rdi, [rsp + 512]
+    mov esi, 1024
+    lit rdx, "Created new Asmvel app in %s/ — next: cd %s && anvil test:unit && anvil dev"
+    mov rcx, r12
+    mov r8, r12
+    xor eax, eax
+    call snprintf@PLT
+    lea rdi, [rsp + 512]
+    call info_msg
+    xor eax, eax
+    aret
+
+# ============================================================ anvil doctor ==
+# cmd_doctor() — inspects native toolchains, cross-assemblers & libraries
+afn cmd_doctor
+    lit rdi, "\n  Asmvel Environment Doctor (v0.6.0)\n  ==================================\n"
+    xor eax, eax
+    call printf@PLT
+    lit rdi, "for t in as ld gcc aarch64-linux-gnu-gcc riscv64-linux-gnu-gcc arm-linux-gnueabihf-gcc powerpc64le-linux-gnu-gcc s390x-linux-gnu-gcc avr-as arm-none-eabi-as wat2wasm clang; do if command -v \"$t\" >/dev/null 2>&1; then printf '  [OK]   %-28s %s\\n' \"$t\" \"$(command -v $t)\"; else printf '  [MISS] %-28s (optional cross-target)\\n' \"$t\"; fi; done; echo ''"
+    call system@PLT
+    xor eax, eax
+    aret
+
+# =============================================================== anvil dev ==
+# cmd_dev() — hot-reload development server (watches app/ & routes/ every 1s)
+afn cmd_dev
+    lit rdi, "Starting Asmvel hot-reload dev server (watching app/ and routes/)..."
+    call info_msg
+    call cmd_build
+    test eax, eax
+    jnz 9f
+    lit rdi, "sh -c 'trap \"kill $PID 2>/dev/null; exit 0\" INT TERM; ./build/app serve & PID=$!; LAST=$(find app routes resources -type f 2>/dev/null -printf \"%T@\\n\" | sort | tail -n 1); while true; do sleep 1; CUR=$(find app routes resources -type f 2>/dev/null -printf \"%T@\\n\" | sort | tail -n 1); if [ \"$CUR\" != \"$LAST\" ]; then LAST=\"$CUR\"; echo \"\\n  [dev] Change detected — rebuilding...\"; kill $PID 2>/dev/null; wait $PID 2>/dev/null; anvil build && ./build/app serve & PID=$!; fi; done'"
+    call system@PLT
+    xor eax, eax
+9:  aret
+
+

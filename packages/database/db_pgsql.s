@@ -39,8 +39,9 @@ pg_db_buf:   .skip 128
 pg_fd:       .quad -1
 pg_rx_pos:   .quad 0
 pg_rx_len:   .quad 0
-pg_affected: .quad 0
-pg_cfg_ok:   .quad 0
+pg_affected:     .quad 0
+pg_cfg_ok:       .quad 0
+pg_override_url: .quad 0              # dynamic runtime postgres:// URL override (no .env required)
 
 .section .rodata
 pg_def_host: .asciz "127.0.0.1"
@@ -144,7 +145,16 @@ pg_load_cfg:
     mov rsi, rax
     mov edx, 128
     call pg_strcpy_n
-2:  cstr rdi, "DATABASE_URL"
+2:  mov rax, [rip + pg_override_url]
+    test rax, rax
+    jz 20f
+    mov rdi, rax
+    mov rsi, rsp
+    call av_parse_db_url
+    test eax, eax
+    jnz 201f
+    jmp 25f
+20: cstr rdi, "DATABASE_URL"
     call av_env
     test rdx, rdx
     jz 25f
@@ -156,7 +166,7 @@ pg_load_cfg:
     call av_parse_db_url
     test eax, eax
     jz 25f
-    mov rax, [rsp + 8]
+201: mov rax, [rsp + 8]
     cmp byte ptr [rax], 0
     je 21f
     lea rdi, [rip + pg_user_buf]
@@ -196,6 +206,13 @@ pg_load_cfg:
     pop r12
     pop rbx
 9:  ret
+
+# Set dynamic runtime PostgreSQL URL (rdi = postgres://... C-string or 0 for .env default)
+.globl av_pgsql_use_url
+av_pgsql_use_url:
+    mov [rip + pg_override_url], rdi
+    mov qword ptr [rip + pg_cfg_ok], 0
+    jmp pg_close
 
 .globl av_pgsql_forget
 av_pgsql_forget:

@@ -2,6 +2,24 @@
 
 All notable changes to **Asmvel** are documented in this file using [Conventional Commits v1.0.0](https://www.conventionalcommits.org/en/v1.0.0/) and [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [0.6.0] - 2026-12-14
+
+### Added
+- **Multi-Architecture Production HTTP/1.1 Servers (`pal-linux-aarch64`, `pal-macos-arm64`, `pal-windows-x86_64`):**
+  - Upgraded ARM64 Linux, Apple Silicon macOS, and Windows x64 into multi-route production servers featuring `SO_REUSEPORT`, prefork `APP_WORKERS` worker pools, security headers, full JSON CRUD (`/api/items` `GET`/`POST 201`/`PUT`/`DELETE`), Bearer Auth guard (`/api/secure` `401`/`200`), CORS preflight, RFC 9457 `404`, `/up`, and `/metrics` — all live-tested in GitHub Actions CI.
+- **Dynamic Multi-Tenant / Multi-Connection Database, SurrealDB & Storage Registries + Multi-File Uploads (Zero `.env` Lock-In):**
+  - Added `av_db_register`, `av_db_use`, `av_db_use_dsn`, `av_db_current` (`db_register`, `db_use`, `db_use_dynamic` macros) supporting up to 32 simultaneous named SQLite/MySQL 8.4/PostgreSQL connections with O(1) cached SQLite handles for multi-tenant SaaS.
+  - Added `av_surreal_register` & `av_surreal_use_conn` (`surreal_register`, `surreal_use_conn` macros) for dynamic multi-cluster / multi-namespace SurrealDB v2 routing.
+  - Added `av_storage_register_disk`, `av_storage_disk_s3_config`, `av_storage_use_disk` (`storage_register_disk`, `storage_use_disk` macros) supporting multiple isolated local, memory, AWS S3, and Cloudflare R2 buckets at runtime without `.env`.
+  - Added `av_file_count` & `av_file_at` (`file_count`, `file_at` macros) for multi-file multipart uploads in a single request.
+- **Standalone x86-64 Assembly → WebAssembly 1.0 Compiler & Browser Sandbox (`docs/playground/`):**
+  - Built zero-dependency `asm2wasm.js` + standalone `/playground/` IDE compiling arbitrary Intel-syntax x86-64 Linux assembly (`.text`/`.rodata`/`.data`/`.bss`, 16 GPRs + sub-registers, memory addressing, loops, `call`/`ret`, stack, and real Linux syscalls `SYS_read`/`write`/`open`/`brk`/`getpid`/`uname`/`clock_gettime`/`getrandom`/`exit`) directly into verified `.wasm` 1.0 binaries with one-click `.wasm` download, offline single-file `.html` export, and shareable URLs.
+- **Developer Experience CLI Commands (`tools/anvil/scaffold.s`):**
+  - Added `anvil new <name>` (full project scaffolder with working routes, controller, and passing unit tests), `anvil dev` (live hot-reload watch server), and `anvil doctor` (toolchain & cross-assembler diagnostics).
+- **100% Honest Synced Benchmarks & Updated 4-Database Docs (`docs/`):**
+  - Synced `docs/index.html` benchmark charts 1:1 with exact measured `k6` & `ls -lh` data (`8,328.8` / `5,016.6` / `3,706.2` / `2,040.2` RPS; `109 KiB` Chirper, `126 KiB` HttpArena, `150 KiB` Realistic, `244 KiB` 23-pkg Demo).
+  - Updated docs chapters & package guides for all 4 databases (SQLite, MySQL 8.4, PostgreSQL, SurrealDB v2), multi-tenant DB/Storage/Surreal, multi-file uploads, `anvil new`/`dev`/`doctor`, and all 14 `pal-<target>` packages.
+
 ## [0.5.0] - 2026-12-14
 
 ### Added

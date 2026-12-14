@@ -1,4 +1,4 @@
-// Asmvel v0.4 Developer Documentation — calm, practical, Laravel-inspired reading flow.
+// Asmvel v0.6 Developer Documentation — calm, practical, developer-first reading flow.
 window.ASMVEL_DOCS = [
   // ===================== GETTING STARTED =====================
   {
@@ -21,15 +21,19 @@ $ irm https://jordan-hall.github.io/asmvel/install.ps1 | iex
 $ curl -fsSL https://jordan-hall.github.io/asmvel/install.sh | sh -s -- --target=embedded</pre>
       </div>
 
-      <h2 id="first-api">Your First JSON API</h2>
-      <p>Every Asmvel app starts with two files: <code>asmvel.packages</code> (the features you want) and a route file inside <code>routes/</code>.</p>
+      <h2 id="first-api">Scaffold &amp; Run Your First JSON API</h2>
+      <p>Create a complete project with routes, a controller, and passing pure-assembly unit tests in one command using <code>anvil new</code>, then start the live hot-reload server with <code>anvil dev</code>:</p>
       <div class="code-window">
-        <div class="code-tabs"><div class="code-tab-list"><button class="code-tab active" type="button">asmvel.packages</button></div></div>
-        <pre class="code-body">framework_git = https://github.com/Jordan-Hall/asmvel.git
-packages = pal core http console</pre>
+        <div class="code-tabs"><div class="code-tab-list"><button class="code-tab active" type="button">Quick Start</button></div></div>
+        <pre class="code-body">$ anvil doctor                       # verify as, ld, openssl, sqlite &amp; cross-compilers
+$ anvil new my-api                   # scaffolds asmvel.packages, routes/, controllers/ &amp; tests/
+$ cd my-api
+$ anvil test:unit                    # 21 passed, 0 failed in 0 ms
+$ anvil dev                          # live hot-reload server on :8000</pre>
       </div>
+      <p>Every route file inside <code>routes/</code> uses clean, readable macros:</p>
       <div class="code-window">
-        <div class="code-tabs"><div class="code-tab-list"><button class="code-tab active" type="button">routes/web.s</button></div></div>
+        <div class="code-tabs"><div class="code-tab-list"><button class="code-tab active" type="button">routes/api.s</button></div></div>
         <pre class="code-body">.include "asmvel.inc"
 
 route "GET", "/hello/{name}", HelloController_show, "hello"
@@ -46,12 +50,9 @@ controller_fn HelloController_show
     json_end
 end_fn</pre>
       </div>
-      <p>Now sync packages, start the server, and send a request:</p>
       <div class="code-window">
-        <div class="code-tabs"><div class="code-tab-list"><button class="code-tab active" type="button">Run &amp; Test</button></div></div>
-        <pre class="code-body">$ anvil package:sync
-$ anvil serve
-$ curl http://127.0.0.1:8000/hello/Jordan
+        <div class="code-tabs"><div class="code-tab-list"><button class="code-tab active" type="button">Test It</button></div></div>
+        <pre class="code-body">$ curl http://127.0.0.1:8000/hello/Jordan
 {"framework":"Asmvel","hello":"Jordan"}</pre>
       </div>
 
@@ -109,14 +110,30 @@ $ ../../anvil serve</pre>
     html: `
       <h2 id="everyday">Everyday Commands</h2>
       <div class="code-window">
-        <div class="code-tabs"><div class="code-tab-list"><button class="code-tab active" type="button">Most Used Commands</button></div></div>
-        <pre class="code-body">$ anvil build                        # compile into build/app
+        <div class="code-tabs"><div class="code-tab-list"><button class="code-tab active" type="button">Core Workflow</button></div></div>
+        <pre class="code-body">$ anvil new my-saas                  # scaffold a complete runnable app + unit tests
+$ anvil dev                          # watch .s / .av.html files and hot-reload server
+$ anvil doctor                       # check GNU as, ld, SQLite, OpenSSL &amp; cross-toolchains
+$ anvil build                        # dead-stripped release ELF into build/app
 $ anvil serve                        # start HTTP/1.1 + HTTP/2 (h2c) server
 $ anvil serve:tls                    # start HTTPS + HTTP/2 + HTTP/3 QUIC
-$ anvil test:unit                    # run native pure-assembly tests
+$ anvil test:unit                    # run native pure-assembly unit &amp; HTTP tests
 $ anvil migrate                      # run database migrations
 $ anvil route:list                   # print every registered route
-$ anvil gpu:info                     # inspect CPU SIMD + NVIDIA/AMD GPU</pre>
+$ anvil gpu:info                     # inspect CPU SIMD + NVIDIA CUDA / AMD ROCm GPU</pre>
+      </div>
+
+      <h2 id="targets-profiles">Target Packages &amp; Small Build Profiles</h2>
+      <p>Keep binaries ultra-small by linking only the active <code>pal-&lt;target&gt;</code> package or compiling with a compact static-RAM profile:</p>
+      <div class="code-window">
+        <div class="code-tabs"><div class="code-tab-list"><button class="code-tab active" type="button">Target &amp; Profile Builds</button></div></div>
+        <pre class="code-body">$ anvil target:list                  # inspect all 14 installable pal-&lt;target&gt; packages
+$ anvil build --target=linux-aarch64 # ARM64 prefork CRUD + Auth production server
+$ anvil build --target=macos-arm64   # Apple Silicon Mach-O production server
+$ anvil build --target=windows-x86_64# Windows x64 PE-COFF production server
+$ anvil build --target=wasm32        # 853-byte pure WebAssembly 1.0 module
+$ anvil build --profile=tiny         # 7.6 KiB static SRAM (AV_TINY=1)
+$ anvil build --profile=embedded     # 59.5 KiB static SRAM (AV_EMBEDDED=1)</pre>
       </div>
 
       <h2 id="generators">Code Generators</h2>
@@ -131,14 +148,15 @@ $ anvil make:job SendInvoice
 $ anvil make:command CleanupLogs</pre>
       </div>
 
-      <h2 id="packages">Packages &amp; Lockfile</h2>
+      <h2 id="packages">Packages, Lockfile &amp; Community PR Registry</h2>
+      <p>Install official modules, pull packages straight from GitHub tags, or submit your own package to the official registry via PR (<code>docs/registry/community.json</code>):</p>
       <div class="code-window">
         <div class="code-tabs"><div class="code-tab-list"><button class="code-tab active" type="button">Package Manager</button></div></div>
-        <pre class="code-body">$ anvil package:add storage          # enable an official package
-$ anvil package:install github.com/owner/pkg@v0.4.0
+        <pre class="code-body">$ anvil package:add surreal          # enable an official package (e.g. surreal, storage, gpu)
+$ anvil package:install github.com/owner/pkg@v0.6.0
 $ anvil package:lock                 # generate reproducible anvil.lock
-$ anvil package:search gpu           # search the hosted registry
-$ anvil doc http                     # view package docs right in terminal</pre>
+$ anvil package:search surreal       # search the hosted registry
+$ anvil doc surreal                  # view package docs right in terminal</pre>
       </div>`
   },
 
@@ -316,76 +334,172 @@ end_fn</pre>
   {
     group: 'Database & Storage',
     slug: 'orm',
-    title: 'Models & Queries',
-    lead: 'Define models with soft deletes and validation rules, query with pagination, and switch between SQLite, MySQL, and PostgreSQL with one .env change.',
+    title: 'Databases, Multi-Tenancy & SurrealDB v2',
+    lead: 'Use SQLite, MySQL 8.4, PostgreSQL, and SurrealDB v2 simultaneously — with dynamic runtime multi-tenant connections (no .env lock-in), native DB features, and optional ORM macros.',
     html: `
-      <h2 id="models">Defining a Model</h2>
+      <h2 id="multi-tenant">Dynamic Multi-Connection &amp; Multi-Tenant SaaS (No .env Lock-In)</h2>
+      <p>Production SaaS apps rarely rely on a single <code>.env</code> database. Asmvel lets you register up to 32 named SQL connections (SQLite, MySQL 8.4, PostgreSQL) and switch at runtime in O(1) — or route per-request to a tenant DSN dynamically computed from a JWT or subdomain:</p>
       <div class="code-window">
-        <div class="code-tabs"><div class="code-tab-list"><button class="code-tab active" type="button">app/Models/Post.s</button></div></div>
+        <div class="code-tabs"><div class="code-tab-list"><button class="code-tab active" type="button">Multi-DB &amp; Per-Tenant Routing</button></div></div>
         <pre class="code-body">.include "asmvel.inc"
 
-model Post, "posts", \
-    fillable="title,body", \
-    soft_deletes=1, \
-    owner="user_id", \
-    rules="title:required|string|max:255;body:required|string"</pre>
+# Register multiple databases at boot or on demand (zero .env required!)
+db_register "primary",   "pgsql",  "postgres://app:secret@pg-primary:5432/saas"
+db_register "replica",   "mysql",  "mysql://reader:secret@my-read1:3306/analytics"
+db_register "tenant_42", "sqlite", "storage/tenants/42.sqlite"
+
+controller_fn TenantDashboard_show
+    # Switch between named connections cleanly in the same request:
+    db_use "tenant_42"               # O(1) cached sqlite3* handle swap
+    respond_json
+    db_raw_json "SELECT id, name, plan FROM projects ORDER BY id DESC"
+
+    # Or connect dynamically to a runtime tenant DSN in registers (r12=driver, r13=dsn):
+    # db_use_dynamic r12, r13
+
+    db_use "default"                 # restore .env default when needed
+end_fn</pre>
       </div>
 
-      <h2 id="querying">Querying &amp; Paginating</h2>
-      <p>Use <code>q_for</code> to query any model and stream paginated JSON directly to the response:</p>
+      <h2 id="models">Optional ORM Macros &amp; Paginated Queries</h2>
+      <p>The ORM is completely optional — pair declarative models with eager loading and pagination, or drop straight to native SQL / SurrealQL whenever you want full engine power:</p>
       <div class="code-window">
-        <div class="code-tabs"><div class="code-tab-list"><button class="code-tab active" type="button">PostController_index</button></div></div>
-        <pre class="code-body">controller_fn PostController_index
+        <div class="code-tabs"><div class="code-tab-list"><button class="code-tab active" type="button">app/Models/Post.s &amp; PostController_index</button></div></div>
+        <pre class="code-body">.include "asmvel.inc"
+
+model Post, "posts", \\
+    fillable="title,body", \\
+    soft_deletes=1, \\
+    owner="user_id", \\
+    rules="title:required|string|max:255;body:required|string"
+
+controller_fn PostController_index
     respond_json
-    q_for Post                       # starts query on Post (excludes soft-deleted rows)
+    q_for Post                       # works identically on SQLite, MySQL 8.4 &amp; PostgreSQL
     mov r12, rax
+    q_with r12, "author"             # batched IN (...) eager load (zero N+1)
     q_latest r12                     # ORDER BY id DESC
     q_paginate_json r12, 15          # reads ?page=N automatically
 end_fn</pre>
       </div>
 
-      <h2 id="drivers">SQLite, MySQL &amp; PostgreSQL</h2>
-      <p>Change <code>DB_CONNECTION</code> in <code>.env</code> — your models and controllers stay 100% identical:</p>
+      <h2 id="sqlite">1. SQLite (WAL, Nested Savepoints, CTEs, JSON1 &amp; FTS5)</h2>
+      <p>SQLite opens in WAL mode with <code>foreign_keys=ON</code> automatically. Use nested savepoints and stream native CTEs, JSON1 <code>json_extract()</code>, or FTS5 full-text queries straight to JSON:</p>
       <div class="code-window">
-        <div class="code-tabs"><div class="code-tab-list"><button class="code-tab active" type="button">.env</button></div></div>
-        <pre class="code-body">DB_CONNECTION=sqlite                 # sqlite | mysql | pgsql
-DB_DATABASE=database/app.sqlite</pre>
+        <div class="code-tabs"><div class="code-tab-list"><button class="code-tab active" type="button">SQLite Native Power</button></div></div>
+        <pre class="code-body">db_use "tenant_42"
+db_savepoint "sp_billing"
+cstr rdi, "INSERT INTO invoices (meta) VALUES ('{\\"plan\\":\\"pro\\",\\"cents\\":4900}')"
+call av_db_exec
+# Roll back nested step if needed: db_rollback_to "sp_billing"
+db_release "sp_billing"
+
+respond_json
+db_raw_json "WITH top AS (SELECT id, json_extract(meta, '$.plan') AS plan, json_extract(meta, '$.cents') AS cents FROM invoices) SELECT * FROM top"</pre>
+      </div>
+
+      <h2 id="mysql">2. MySQL 8.4 (Pure-Assembly Wire Protocol v10 + FULLTEXT)</h2>
+      <p>Native pure-assembly MySQL 8.4 client supporting <code>caching_sha2_password</code>, RSA-OAEP, persistent per-worker sockets, batched ORM relations, and native FULLTEXT search:</p>
+      <div class="code-window">
+        <div class="code-tabs"><div class="code-tab-list"><button class="code-tab active" type="button">MySQL 8.4 Example</button></div></div>
+        <pre class="code-body">db_register "catalog", "mysql", "mysql://app:pass@127.0.0.1:3306/shop"
+db_use "catalog"
+
+respond_json
+db_raw_json "SELECT id, title, MATCH(title, body) AGAINST('assembly' IN NATURAL LANGUAGE MODE) AS score FROM articles ORDER BY score DESC LIMIT 20"</pre>
+      </div>
+
+      <h2 id="pgsql">3. PostgreSQL (SCRAM-SHA-256, JSONB, pgvector &amp; RETURNING *)</h2>
+      <p>Native pure-assembly PostgreSQL wire v3 driver with SCRAM-SHA-256 authentication, extended queries, JSONB operators, <code>RETURNING *</code>, and <code>pgvector</code> cosine similarity:</p>
+      <div class="code-window">
+        <div class="code-tabs"><div class="code-tab-list"><button class="code-tab active" type="button">PostgreSQL JSONB &amp; pgvector</button></div></div>
+        <pre class="code-body">db_register "vectors", "pgsql", "postgres://app:pass@127.0.0.1:5432/ai_prod"
+db_use "vectors"
+
+respond_json
+# JSONB path query + pgvector &lt;=&gt; cosine nearest-neighbor search:
+db_raw_json "SELECT id, meta-&gt;&gt;'title' AS title, embedding &lt;=&gt; '[0.12,0.88,0.04]' AS dist FROM docs WHERE meta @&gt; '{\\"published\\":true}' ORDER BY dist LIMIT 10"</pre>
+      </div>
+
+      <h2 id="surrealdb">4. SurrealDB v2 (Document, Graph, Vector HNSW, BM25 &amp; Multi-Tenant)</h2>
+      <p>Add <code>surreal</code> to <code>asmvel.packages</code> for the full native pure-assembly SurrealDB v2 SDK (HTTP/1.1 + TLS 1.3, <code>/rpc</code>, <code>/sql</code>, JWT auth, RFC 6902 Patch, Graph <code>RELATE</code>, HNSW Vector KNN, BM25 FTS, and Live Queries) — with dynamic multi-cluster switching:</p>
+      <div class="code-window">
+        <div class="code-tabs"><div class="code-tab-list"><button class="code-tab active" type="button">SurrealDB v2 Full SDK</button></div></div>
+        <pre class="code-body"># Register multiple SurrealDB clusters / tenant namespaces (zero .env needed!)
+surreal_register "eu_graph", "https://eu.surreal.cloud:443", "acme_eu", "prod", "eyJ..."
+surreal_register "local_dev", "http://127.0.0.1:8000", "app", "main"
+surreal_use_conn "eu_graph"
+
+# Document CRUD + RFC 6902 JSON Patch + Upsert
+surreal_create "person:alice", "{\\"name\\":\\"Alice\\",\\"role\\":\\"founder\\"}"
+surreal_patch  "person:alice", "[{\\"op\\":\\"replace\\",\\"path\\":\\"/role\\",\\"value\\":\\"ceo\\"}]"
+
+# Native Graph Edges &amp; Traversal
+surreal_relate   "person:alice", "follows", "person:bob", "{\\"since\\":2026}"
+surreal_traverse "person:alice", "-&gt;follows-&gt;person.name"
+
+# Native Vector KNN (HNSW/MTREE) + BM25 Full-Text + Live Queries
+surreal_vector_search "docs", "embedding", "[0.1,0.9,0.2]", 5, "cosine"
+surreal_fts           "articles", "body", "assembly"
+surreal_live          "orders"       # returns live query UUID; stop with surreal_kill r12</pre>
       </div>`
   },
   {
     group: 'Database & Storage',
     slug: 'storage-s3',
-    title: 'File Storage & S3',
-    lead: 'Read, write, and delete files using one API across local folders, public uploads, memory, and Amazon S3 / Cloudflare R2.',
+    title: 'Multi-Uploads, Dynamic Disks & S3 / R2',
+    lead: 'Handle single or multi-file multipart uploads and route files dynamically across local folders, memory disks, Amazon S3, and Cloudflare R2 without relying on a single .env.',
     html: `
-      <h2 id="uploading">Handling Uploads</h2>
+      <h2 id="uploading">Single &amp; Multiple File Uploads</h2>
+      <p>Read a single upload with <code>file_upload</code>, or loop over any number of uploaded files in one multipart request (e.g. <code>attachments[]</code> or all uploaded files) using <code>file_count</code> and <code>file_at</code>:</p>
       <div class="code-window">
-        <div class="code-tabs"><div class="code-tab-list"><button class="code-tab active" type="button">AvatarController_upload</button></div></div>
-        <pre class="code-body">controller_fn AvatarController_upload
-    file_upload "avatar"             # rax = file bytes, rdx = size
+        <div class="code-tabs"><div class="code-tab-list"><button class="code-tab active" type="button">MultiUploadController_store</button></div></div>
+        <pre class="code-body">controller_fn MultiUploadController_store
+    file_count "attachments"         # rax = number of uploaded files (or omit field for ALL)
     mov r12, rax
-    mov r13, rdx
-
-    strlit r14, r15, "avatars/user-1.png"
-    storage_write r14, r15, r12, r13
-
+    xor r13d, r13d                   # i = 0
+.Lnext_file:
+    cmp r13, r12
+    jae .Ldone
+    file_at "attachments", r13       # rax = PART_* struct (PART_DATA, PART_FILENAME, PART_CTYPE)
+    mov rdi, [rax + PART_DATA]       # file bytes pointer
+    mov rsi, [rax + PART_DATA + 8]   # file byte length
+    # store to currently active disk (local, S3, R2, or memory)
+    inc r13
+    jmp .Lnext_file
+.Ldone:
     respond_status 201
     respond_json
     json_obj
-        json_field_lit "stored", "avatars/user-1.png"
+        json_field_int "uploaded_count", r12
     json_end
 end_fn</pre>
       </div>
 
-      <h2 id="s3-config">Switching to S3 or Cloudflare R2</h2>
+      <h2 id="dynamic-disks">Dynamic Multi-Disk &amp; Multi-Bucket Storage (Zero .env Lock-In)</h2>
+      <p>Register multiple storage disks at runtime — local folders, isolated memory disks, multiple AWS S3 buckets, and per-tenant Cloudflare R2 buckets — and switch between them on the fly:</p>
       <div class="code-window">
-        <div class="code-tabs"><div class="code-tab-list"><button class="code-tab active" type="button">.env</button></div></div>
-        <pre class="code-body">FILESYSTEM_DISK=s3                   # local | public | memory | s3
-S3_BUCKET=my-uploads
-S3_REGION=us-east-1
-S3_ENDPOINT=https://s3.amazonaws.com
-AWS_ACCESS_KEY_ID=...
-AWS_SECRET_ACCESS_KEY=...</pre>
+        <div class="code-tabs"><div class="code-tab-list"><button class="code-tab active" type="button">Multi-Tenant Storage Disks</button></div></div>
+        <pre class="code-body"># Register local &amp; cloud buckets dynamically in code (no single .env limit!)
+storage_register_disk "invoices",  "local", "storage/tenants/acme/invoices"
+storage_register_disk "tenant_r2", "s3",    "acme-media-bucket"
+
+# Attach custom Cloudflare R2 / MinIO / S3 endpoint + credentials to that named disk:
+cstr rdi, "tenant_r2"
+cstr rsi, "https://&lt;account-id&gt;.r2.cloudflarestorage.com"
+cstr rdx, "auto"
+cstr rcx, "R2_ACCESS_KEY_ID"
+cstr r8,  "R2_SECRET_ACCESS_KEY"
+call av_storage_disk_s3_config
+
+# Write to local disk, then upload directly to tenant R2 bucket:
+storage_use_disk "invoices"
+storage_write r14, r15, r12, r13
+
+storage_use_disk "tenant_r2"
+storage_write r14, r15, r12, r13
+
+storage_use_disk "default"           # restore .env default disk</pre>
       </div>`
   },
   {
@@ -608,14 +722,22 @@ call av_gpu_cuda_vec_add_f32
 call av_gpu_rocm_launch_hsaco</pre>
       </div>
 
-      <h2 id="all-cpus">All 10 CPU &amp; OS Targets</h2>
-      <p>List targets anytime with <code>anvil target:list</code> and cross-target with <code>ASMVEL_TARGET</code>:</p>
-      <div class="code-window">
-        <div class="code-tabs"><div class="code-tab-list"><button class="code-tab active" type="button">Cross-Platform Targets</button></div></div>
-        <pre class="code-body">$ anvil target:list
-# linux-x86_64 | linux-aarch64 | linux-riscv64 | linux-armhf
-# linux-ppc64le | linux-s390x | macos-arm64 | macos-x86_64
-# windows-x86_64 | embedded (&lt;64 KiB SRAM)</pre>
+      <h2 id="all-cpus">All 14 Installable Target Packages (pal-&lt;target&gt;)</h2>
+      <p>Every build links only its active target package via <code>anvil build --target=&lt;t&gt; [--profile=tiny|embedded]</code>:</p>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Capability Tier</th><th>Target Packages</th><th>What Ships</th></tr></thead>
+          <tbody>
+            <tr><td><strong>Full 23-Pkg Production Server</strong></td><td><code>pal-linux-x86_64</code></td><td>HTTP/1.1–3 QUIC, TLS 1.3, SQLite/MySQL/PgSQL/SurrealDB, Multi-Tenant DB &amp; S3/R2, Inertia v2, CUDA/ROCm</td></tr>
+            <tr><td><strong>Production Multi-Route Servers</strong></td><td><code>pal-linux-aarch64</code>, <code>pal-macos-arm64</code>, <code>pal-windows-x86_64</code></td><td>Prefork <code>APP_WORKERS</code> pool, <code>SO_REUSEPORT</code>, JSON CRUD (<code>GET/POST/PUT/DELETE</code>), Bearer Auth guard, CORS, RFC 9457 404, <code>/up</code>, <code>/metrics</code></td></tr>
+            <tr><td><strong>Keep-Alive Microservices + PAL</strong></td><td><code>pal-linux-riscv64</code>, <code>pal-linux-armhf</code>, <code>pal-linux-ppc64le</code>, <code>pal-linux-s390x</code>, <code>pal-macos-x86_64</code></td><td>Standalone HTTP/1.1 Keep-Alive runtimes + OS PALs (verified live in CI)</td></tr>
+            <tr><td><strong>Edge Wasm &amp; 8/32-Bit MCUs</strong></td><td><code>pal-wasm32</code>, <code>pal-embedded</code>, <code>pal-cortex-m</code>, <code>pal-riscv32</code>, <code>pal-avr</code></td><td>853 B Wasm32, 7.6 KiB <code>AV_TINY=1</code> SRAM, 428 B Arduino Uno Flash / 32 B SRAM</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="callout tip">
+        <div class="callout-title">Standalone x86-64 &rarr; WebAssembly Sandbox</div>
+        Want to compile &amp; run arbitrary x86-64 Linux assembly directly in any browser with real Linux syscalls and export standalone <code>.wasm</code> or offline <code>.html</code>? Try the <a href="../playground/" style="color:var(--red);font-weight:600">Standalone Assembly &rarr; WebAssembly Playground &rarr;</a>
       </div>`
   },
   {

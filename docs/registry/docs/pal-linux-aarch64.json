@@ -7,7 +7,7 @@
   "depends": ["pal"],
   "libs": [],
   "files": ["pal.s", "runtime.s"],
-  "lines": 450,
+  "lines": 623,
   "symbol_count": 17,
   "macro_count": 0,
   "command_count": 0,
@@ -31,7 +31,7 @@
     {"name": "av_pal_sendfile", "doc": "", "file": "packages/pal-linux-aarch64/pal.s", "line": 133},
     {"name": "av_pal_clock_ns", "doc": "", "file": "packages/pal-linux-aarch64/pal.s", "line": 139},
     {"name": "av_pal_poll_wait", "doc": "", "file": "packages/pal-linux-aarch64/pal.s", "line": 154},
-    {"name": "main", "doc": "", "file": "packages/pal-linux-aarch64/runtime.s", "line": 94}
+    {"name": "main", "doc": "", "file": "packages/pal-linux-aarch64/runtime.s", "line": 158}
   ],
   "macros": [
 

@@ -26,8 +26,9 @@ binds_buf:  .skip (MAX_COLS + 1) * 16
 
 .data
 .balign 8
-db_handle:  .quad 0
-db_drv:     .quad -1                  # -1 = uninitialized, 0=sqlite, 1=mysql, 2=pgsql
+db_handle:          .quad 0
+db_drv:             .quad -1          # -1 = uninitialized, 0=sqlite, 1=mysql, 2=pgsql
+db_sqlite_override: .quad 0           # non-zero when av_db_use() selects a named/dynamic SQLite path
 .globl av_db_last_error
 av_db_last_error: .quad empty_str
 
@@ -275,9 +276,13 @@ av_db:
 1:  push rbx
     push r12
     push r13
+    mov rax, [rip + db_sqlite_override]
+    test rax, rax
+    jnz .Ldb_have_path
     cstr rdi, "DB_DATABASE"
     cstr rsi, "database/database.sqlite"
     call av_env_or
+.Ldb_have_path:
     mov rbx, rax                      # db path C-string
     # Ensure parent directory exists if path contains '/' (e.g. database/database.sqlite)
     mov rdi, rbx
@@ -315,6 +320,17 @@ av_db:
     ret
 2:  cstr rdi, "cannot open the SQLite database"
     jmp av_panic
+
+# Swap active DB driver, SQLite handle, and SQLite path override without .env.
+# rdi = new_drv (-1=auto/env, 0=sqlite, 1=mysql, 2=pgsql), rsi = new_sqlite_handle,
+# rdx = sqlite_path_override (C-string or 0) -> rax = previous sqlite3* handle.
+.globl av_db_swap_state
+av_db_swap_state:
+    mov rax, [rip + db_handle]
+    mov [rip + db_drv], rdi
+    mov [rip + db_handle], rsi
+    mov [rip + db_sqlite_override], rdx
+    ret
 
 # forget an inherited connection after fork() (the child opens its own)
 .globl av_db_forget

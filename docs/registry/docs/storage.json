@@ -7,7 +7,7 @@
   "depends": ["core", "crypto", "tls"],
   "libs": [],
   "files": ["s3.s", "tests/StorageTest.s"],
-  "lines": 798,
+  "lines": 868,
   "symbol_count": 5,
   "macro_count": 0,
   "command_count": 3,
@@ -15,19 +15,19 @@
   "docs_url": "registry/docs/storage.json",
   "install": "anvil package:add storage",
   "symbols": [
-    {"name": "av_s3_put", "doc": "=============================================== Public S3 Disk Hooks ======= av_s3_put(rdi=rel_p, rsi=rel_l, rdx=data_p, rcx=data_l) -> rax = 0 ok / -1 err", "file": "packages/storage/s3.s", "line": 555},
-    {"name": "av_s3_get", "doc": "av_s3_get(rdi=rel_p, rsi=rel_l) -> (rax=arena_copy, rdx=len) or (0, 0)", "file": "packages/storage/s3.s", "line": 575},
-    {"name": "av_s3_exists", "doc": "av_s3_exists(rdi=rel_p, rsi=rel_l) -> rax = 1 if exists, 0 otherwise", "file": "packages/storage/s3.s", "line": 597},
-    {"name": "av_s3_delete", "doc": "av_s3_delete(rdi=rel_p, rsi=rel_l) -> rax = 1 if deleted, 0 otherwise", "file": "packages/storage/s3.s", "line": 613},
-    {"name": "av_s3_url", "doc": "av_s3_url(rdi=rel_p, rsi=rel_l) -> (rax, rdx) public URL", "file": "packages/storage/s3.s", "line": 633}
+    {"name": "av_s3_put", "doc": "=============================================== Public S3 Disk Hooks ======= av_s3_put(rdi=rel_p, rsi=rel_l, rdx=data_p, rcx=data_l) -> rax = 0 ok / -1 err", "file": "packages/storage/s3.s", "line": 590},
+    {"name": "av_s3_get", "doc": "av_s3_get(rdi=rel_p, rsi=rel_l) -> (rax=arena_copy, rdx=len) or (0, 0)", "file": "packages/storage/s3.s", "line": 610},
+    {"name": "av_s3_exists", "doc": "av_s3_exists(rdi=rel_p, rsi=rel_l) -> rax = 1 if exists, 0 otherwise", "file": "packages/storage/s3.s", "line": 632},
+    {"name": "av_s3_delete", "doc": "av_s3_delete(rdi=rel_p, rsi=rel_l) -> rax = 1 if deleted, 0 otherwise", "file": "packages/storage/s3.s", "line": 648},
+    {"name": "av_s3_url", "doc": "av_s3_url(rdi=rel_p, rsi=rel_l) -> (rax, rdx) public URL", "file": "packages/storage/s3.s", "line": 668}
   ],
   "macros": [
 
   ],
   "commands": [
-    {"name": "storage:put", "handler": "cmd_s3_put", "desc": "Upload text/file to active FILESYSTEM_DISK: storage:put <key> <text>", "file": "packages/storage/s3.s", "line": 692},
-    {"name": "storage:get", "handler": "cmd_s3_get", "desc": "Download object from active FILESYSTEM_DISK: storage:get <key>", "file": "packages/storage/s3.s", "line": 731},
-    {"name": "storage:delete", "handler": "cmd_s3_del", "desc": "Delete object from active FILESYSTEM_DISK: storage:delete <key>", "file": "packages/storage/s3.s", "line": 756}
+    {"name": "storage:put", "handler": "cmd_s3_put", "desc": "Upload text/file to active FILESYSTEM_DISK: storage:put <key> <text>", "file": "packages/storage/s3.s", "line": 727},
+    {"name": "storage:get", "handler": "cmd_s3_get", "desc": "Download object from active FILESYSTEM_DISK: storage:get <key>", "file": "packages/storage/s3.s", "line": 766},
+    {"name": "storage:delete", "handler": "cmd_s3_del", "desc": "Delete object from active FILESYSTEM_DISK: storage:delete <key>", "file": "packages/storage/s3.s", "line": 791}
   ],
   "routes": [
 

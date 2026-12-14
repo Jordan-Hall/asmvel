@@ -53,7 +53,7 @@ Same Chirper MySQL 8.4 dataset (**10 authors, 200 chirps**) and exact `k6` traff
 | --- | ---: | ---: | ---: |
 | **Clean release build** | **0.10 s** (96.9 ms) | 10.3 s | 92.2 s |
 | **Incremental build (`+GET /foo`)** | **23.2 ms** | — | — |
-| **Stripped binary size** | **100 KiB** (102,496 B) | 31.7 MiB (32,411,808 B) | 32.1 MiB (32,834,328 B) |
+| **Stripped binary size** | **109 KiB** (Chirper; 150 KiB Realistic; 126 KiB HttpArena; 244 KiB 23-pkg Demo) | 31.7 MiB (32,411,808 B) | 32.1 MiB (32,834,328 B) |
 | **Peak RAM under load** | **16.8 MiB** | 171.7 MiB | 161.9 MiB |
 
 ---
@@ -66,8 +66,8 @@ A real write-heavy, multi-protocol application backed by **MySQL 8.4** on `1 vCP
 
 | Workload (Asmvel, 1 vCPU / 4 GiB) | Peak Zero-Fail RPS | Peak p50 / p95 / p99 | Total Checks Passed | Failures | Peak RAM | Peak CPU | Stripped Binary |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| **Full-Stack REST CRUD + Uploads + JSON-RPC 2.0** | **5,887.5 RPS** | **0.94 / 3.50 / 5.75 ms** | 237,890 / 237,890 (100%) | **0** | **11.6 MiB** | 77.0% | **141 KiB** |
-| **Native HTTP/2 (`h2c`) gRPC + Protobuf (MySQL JOIN)** | **7,823.8 RPS** *(ramped to 10k/s)* | **0.23 / 0.51 / 0.92 ms** | 458,300 / 458,300 (100%) | **0** | **35.3 MiB** | 86.1% | **141 KiB** |
+| **Full-Stack REST CRUD + Uploads + JSON-RPC 2.0** | **5,887.5 RPS** | **0.94 / 3.50 / 5.75 ms** | 237,890 / 237,890 (100%) | **0** | **11.6 MiB** | 77.0% | **150 KiB** |
+| **Native HTTP/2 (`h2c`) gRPC + Protobuf (MySQL JOIN)** | **7,823.8 RPS** *(ramped to 10k/s)* | **0.23 / 0.51 / 0.92 ms** | 458,300 / 458,300 (100%) | **0** | **35.3 MiB** | 86.1% | **150 KiB** |
 
 ---
 

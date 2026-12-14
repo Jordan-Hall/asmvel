@@ -7,7 +7,7 @@
   "depends": ["pal"],
   "libs": [],
   "files": ["pal.s", "runtime.s"],
-  "lines": 374,
+  "lines": 545,
   "symbol_count": 16,
   "macro_count": 0,
   "command_count": 0,
@@ -30,7 +30,7 @@
     {"name": "_av_pal_poll_create", "doc": "", "file": "packages/pal-macos-arm64/pal.s", "line": 71},
     {"name": "_av_pal_poll_wait", "doc": "", "file": "packages/pal-macos-arm64/pal.s", "line": 76},
     {"name": "_av_pal_gpu_probe", "doc": "", "file": "packages/pal-macos-arm64/pal.s", "line": 97},
-    {"name": "_main", "doc": "", "file": "packages/pal-macos-arm64/runtime.s", "line": 78}
+    {"name": "_main", "doc": "", "file": "packages/pal-macos-arm64/runtime.s", "line": 141}
   ],
   "macros": [
 
