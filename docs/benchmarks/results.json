@@ -1,7 +1,7 @@
 {
-  "version": "v0.8.0",
-  "updated_at": "2026-12-14T04:08:19Z",
-  "source": "Automated GitHub Actions Release Benchmark (v0.8.0)",
+  "version": "v1.0.0",
+  "updated_at": "2026-12-14T09:44:53Z",
+  "source": "Automated GitHub Actions Release Benchmark (v1.0.0)",
   "environment": {
     "host_cpu": "AMD EPYC 9V74 80-Core Processor (4 cores)",
     "app_limit": "--cpus=1 --memory=4g",
@@ -18,62 +18,62 @@
   "chirper_local": [
     {
       "id": "asmvel-native",
-      "name": "Asmvel v0.8.0 (native gzip)",
+      "name": "Asmvel v1.0.0 (native gzip)",
       "cls": "is-asmvel",
-      "peak_rps": 2969.0,
-      "p50_ms": 91.5,
-      "p95_ms": 291.19,
-      "p99_ms": 581.66,
-      "peak_ram_mib": 13.1,
-      "peak_cpu_pct": 49.7,
-      "build_s": 15.86,
-      "binary_mib": 0.11,
-      "binary_label": "112 KiB"
+      "peak_rps": 3069.3,
+      "p50_ms": 90.35,
+      "p95_ms": 211.76,
+      "p99_ms": 278.83,
+      "peak_ram_mib": 12.2,
+      "peak_cpu_pct": 45.3,
+      "build_s": 11.53,
+      "binary_mib": 0.114,
+      "binary_label": "116 KiB"
     },
     {
       "id": "asmvel-edge",
-      "name": "Asmvel v0.8.0 (edge gzip)",
+      "name": "Asmvel v1.0.0 (edge gzip)",
       "cls": "is-asmvel",
-      "peak_rps": 2624.3,
-      "p50_ms": 123.82,
-      "p95_ms": 289.66,
-      "p99_ms": 379.13,
+      "peak_rps": 2631.3,
+      "p50_ms": 156.41,
+      "p95_ms": 365.15,
+      "p99_ms": 532.54,
       "peak_ram_mib": 8.7,
-      "peak_cpu_pct": 30.9,
-      "build_s": 15.86,
-      "binary_mib": 0.11,
-      "binary_label": "112 KiB"
+      "peak_cpu_pct": 31.0,
+      "build_s": 11.53,
+      "binary_mib": 0.114,
+      "binary_label": "116 KiB"
     },
     {
       "id": "rails",
       "name": "Rails 8.1 (Ruby)",
       "cls": "is-dyn",
-      "peak_rps": 229.1,
-      "p50_ms": 4873.3,
-      "p95_ms": 5000.68,
-      "p99_ms": 5000.94,
-      "peak_ram_mib": 262.9,
-      "peak_cpu_pct": 105.4,
+      "peak_rps": 208.4,
+      "p50_ms": 2135.73,
+      "p95_ms": 4345.78,
+      "p99_ms": 4844.95,
+      "peak_ram_mib": 252.4,
+      "peak_cpu_pct": 105.1,
       "build_s": 0.0,
       "binary_mib": 0.0,
       "binary_label": "\u2014"
     }
   ],
   "realistic": {
-    "binary_kib": 153,
-    "rest_crud_rps": 4561.9,
-    "rest_p50_ms": 87.05,
-    "rest_p95_ms": 239.26,
-    "rest_p99_ms": 319.73,
-    "rest_ram_mib": 8.6,
-    "grpc_rps": 2068.2,
-    "grpc_p50_ms": 0.25,
-    "grpc_p95_ms": 0.43,
-    "grpc_p99_ms": 4.6,
+    "binary_kib": 158,
+    "rest_crud_rps": 4692.5,
+    "rest_p50_ms": 58.62,
+    "rest_p95_ms": 186.25,
+    "rest_p99_ms": 236.0,
+    "rest_ram_mib": 7.8,
+    "grpc_rps": 2067.9,
+    "grpc_p50_ms": 0.24,
+    "grpc_p95_ms": 0.44,
+    "grpc_p99_ms": 4.46,
     "grpc_ram_mib": 9.4
   },
   "http_arena": {
-    "binary_kib": 130,
+    "binary_kib": 134,
     "validate_passed": 95,
     "validate_total": 95,
     "validate_json_passed": 24,
@@ -82,31 +82,31 @@
       {
         "id": "baseline11",
         "name": "baseline11",
-        "rps": 35433,
+        "rps": 35886,
         "p50_ms": 1.23,
-        "p95_ms": 4.92,
-        "ram_mib": 3.3
+        "p95_ms": 4.77,
+        "ram_mib": 3.6
       },
       {
         "id": "json",
         "name": "json (RFC 8259 DOM + k)",
-        "rps": 29483,
+        "rps": 29755,
         "p50_ms": 1.5,
-        "p95_ms": 5.83,
-        "ram_mib": 3.3
+        "p95_ms": 5.82,
+        "ram_mib": 3.4
       },
       {
         "id": "echo-10k",
         "name": "echo-10k",
-        "rps": 20304,
-        "p50_ms": 2.15,
-        "p95_ms": 8.89,
-        "ram_mib": 3.4
+        "rps": 20140,
+        "p50_ms": 2.17,
+        "p95_ms": 8.9,
+        "ram_mib": 3.3
       },
       {
         "id": "unary-grpc",
         "name": "unary-grpc (HTTP/2 h2c)",
-        "rps": 5479,
+        "rps": 5473,
         "p50_ms": 0.25,
         "p95_ms": 0.67,
         "ram_mib": 5.3
@@ -114,17 +114,17 @@
       {
         "id": "json-comp",
         "name": "json-comp (50 + gzip)",
-        "rps": 32077,
-        "p50_ms": 1.38,
-        "p95_ms": 5.36,
-        "ram_mib": 4.0
+        "rps": 32571,
+        "p50_ms": 1.35,
+        "p95_ms": 5.29,
+        "ram_mib": 3.6
       },
       {
         "id": "static",
         "name": "static (12 KiB disk + gz)",
-        "rps": 17379,
-        "p50_ms": 2.36,
-        "p95_ms": 11.25,
+        "rps": 17556,
+        "p50_ms": 2.37,
+        "p95_ms": 11.02,
         "ram_mib": 4.2
       }
     ]

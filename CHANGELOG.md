@@ -2,6 +2,22 @@
 
 All notable changes to **Asmvel** are documented in this file using [Conventional Commits v1.0.0](https://www.conventionalcommits.org/en/v1.0.0/) and [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [1.0.0](https://github.com/Jordan-Hall/asmvel/compare/v0.8.0...v1.0.0) (2026-12-14)
+
+
+### Features
+
+* **http:** add zero-copy sendfile, SERVER_ENGINE=io_uring, Server-Timing and anvil build --debug ([2f28109](https://github.com/Jordan-Hall/asmvel/commit/2f281091b9c2d7036d0f3c7d851fe6189e96df55))
+* **telemetry:** add Tier-1 ARM64 drain, OTLP DB/Surreal spans, Wasm HTTP playground and starters ([baef1ff](https://github.com/Jordan-Hall/asmvel/commit/baef1ffd61737a2c5bd045cf84c93734c43274cf))
+* **tls:** add frozen v1.0 ABI gate, anvil check MEM007/MEM008, TLS SIGHUP reload and SNI ([696d8e3](https://github.com/Jordan-Hall/asmvel/commit/696d8e3ac3dfde86ef12df50736b1628218d1324))
+* **v1:** add graceful SIGTERM drain, HTTP/JSON fuzz gate, enhanced doctor & IDE quick-fixes ([3827f19](https://github.com/Jordan-Hall/asmvel/commit/3827f190ba0057b9a11343864c049db2c19286b6))
+* **v1:** finalize Asmvel v1.0.0 production release, frozen ABI and full docs ([8534fdd](https://github.com/Jordan-Hall/asmvel/commit/8534fdd597245cb2b7ea3062e5c94c9992aa0037))
+
+
+### Performance Improvements
+
+* **database:** add zero-alloc MySQL query, prepared statement caches and benchmark fixes ([8732c9c](https://github.com/Jordan-Hall/asmvel/commit/8732c9c78750036cab8b92f56526fce6e92b37ee))
+
 ## [0.8.0](https://github.com/Jordan-Hall/asmvel/compare/v0.7.0...v0.8.0) (2026-12-14)
 
 

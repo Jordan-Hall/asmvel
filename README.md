@@ -195,9 +195,9 @@ See [benchmarks/README.md](benchmarks/README.md) and **https://jordan-hall.githu
 <!-- BENCH_CHIRPER_START -->
 | Framework | Peak Zero-Fail RPS | vs Go | p50 | p95 | Peak RAM | Clean Build | Stripped Binary |
 | :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| **Asmvel v0.8.0 (native gzip)** | **2,969.0 RPS** | **12.96×** | **91.5 ms** | **291.19 ms** | **13.1 MiB** | **15.86 s** | **112 KiB** |
-| **Asmvel v0.8.0 (edge gzip)** | **2,624.3 RPS** | **11.45×** | **123.82 ms** | **289.66 ms** | **8.7 MiB** | **15.86 s** | **112 KiB** |
-| Rails 8.1 (Ruby) | 229.1 RPS | 1.00× | 4873.3 ms | 5,000.68 ms | 262.9 MiB | 0.0 s | — |
+| **Asmvel v1.0.0 (native gzip)** | **3,069.3 RPS** | **14.73×** | **90.35 ms** | **211.76 ms** | **12.2 MiB** | **11.53 s** | **116 KiB** |
+| **Asmvel v1.0.0 (edge gzip)** | **2,631.3 RPS** | **12.63×** | **156.41 ms** | **365.15 ms** | **8.7 MiB** | **11.53 s** | **116 KiB** |
+| Rails 8.1 (Ruby) | 208.4 RPS | 1.00× | 2135.73 ms | 4,345.78 ms | 252.4 MiB | 0.0 s | — |
 <!-- BENCH_CHIRPER_END -->
 
 ### 2. Realistic Full-Stack &amp; Official HttpArena (`1 vCPU / 4 GiB`, 100% Checks Passed)
