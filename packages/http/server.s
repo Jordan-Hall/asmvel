@@ -41,6 +41,7 @@ ka_to_cached:     .quad 5
 access_log_on:    .quad 1
 num_workers:      .quad 4
 master_stopping:  .quad 0
+worker_stopping:  .quad 0
 client_ip_p:      .quad 0
 client_ip_l:      .quad 0
 peer_len:         .quad 0
@@ -105,6 +106,11 @@ master_stop_handler:
 2:  mov eax, SYS_exit_group
     xor edi, edi
     syscall
+
+# Worker SIGTERM/SIGINT handler: async-signal-safe graceful drain flag
+worker_stop_handler:
+    mov qword ptr [rip + worker_stopping], 1
+    ret
 
 # signal handler for SIGSEGV/SIGBUS/SIGFPE/SIGILL inside a worker (writes .asmvel/last-crash.json)
 crash_handler:
@@ -538,12 +544,13 @@ spawn_worker:
     mov edi, 1
     mov esi, 15
     syscall
-    # default SIGTERM/SIGINT in worker
+    # Install graceful drain handler for SIGTERM/SIGINT in worker (finishes in-flight requests!)
+    mov qword ptr [rip + worker_stopping], 0
     mov edi, 15
-    xor esi, esi
+    lea rsi, [rip + worker_stop_handler]
     call set_signal
     mov edi, 2
-    xor esi, esi
+    lea rsi, [rip + worker_stop_handler]
     call set_signal
     call worker_loop
     mov eax, SYS_exit_group
@@ -663,6 +670,8 @@ worker_loop:
     mov [rsp + 40], rax               # permanent arena mark for every request
 
 .Lwl_wait:
+    cmp qword ptr [rip + worker_stopping], 0
+    jne .Lwl_drain
     mov eax, SYS_epoll_wait
     mov rdi, [rip + ep_fd]
     lea rsi, [rip + epoll_ev_buf]
@@ -672,7 +681,7 @@ worker_loop:
     cmp rax, -4                       # EINTR
     je .Lwl_wait
     test rax, rax
-    js .Lwl_exit
+    js .Lwl_drain
     mov r14, rax                      # n events
     xor r15d, r15d                    # event index
 .Lwl_ev:
@@ -814,8 +823,11 @@ worker_loop:
     call av_abort
     jmp 34f
 32: call av_request_keep_alive
+    cmp qword ptr [rip + worker_stopping], 0
+    jne 321f                          # force Connection: close during graceful shutdown drain
     cmp dword ptr [rbx + 12], 0
     jg 33f
+321:
     xor eax, eax
 33: mov [rip + av_keep_alive], rax
     call av_dispatch_request
@@ -850,6 +862,17 @@ worker_loop:
 .Lwl_after_evs:
     call sweep_idle_conns
     jmp .Lwl_wait
+
+.Lwl_drain:
+    # Gracefully close all active keep-alive slots and listening fd before exiting 0
+    xor r12d, r12d
+.Lwl_dr_loop:
+    cmp r12, MAX_CONNS
+    jae .Lwl_exit
+    mov rdi, r12
+    call conn_close_slot
+    inc r12
+    jmp .Lwl_dr_loop
 
 .Lwl_exit:
     add rsp, 56

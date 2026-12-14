@@ -80,8 +80,8 @@ for i in $(seq 1 60); do
 done
 
 # Seed exact official Chirper schema & 10 authors / 200 chirps from migrations (up-section only)
-# Use signed BIGINT so Rocket's sqlx Option<i64> works alongside all 7 other frameworks!
-sed -e '/^-- @down/,$d' -e 's/BIGINT UNSIGNED/BIGINT/g' "$ROOT/benchmarks/chirper/database/migrations/2026_11_17_000000_create_chirper_tables.sql" | docker exec -i bench-mysql mysql -uroot -pbenchpass chirper
+# Use signed BIGINT + DATETIME so Rocket's sqlx Option<i64> / NaiveDateTime works alongside all 7 other frameworks!
+sed -e '/^-- @down/,$d' -e 's/BIGINT UNSIGNED/BIGINT/g' -e 's/TIMESTAMP/DATETIME/g' "$ROOT/benchmarks/chirper/database/migrations/2026_11_17_000000_create_chirper_tables.sql" | docker exec -i bench-mysql mysql -uroot -pbenchpass chirper
 sed '/^-- @down/,$d' "$ROOT/benchmarks/chirper/database/migrations/2026_11_17_000001_seed_chirper_data.sql" | docker exec -i bench-mysql mysql -uroot -pbenchpass chirper
 echo "  Seeded MySQL 8.4 from official chirper migrations."
 
@@ -192,7 +192,7 @@ FROM debian:bookworm-slim
 RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates && rm -rf /var/lib/apt/lists/*
 COPY --from=build /chirper /chirper
 EXPOSE 8000
-ENTRYPOINT ["/chirper", "serve"]
+ENTRYPOINT ["/chirper", "serve", "--host", "0.0.0.0", "--port", "8000"]
 DF
         BIN_B=$(docker run --rm --entrypoint stat chirper-laravel-go:bench -c '%s' /chirper 2>/dev/null || echo 0)
         docker run -d --name bench-app --network "$NET" --cpus=1 --memory=4g \
@@ -248,7 +248,7 @@ FROM debian:bookworm-slim
 RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates libssl3 && rm -rf /var/lib/apt/lists/*
 COPY --from=build /app/target/release/chirper-laravel-rust /app/chirper
 EXPOSE 8000
-ENTRYPOINT ["/app/chirper", "serve"]
+ENTRYPOINT ["/app/chirper", "serve", "--host", "0.0.0.0", "--port", "8000"]
 DF
         BIN_B=$(docker run --rm --entrypoint stat chirper-laravel-rust:bench -c '%s' /app/chirper 2>/dev/null || echo 0)
         docker run -d --name bench-app --network "$NET" --cpus=1 --memory=4g \

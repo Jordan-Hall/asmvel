@@ -77,7 +77,37 @@ function activate(context) {
         }
         return items;
       }
-    }, '_', '.')
+    }, '_', '.'),
+    vscode.languages.registerCodeActionsProvider('asmvel', {
+      provideCodeActions(doc, _range, ctx) {
+        const fixes = [];
+        for (const d of ctx.diagnostics) {
+          const ln = d.range.start.line;
+          const lineText = doc.lineAt(ln).text;
+          const indent = (lineText.match(/^\s*/) || [''])[0];
+          if (d.code === 'MEM002' && /malloc@PLT/.test(lineText)) {
+            const act = new vscode.CodeAction('Replace raw malloc@PLT with auto-freed av_alloc arena', vscode.CodeActionKind.QuickFix);
+            act.edit = new vscode.WorkspaceEdit();
+            act.edit.replace(doc.uri, doc.lineAt(ln).range, lineText.replace(/malloc@PLT/, 'av_alloc'));
+            act.diagnostics = [d];
+            fixes.push(act);
+          } else if (d.code === 'MEM005') {
+            const act = new vscode.CodeAction('Insert null guard (test rax, rax / jz) before dereference', vscode.CodeActionKind.QuickFix);
+            act.edit = new vscode.WorkspaceEdit();
+            act.edit.insert(doc.uri, new vscode.Position(ln, 0), `${indent}test rax, rax\n${indent}jz .Lnull_guard\n`);
+            act.diagnostics = [d];
+            fixes.push(act);
+          } else if (d.code === 'MEM004') {
+            const act = new vscode.CodeAction('Replace unsafe C copy with bounds-checked av_slice_copy_safe', vscode.CodeActionKind.QuickFix);
+            act.edit = new vscode.WorkspaceEdit();
+            act.edit.replace(doc.uri, doc.lineAt(ln).range, `${indent}# pass (rdi=dst, rsi=dst_cap, rdx=src, rcx=src_len)\n${indent}call av_slice_copy_safe`);
+            act.diagnostics = [d];
+            fixes.push(act);
+          }
+        }
+        return fixes;
+      }
+    })
   );
 
   function lintDocument(doc) {

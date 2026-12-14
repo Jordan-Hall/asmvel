@@ -140,6 +140,7 @@ function handleMessage(msg) {
           textDocumentSync: 1,
           hoverProvider: true,
           definitionProvider: true,
+          codeActionProvider: true,
           completionProvider: { triggerCharacters: ['_', '.'] }
         },
         serverInfo: { name: 'asmvel-lsp', version: '0.6.0' }
@@ -211,6 +212,43 @@ function handleMessage(msg) {
       }
     }
     send({ jsonrpc: '2.0', id: msg.id, result: null });
+    return;
+  }
+
+  if (msg.method === 'textDocument/codeAction') {
+    const { textDocument, context } = msg.params || {};
+    const uri = textDocument && textDocument.uri;
+    const text = openDocs.get(uri) || '';
+    const lines = text.split(/\r?\n/);
+    const actions = [];
+    for (const d of ((context && context.diagnostics) || [])) {
+      const ln = d.range && d.range.start ? d.range.start.line : 0;
+      const lineStr = lines[ln] || '';
+      const indent = (lineStr.match(/^\s*/) || [''])[0];
+      if (d.code === 'MEM002' && /malloc@PLT/.test(lineStr)) {
+        actions.push({
+          title: 'Replace raw malloc@PLT with auto-freed av_alloc arena',
+          kind: 'quickfix',
+          diagnostics: [d],
+          edit: { changes: { [uri]: [{ range: { start: { line: ln, character: 0 }, end: { line: ln, character: lineStr.length } }, newText: lineStr.replace(/malloc@PLT/, 'av_alloc') }] } }
+        });
+      } else if (d.code === 'MEM005') {
+        actions.push({
+          title: 'Insert null guard (test rax, rax / jz) before dereference',
+          kind: 'quickfix',
+          diagnostics: [d],
+          edit: { changes: { [uri]: [{ range: { start: { line: ln, character: 0 }, end: { line: ln, character: 0 } }, newText: `${indent}test rax, rax\n${indent}jz .Lnull_guard\n` }] } }
+        });
+      } else if (d.code === 'MEM004') {
+        actions.push({
+          title: 'Replace unsafe C copy with bounds-checked av_slice_copy_safe',
+          kind: 'quickfix',
+          diagnostics: [d],
+          edit: { changes: { [uri]: [{ range: { start: { line: ln, character: 0 }, end: { line: ln, character: lineStr.length } }, newText: `${indent}# TODO: pass (rdi=dst, rsi=dst_cap, rdx=src, rcx=src_len)\n${indent}call av_slice_copy_safe` }] } }
+        });
+      }
+    }
+    send({ jsonrpc: '2.0', id: msg.id, result: actions });
     return;
   }
 }

@@ -550,10 +550,10 @@ afn cmd_new, 2048
 # ============================================================ anvil doctor ==
 # cmd_doctor() — inspects native toolchains, cross-assemblers & libraries
 afn cmd_doctor
-    lit rdi, "\n  Asmvel Environment Doctor (v0.6.0)\n  ==================================\n"
+    lit rdi, "\n  Asmvel Environment Doctor (v0.8.0 — v1.0 Readiness)\n  ===================================================\n"
     xor eax, eax
     call printf@PLT
-    lit rdi, "for t in as ld gcc aarch64-linux-gnu-gcc riscv64-linux-gnu-gcc arm-linux-gnueabihf-gcc powerpc64le-linux-gnu-gcc s390x-linux-gnu-gcc avr-as arm-none-eabi-as wat2wasm clang; do if command -v \"$t\" >/dev/null 2>&1; then printf '  [OK]   %-28s %s\\n' \"$t\" \"$(command -v $t)\"; else printf '  [MISS] %-28s (optional cross-target)\\n' \"$t\"; fi; done; echo ''"
+    lit rdi, "for t in as ld gcc aarch64-linux-gnu-gcc riscv64-linux-gnu-gcc arm-linux-gnueabihf-gcc powerpc64le-linux-gnu-gcc s390x-linux-gnu-gcc avr-as arm-none-eabi-as wat2wasm clang; do if command -v \"$t\" >/dev/null 2>&1; then printf '  [OK]   %-28s %s\\n' \"$t\" \"$(command -v $t)\"; else printf '  [MISS] %-28s (optional cross-target)\\n' \"$t\"; fi; done; printf '\\n  [Runtime Codecs & Security]\\n'; for lib in libsqlite3.so libz.so libdeflate.so libzstd.so libbrotlienc.so libssl.so; do ldconfig -p 2>/dev/null | grep -q \"$lib\" && printf '  [OK]   %-28s available\\n' \"$lib\" || printf '  [OPT]  %-28s (graceful fallback active)\\n' \"$lib\"; done; printf '\\n  [Project & Safety]\\n'; [ -f asmvel.packages ] && printf '  [OK]   asmvel.packages present\\n' || printf '  [INFO] No asmvel.packages in current directory\\n'; [ -f asmvel.lock ] && printf '  [OK]   asmvel.lock present\\n' || printf '  [INFO] No asmvel.lock yet (run: anvil package:lock)\\n'; printf '  [TIP]  Run `anvil check --strict` and `make test-fuzz` before release.\\n\\n'"
     call system@PLT
     xor eax, eax
     aret

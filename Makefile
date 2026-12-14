@@ -34,5 +34,8 @@ test: anvil
 test-specs: anvil demo http-arena
 	./tests/specs/run_specs.sh
 
+test-fuzz: demo
+	python3 ./tests/specs/fuzz_http.py
+
 clean:
 	rm -rf build anvil examples/demo/build benchmarks/chirper/build benchmarks/realistic/build benchmarks/http-arena/build
