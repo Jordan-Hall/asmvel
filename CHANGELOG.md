@@ -2,6 +2,18 @@
 
 All notable changes to **Asmvel** are documented in this file using [Conventional Commits v1.0.0](https://www.conventionalcommits.org/en/v1.0.0/) and [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [0.4.0] - 2026-12-14
+
+### Added
+- **Full AMD ROCm/HIP, Intel Level Zero & AMD/Intel FMA3/AVX-512 Support (`packages/gpu`):**
+  - Expanded AMD ROCm/HIP runtime (`libamdhip64.so` / `.so.6` / `.so.5` & Windows `amdhip64.dll`) with full dynamic resolution of `hipDeviceGetName`, `hipSetDevice`, `hipMalloc`, `hipMemcpy`, `hipFree`, `hipModuleLoadData`, `hipModuleGetFunction`, `hipModuleLaunchKernel`, `hipModuleUnload`, and `hipDeviceSynchronize`.
+  - Exported `av_gpu_rocm_launch_hsaco` (native AMD GCN/RDNA/CDNA compute kernel launch) and `av_gpu_rocm_memcpy_roundtrip` (live AMD VRAM HtoD/DtoH self-test in `anvil gpu:info`).
+  - Added Intel oneAPI Level Zero (`libze_loader.so.1`) backend probe for Intel Arc & Xe GPUs.
+  - Added exact AMD/Intel CPU model brand detection (`av_cpu_brand_string` via CPUID `0x80000002..0x80000004`), **FMA3 (`vfmadd231ps`)** 8-wide fused multiply-add dot-product fast path, and OS-verified **AVX-512F** capability detection.
+- **Complete Website & Design System Redesign (`docs/`):**
+  - Crafted a forged-metal editorial design system in `docs/assets/site.css` with crisp light & obsidian dark themes, 1px specular rims, frosted-glass navigation, and machined code bezels.
+  - Rebuilt the marketing landing page (`docs/index.html`) with an interactive 4-tab live code workbench & telemetry strip, interactive benchmark switcher, live 10-CPU / 7-GPU hardware matrix, and interactive Assembly course spotlight.
+
 ## [0.3.0] - 2026-12-14
 
 ### Added

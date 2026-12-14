@@ -1,6 +1,6 @@
 {
   "name": "ai",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "category": "Security & AI",
   "description": "AI-first core: secret-scrubbed diagnostics (ai:diagnose --json --send), /_ai/context debug endpoint, and crash snapshots",
   "readme": "# `asmvel/ai`\n\nBuilt-in AI diagnostics and crash triage. Automatically collects safe, secret-scrubbed crash reports, logs, routes, and system info — and optionally sends them straight to your AI provider (OpenAI, Anthropic, or local Ollama).\n\n## Install\n\n```bash\nanvil package:add ai\n```\n\n## Quick Start: Diagnose Issues With One Command\n\n```bash\n# Print a human-readable diagnostic report (all secrets automatically scrubbed)\nanvil ai:diagnose\n\n# Output structured JSON (ready to paste into any coding agent)\nanvil ai:diagnose --json\n\n# Send directly to OpenAI, Anthropic, or Ollama for instant fix suggestions\nanvil ai:diagnose --send\n```\n\n## Install Built-In AI Agent Skills\n\nGive your AI coding assistant (Claude Code, Codex, Cursor, Antigravity) full knowledge of Asmvel's macros and conventions:\n\n```bash\nanvil skill:list\nanvil skill:install .agents/skills\n```\n\n## Configuration (`.env`)\n\n```env\nAI_PROVIDER=openai                   # openai | anthropic | ollama\nAI_MODEL=gpt-4o-mini\nAI_API_KEY=sk-...\n# AI_ENDPOINT=http://127.0.0.1:11434/v1/chat/completions\n```\n\nAll sensitive keys (`APP_KEY`, `*_PASSWORD`, `*_SECRET`, `*_TOKEN`, `AI_API_KEY`) are stripped automatically before any diagnostic bundle is printed or sent.\n",

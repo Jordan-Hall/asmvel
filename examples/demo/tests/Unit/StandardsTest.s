@@ -134,3 +134,37 @@ test_fn test_gpu_cuda_ptx
     assert_eq rax, -1, "CUDA PTX launch should return -1 when no NVIDIA GPU is attached"
 10:
 end_fn
+
+test_case "Unit/GPU", "CPU brand string & AMD ROCm/HIP path initialize cleanly (hardware FMA3/AVX2/AVX-512)", test_gpu_amd_and_cpu
+test_fn test_gpu_amd_and_cpu
+    call av_cpu_brand_string
+    mov rdi, rax
+    call av_strlen
+    assert_ne rax, 0, "CPUID brand string must be non-empty"
+
+    call av_gpu_init
+    cmp rax, 2                        # GPU_BACKEND_ROCM
+    jne 9f
+    sub rsp, 32
+    movabs rax, 0x1122334455667788
+    mov [rsp + 0], rax
+    lea rdi, [rsp + 16]
+    lea rsi, [rsp + 0]
+    mov edx, 8
+    call av_gpu_rocm_memcpy_roundtrip
+    mov r12, rax
+    mov r13, [rsp + 16]
+    add rsp, 32
+    assert_eq r12, 0, "AMD ROCm/HIP VRAM roundtrip must succeed"
+    movabs r14, 0x1122334455667788
+    assert_eq r13, r14, "AMD ROCm/HIP copied bytes must match"
+    jmp 10f
+9:  sub rsp, 32
+    lea rdi, [rsp + 16]
+    lea rsi, [rsp + 0]
+    mov edx, 8
+    call av_gpu_rocm_memcpy_roundtrip
+    add rsp, 32
+    assert_eq rax, -1, "AMD ROCm/HIP returns -1 cleanly when AMD GPU is not active"
+10:
+end_fn

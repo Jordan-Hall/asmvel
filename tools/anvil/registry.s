@@ -884,7 +884,7 @@ afn reg_process_pkg, 2304
     mov rsi, rbx
     call strcpy@PLT
     lea rdi, [rsp + 1664]
-    lit rsi, "0.3.0"
+    lit rsi, "0.4.0"
     call strcpy@PLT
     mov byte ptr [rsp + 1728], 0
     mov byte ptr [rsp + 1984], 0
@@ -1403,7 +1403,7 @@ afn cmd_registry_build, 1568
     jz 8f
     mov r12, rax
     mov rdi, r12
-    lit rsi, "{\n  \"registry\": \"Asmvel Official Package & Skill Registry\",\n  \"version\": \"0.3.0\",\n  \"cli\": \"anvil\",\n  \"repository\": \"https://github.com/Jordan-Hall/asmvel\",\n  \"install_unix\": \"curl -fsSL https://jordan-hall.github.io/asmvel/install.sh | sh\",\n  \"install_windows\": \"irm https://jordan-hall.github.io/asmvel/install.ps1 | iex\",\n  \"total_packages\": %ld,\n  \"total_skills\": %ld,\n  \"total_assembly_lines\": %ld,\n  \"total_documented_symbols\": %ld,\n  \"packages\": [\n%s\n  ],\n  \"skills\": [\n%s\n  ]\n}\n"
+    lit rsi, "{\n  \"registry\": \"Asmvel Official Package & Skill Registry\",\n  \"version\": \"0.4.0\",\n  \"cli\": \"anvil\",\n  \"repository\": \"https://github.com/Jordan-Hall/asmvel\",\n  \"install_unix\": \"curl -fsSL https://jordan-hall.github.io/asmvel/install.sh | sh\",\n  \"install_windows\": \"irm https://jordan-hall.github.io/asmvel/install.ps1 | iex\",\n  \"total_packages\": %ld,\n  \"total_skills\": %ld,\n  \"total_assembly_lines\": %ld,\n  \"total_documented_symbols\": %ld,\n  \"packages\": [\n%s\n  ],\n  \"skills\": [\n%s\n  ]\n}\n"
     mov rdx, [rip + reg_pkgs_cnt]
     mov rcx, [rip + reg_skill_cnt]
     mov r8, [rip + reg_tot_lines]

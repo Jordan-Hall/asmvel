@@ -4,9 +4,9 @@
 //  Build: clang -arch arm64 -o anvil anvil.s
 // ============================================================================
 .section __TEXT,__cstring
-s_ver:      .asciz "Asmvel anvil 0.3.0 (macos-arm64 pure assembly)\n"
+s_ver:      .asciz "Asmvel anvil 0.4.0 (macos-arm64 pure assembly)\n"
 s_usage:
-    .ascii "\nAsmvel anvil v0.3.0 (pure Apple Silicon ARM64 assembly CLI)\n\n"
+    .ascii "\nAsmvel anvil v0.4.0 (pure Apple Silicon ARM64 assembly CLI)\n\n"
     .ascii "  version                       Show anvil version\n"
     .ascii "  target:list                   List cross-platform PAL & embedded targets\n"
     .ascii "  skill:list                    List built-in AI coding agent skills\n"

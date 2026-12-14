@@ -1,6 +1,6 @@
 {
   "name": "cache",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "category": "Data & Storage",
   "description": "Database & Redis cache store, RateLimiter, ThrottleRequests middleware",
   "readme": "# `asmvel/cache`\n\nStore and retrieve cached values with expiration times (TTL), plus built-in API rate limiting (`ThrottleRequests`) backed by your database or Redis.\n\n## Install\n\n```bash\nanvil package:add cache\n```\n\n## Quick Start: Cache Expensive Data\n\n```asm\n.include \"asmvel.inc\"\n\ncontroller_fn StatsController_index\n    # Try reading from cache first\n    strlit rdi, rsi, \"homepage:stats\"\n    call av_cache_get                # rax = value_ptr (or 0 if miss), rdx = len\n    test rax, rax\n    jnz .Lhit\n\n    # Cache miss: compute and store for 60 seconds\n    strlit rdi, rsi, \"homepage:stats\"\n    strlit rdx, rcx, \"{\\\"users\\\":1024}\"\n    mov r8d, 60                      # TTL in seconds\n    call av_cache_put\n\n    strlit rax, rdx, \"{\\\"users\\\":1024}\"\n.Lhit:\n    mov rdi, rax\n    mov rsi, rdx\n    respond_json\n    call av_out\nend_fn\n```\n\n## Rate-Limiting Routes\n\nAdd `av_mw_api_throttle` to any route group (returns `429 Too Many Requests` + `Retry-After` automatically):\n\n```asm\nroute_group \"/api\", av_mw_api_throttle\n    route \"GET\", \"/search\", SearchController_index, \"api.search\"\nend_group\n```\n\n## Configuration (`.env`) & CLI\n\n```env\nCACHE_STORE=database    # or \"redis\"\n```\n\n```bash\nanvil cache:clear\n```\n",

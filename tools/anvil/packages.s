@@ -1056,7 +1056,7 @@ afn cmd_package_search, 1600
     call strstr@PLT
     test rax, rax
     jz 6f
-5:  lit rdi, "  asmvel/%-12s v0.3.0   https://jordan-hall.github.io/asmvel/packages/#pkg=%s\n"
+5:  lit rdi, "  asmvel/%-12s v0.4.0   https://jordan-hall.github.io/asmvel/packages/#pkg=%s\n"
     mov rsi, r14
     mov rdx, r14
     xor eax, eax
@@ -1068,7 +1068,7 @@ afn cmd_package_search, 1600
     jmp 4b
 7:  mov rdi, [rsp + 1536]
     call free@PLT
-9:  lit rdi, "\n  Install: anvil package:add <name>  |  Direct GitHub: anvil package:install github.com/owner/repo@v0.3.0\n  Lockfile: anvil package:lock\n\n"
+9:  lit rdi, "\n  Install: anvil package:add <name>  |  Direct GitHub: anvil package:install github.com/owner/repo@v0.4.0\n  Lockfile: anvil package:lock\n\n"
     xor eax, eax
     call printf@PLT
     xor eax, eax
@@ -1096,7 +1096,7 @@ afn cmd_package_publish
     call err_msg
     mov eax, 1
     aret
-2:  lit rdi, "\n   \033[42;30m READY \033[0m Package validated (package.conf + README.md present).\n\n  1) Tag & push your repo on GitHub (installable immediately by anyone):\n       git tag v0.3.0 && git push origin --tags\n       anvil package:install github.com/<owner>/<repo>@v0.3.0\n\n  2) To index in the hosted Asmvel Registry & docs.rs explorer:\n       Open a PR adding your repository to https://github.com/Jordan-Hall/asmvel\n\n"
+2:  lit rdi, "\n   \033[42;30m READY \033[0m Package validated (package.conf + README.md present).\n\n  1) Tag & push your repo on GitHub (installable immediately by anyone):\n       git tag v0.4.0 && git push origin --tags\n       anvil package:install github.com/<owner>/<repo>@v0.4.0\n\n  2) To index in the hosted Asmvel Registry & docs.rs explorer:\n       Open a PR adding your repository to https://github.com/Jordan-Hall/asmvel\n\n"
     xor eax, eax
     call printf@PLT
     xor eax, eax
@@ -1153,7 +1153,7 @@ afn cmd_package_lock, 1024
     mov rsi, rsp
     call find_pkg_dir
     mov rdi, r12
-    lit rsi, "[[package]]\nname = \"%s\"\nversion = \"0.3.0\"\nsource = \"%s\"\n\n"
+    lit rsi, "[[package]]\nname = \"%s\"\nversion = \"0.4.0\"\nsource = \"%s\"\n\n"
     mov rdx, r14
     mov rcx, rsp
     xor eax, eax

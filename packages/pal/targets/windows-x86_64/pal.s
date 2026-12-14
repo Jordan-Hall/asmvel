@@ -164,7 +164,7 @@ av_pal_poll_wait:
     add rsp, 40
     ret
 
-# av_pal_gpu_probe() -> eax: 1=NVIDIA CUDA (nvcuda.dll), 6=DirectX 12/DirectML (d3d12.dll), 0=CPU SIMD
+# av_pal_gpu_probe() -> eax: 1=NVIDIA CUDA, 2=AMD ROCm/HIP, 6=DirectX 12/DirectML, 0=CPU SIMD
 .globl av_pal_gpu_probe
 av_pal_gpu_probe:
     sub rsp, 40
@@ -172,18 +172,25 @@ av_pal_gpu_probe:
     call LoadLibraryA
     test rax, rax
     jnz 1f
-    lea rcx, [rip + s_d3d12_dll]
+    lea rcx, [rip + s_amdhip_dll]
     call LoadLibraryA
     test rax, rax
     jnz 2f
+    lea rcx, [rip + s_d3d12_dll]
+    call LoadLibraryA
+    test rax, rax
+    jnz 3f
     xor eax, eax
     jmp 9f
 1:  mov eax, 1
     jmp 9f
-2:  mov eax, 6
+2:  mov eax, 2
+    jmp 9f
+3:  mov eax, 6
 9:  add rsp, 40
     ret
 
 .section .rdata,"dr"
 s_nvcuda_dll: .asciz "nvcuda.dll"
+s_amdhip_dll: .asciz "amdhip64.dll"
 s_d3d12_dll:  .asciz "d3d12.dll"

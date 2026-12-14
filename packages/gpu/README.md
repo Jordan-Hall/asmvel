@@ -8,22 +8,31 @@ Run math and compute workloads on **NVIDIA GPUs (CUDA PTX)**, **AMD GPUs (ROCm/H
 anvil package:add gpu
 ```
 
-## Check Your Machine's GPU & SIMD Hardware
+## Check Your Machine's CPU, GPU & SIMD Hardware
 
 ```bash
 anvil gpu:info
 ```
 
-Example output on a machine with an NVIDIA GPU:
+Example output:
 
 ```text
-  Active Backend : cuda
-  Device         : NVIDIA RTX 2000 Ada Generation Laptop GPU
-  CPU SIMD Caps  : SSE2 AES-NI AVX2 SHA-NI
-  CUDA PTX Test  : PASS (av_vec_add_f32 executed on GPU)
+  CPU Model      : 13th Gen Intel(R) Core(TM) i7-13850HX  (or AMD Ryzen / EPYC)
+  Active Backend : cuda                                   (or rocm / level-zero / vulkan / opencl / cpu-simd)
+  GPU Device     : NVIDIA RTX 2000 Ada Generation Laptop GPU
+  CPU SIMD Caps  : SSE2 AES-NI AVX2 FMA3 SHA-NI           (plus AVX-512F on AMD Zen 4/5 & Intel Xeon)
+  CUDA PTX Test  : PASS (av_vec_add_f32 executed on NVIDIA GPU)
 ```
 
-## Quick Start: Fast Vector Math (GPU or AVX2/SSE2)
+## Supported GPU & CPU Backends
+
+- **NVIDIA GPUs (CUDA PTX):** `av_gpu_cuda_vec_add_f32`, `av_gpu_cuda_launch_ptx` via `libcuda.so.1` / `nvcuda.dll`
+- **AMD GPUs (ROCm / HIP HSACO):** `av_gpu_rocm_launch_hsaco`, `av_gpu_rocm_memcpy_roundtrip` via `libamdhip64.so` / `amdhip64.dll`
+- **Intel Arc / Xe GPUs:** oneAPI Level Zero (`libze_loader.so.1`)
+- **Cross-Vendor & Desktop PAL:** Vulkan Compute, OpenCL, Apple Silicon Metal (`macos-arm64`), Windows DirectX 12 / DirectML (`windows-x86_64`)
+- **AMD & Intel CPUs:** Automatic hardware dispatch for **FMA3 (`vfmadd231ps`)**, **AVX2 (256-bit)**, **AVX-512F**, **SHA-NI**, **AES-NI**, and **SSE2**
+
+## Quick Start: Fast Vector Math (GPU or FMA3/AVX2/SSE2)
 
 Call `av_gpu_vec_add_f32` (uses 256-bit AVX2 / 128-bit SSE2 automatically) or `av_gpu_cuda_vec_add_f32` (executes directly on your NVIDIA GPU via embedded PTX 6.5):
 

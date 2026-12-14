@@ -335,37 +335,47 @@ $ anvil make:test BillingTest        # generate a new test file</pre>
   },
   gpu: {
     group: 'Tooling, GPU & AI Packages',
-    title: 'asmvel/gpu — NVIDIA CUDA, AMD ROCm & SIMD',
-    lead: 'Run vector math and custom GPU kernels on NVIDIA CUDA, AMD ROCm, Vulkan, OpenCL, or automatic CPU AVX2/SSE2 SIMD with zero build-time SDK.',
+    title: 'asmvel/gpu — NVIDIA CUDA, AMD ROCm, Intel Xe & SIMD',
+    lead: 'Run vector math and compute kernels on NVIDIA GPUs (CUDA PTX), AMD GPUs (ROCm/HIP HSACO), Intel Arc/Xe (Level Zero), Vulkan, OpenCL, or AMD/Intel CPU FMA3/AVX2/AVX-512 SIMD.',
     html: `
-      <h2 id="quick-start">Quick Start: Check Hardware &amp; Run Vector Math</h2>
-      <p>Run <code>anvil gpu:info</code> to inspect your GPU and test live NVIDIA CUDA PTX execution:</p>
+      <h2 id="quick-start">Quick Start: Probe CPU, GPU &amp; SIMD Hardware</h2>
+      <p>Run <code>anvil gpu:info</code> to inspect your exact AMD/Intel CPU model, SIMD instruction sets, and run a live GPU self-test (NVIDIA CUDA PTX or AMD ROCm/HIP VRAM round-trip):</p>
       <div class="code-window">
         <div class="code-tabs"><div class="code-tab-list"><button class="code-tab active" type="button">Terminal</button></div></div>
         <pre class="code-body">$ anvil gpu:info
-  Active Backend : cuda
-  Device         : NVIDIA RTX 2000 Ada Generation Laptop GPU
-  CPU SIMD Caps  : SSE2 AES-NI AVX2 SHA-NI
-  CUDA PTX Test  : PASS (av_vec_add_f32 executed on GPU)</pre>
+  CPU Model      : 13th Gen Intel(R) Core(TM) i7-13850HX   # or AMD Ryzen / EPYC
+  Active Backend : cuda                                     # or rocm / level-zero / vulkan / opencl
+  GPU Device     : NVIDIA RTX 2000 Ada Generation Laptop GPU
+  CPU SIMD Caps  : SSE2 AES-NI AVX2 FMA3 SHA-NI             # + AVX-512F on AMD Zen 4/5 &amp; Intel Xeon
+  CUDA PTX Test  : PASS (av_vec_add_f32 executed on NVIDIA GPU)</pre>
       </div>
+      <h2 id="examples">Run Compute on NVIDIA, AMD, or CPU SIMD</h2>
       <div class="code-window">
-        <div class="code-tabs"><div class="code-tab-list"><button class="code-tab active" type="button">Vector Addition (AVX2/SSE2 or Live NVIDIA GPU)</button></div></div>
+        <div class="code-tabs"><div class="code-tab-list"><button class="code-tab active" type="button">NVIDIA CUDA PTX, AMD ROCm/HIP &amp; FMA3/AVX2</button></div></div>
         <pre class="code-body">.include "asmvel.inc"
 
-action_fn add_vectors
-    # Uses 256-bit AVX2 (8 floats/cycle) or SSE2 automatically:
+action_fn run_compute
+    # 1) CPU hardware SIMD (auto-uses FMA3 / 256-bit AVX2 / SSE2 on AMD &amp; Intel CPUs):
     mov rdi, r12                     # dst float*
     mov rsi, r13                     # a   float*
     mov rdx, r14                     # b   float*
-    mov rcx, 1024                    # count
+    mov rcx, 1024
     call av_gpu_vec_add_f32
 
-    # Or run directly on NVIDIA GPU VRAM via embedded PTX 6.5:
+    # 2) NVIDIA GPU via embedded PTX 6.5 (libcuda.so.1 / nvcuda.dll):
     mov rdi, r12
     mov rsi, r13
     mov rdx, r14
     mov rcx, 1024
-    call av_gpu_cuda_vec_add_f32     # returns 0 on GPU, -1 if no CUDA
+    call av_gpu_cuda_vec_add_f32
+
+    # 3) AMD GPU via ROCm/HIP HSACO (libamdhip64.so / amdhip64.dll):
+    lea rdi, [rip + my_hsaco_bin]
+    cstr rsi, "vec_add_kernel"
+    mov edx, 4                       # grid_x
+    mov ecx, 256                     # block_x
+    lea r8,  [rsp + 16]              # kernelParams**
+    call av_gpu_rocm_launch_hsaco
 end_fn</pre>
       </div>`
   },

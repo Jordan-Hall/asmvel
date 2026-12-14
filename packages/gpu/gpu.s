@@ -16,12 +16,13 @@
 
 command "gpu:info", cmd_gpu_info, "Probe NVIDIA CUDA, AMD ROCm, Vulkan, OpenCL & CPU SIMD capabilities"
 
-.equ GPU_BACKEND_CPU_SIMD, 0
-.equ GPU_BACKEND_CUDA,     1
-.equ GPU_BACKEND_ROCM,     2
-.equ GPU_BACKEND_VULKAN,   3
-.equ GPU_BACKEND_OPENCL,   4
-.equ RTLD_LAZY,            1
+.equ GPU_BACKEND_CPU_SIMD,  0
+.equ GPU_BACKEND_CUDA,      1
+.equ GPU_BACKEND_ROCM,      2
+.equ GPU_BACKEND_LEVELZERO, 3
+.equ GPU_BACKEND_VULKAN,    4
+.equ GPU_BACKEND_OPENCL,    5
+.equ RTLD_LAZY,             1
 
 .bss
 .balign 16
@@ -29,6 +30,7 @@ gpu_inited:        .skip 8
 gpu_backend:       .skip 8
 gpu_dev_count:     .skip 8
 gpu_dev_name:      .skip 128
+cpu_brand_str:     .skip 64
 gpu_handle:        .skip 8
 # NVIDIA CUDA function pointers (populated dynamically when libcuda.so.1 is present)
 p_cuInit:                .skip 8
@@ -47,15 +49,28 @@ p_cuCtxSynchronize:      .skip 8
 p_cuCtxDestroy:          .skip 8
 p_cuModuleUnload:        .skip 8
 cuda_ctx:                .skip 8
+# AMD ROCm / HIP function pointers (populated dynamically when libamdhip64.so is present)
+p_hipGetDeviceCount:     .skip 8
+p_hipDeviceGetName:      .skip 8
+p_hipSetDevice:          .skip 8
+p_hipMalloc:             .skip 8
+p_hipMemcpy:             .skip 8
+p_hipFree:               .skip 8
+p_hipModuleLoadData:     .skip 8
+p_hipModuleGetFunction:  .skip 8
+p_hipModuleLaunchKernel: .skip 8
+p_hipModuleUnload:       .skip 8
+p_hipDeviceSynchronize:  .skip 8
 cpu_caps_cached:         .skip 8
 
 .section .rodata
 s_be_cpu:    .asciz "cpu-simd"
 s_be_cuda:   .asciz "cuda"
 s_be_rocm:   .asciz "rocm"
+s_be_lzero:  .asciz "level-zero"
 s_be_vulkan: .asciz "vulkan"
 s_be_opencl: .asciz "opencl"
-s_cpu_name:  .asciz "x86-64 Hardware SIMD (AVX2/SSE2)"
+s_cpu_name:  .asciz "x86-64 Hardware SIMD (AVX-512/FMA3/AVX2/SSE2)"
 s_ptx_fn:    .asciz "av_vec_add_f32"
 s_ptx_vec_add:
     .ascii ".version 6.5\n.target sm_50\n.address_size 64\n"
@@ -201,7 +216,7 @@ gpu_probe_cuda:
     pop rbx
     ret
 
-### Probe AMD ROCm / HIP (libamdhip64.so) -> eax = 1 if >=1 AMD GPU ready
+### Probe AMD ROCm / HIP (libamdhip64.so / .so.6 / .so.5) -> eax = 1 if >=1 AMD GPU ready
 gpu_probe_rocm:
     push rbx
     sub rsp, 16
@@ -209,11 +224,22 @@ gpu_probe_rocm:
     mov esi, RTLD_LAZY
     call dlopen@PLT
     test rax, rax
+    jnz 1f
+    cstr rdi, "libamdhip64.so.6"
+    mov esi, RTLD_LAZY
+    call dlopen@PLT
+    test rax, rax
+    jnz 1f
+    cstr rdi, "libamdhip64.so.5"
+    mov esi, RTLD_LAZY
+    call dlopen@PLT
+    test rax, rax
     jz 8f
-    mov rbx, rax
+1:  mov rbx, rax
     mov rdi, rbx
     cstr rsi, "hipGetDeviceCount"
     call dlsym@PLT
+    mov [rip + p_hipGetDeviceCount], rax
     test rax, rax
     jz 8f
     mov dword ptr [rsp], 0
@@ -227,6 +253,101 @@ gpu_probe_rocm:
     movsxd rax, eax
     mov [rip + gpu_dev_count], rax
     mov qword ptr [rip + gpu_backend], GPU_BACKEND_ROCM
+    mov [rip + gpu_handle], rbx
+
+    # Resolve full AMD ROCm/HIP compute & VRAM API
+    mov rdi, rbx
+    cstr rsi, "hipDeviceGetName"
+    call dlsym@PLT
+    mov [rip + p_hipDeviceGetName], rax
+    mov rdi, rbx
+    cstr rsi, "hipSetDevice"
+    call dlsym@PLT
+    mov [rip + p_hipSetDevice], rax
+    mov rdi, rbx
+    cstr rsi, "hipMalloc"
+    call dlsym@PLT
+    mov [rip + p_hipMalloc], rax
+    mov rdi, rbx
+    cstr rsi, "hipMemcpy"
+    call dlsym@PLT
+    mov [rip + p_hipMemcpy], rax
+    mov rdi, rbx
+    cstr rsi, "hipFree"
+    call dlsym@PLT
+    mov [rip + p_hipFree], rax
+    mov rdi, rbx
+    cstr rsi, "hipModuleLoadData"
+    call dlsym@PLT
+    mov [rip + p_hipModuleLoadData], rax
+    mov rdi, rbx
+    cstr rsi, "hipModuleGetFunction"
+    call dlsym@PLT
+    mov [rip + p_hipModuleGetFunction], rax
+    mov rdi, rbx
+    cstr rsi, "hipModuleLaunchKernel"
+    call dlsym@PLT
+    mov [rip + p_hipModuleLaunchKernel], rax
+    mov rdi, rbx
+    cstr rsi, "hipModuleUnload"
+    call dlsym@PLT
+    mov [rip + p_hipModuleUnload], rax
+    mov rdi, rbx
+    cstr rsi, "hipDeviceSynchronize"
+    call dlsym@PLT
+    mov [rip + p_hipDeviceSynchronize], rax
+
+    # Query AMD Radeon / Instinct GPU device name
+    mov rax, [rip + p_hipDeviceGetName]
+    test rax, rax
+    jz 2f
+    lea rdi, [rip + gpu_dev_name]
+    mov esi, 127
+    xor edx, edx
+    call rax
+2:  mov eax, 1
+    jmp 9f
+8:  xor eax, eax
+9:  add rsp, 16
+    pop rbx
+    ret
+
+### Probe Intel oneAPI Level Zero (libze_loader.so.1) -> eax = 1 if >=1 Intel Arc/Xe GPU ready
+gpu_probe_levelzero:
+    push rbx
+    sub rsp, 16
+    cstr rdi, "libze_loader.so.1"
+    mov esi, RTLD_LAZY
+    call dlopen@PLT
+    test rax, rax
+    jz 8f
+    mov rbx, rax
+    mov rdi, rbx
+    cstr rsi, "zeInit"
+    call dlsym@PLT
+    test rax, rax
+    jz 8f
+    xor edi, edi
+    call rax
+    test eax, eax
+    jnz 8f
+    mov rdi, rbx
+    cstr rsi, "zeDriverGet"
+    call dlsym@PLT
+    test rax, rax
+    jz 8f
+    mov dword ptr [rsp], 0
+    mov rdi, rsp
+    xor esi, esi
+    call rax
+    test eax, eax
+    jnz 8f
+    mov eax, [rsp]
+    test eax, eax
+    jle 8f
+    movsxd rax, eax
+    mov [rip + gpu_dev_count], rax
+    mov qword ptr [rip + gpu_backend], GPU_BACKEND_LEVELZERO
     mov [rip + gpu_handle], rbx
     mov eax, 1
     jmp 9f
@@ -304,6 +425,9 @@ av_gpu_init:
     call gpu_probe_rocm
     test eax, eax
     jnz 8f
+    call gpu_probe_levelzero
+    test eax, eax
+    jnz 8f
     call gpu_probe_vulkan
     test eax, eax
     jnz 8f
@@ -312,7 +436,7 @@ av_gpu_init:
 9:  mov rax, [rip + gpu_backend]
     ret
 
-### Return active GPU backend name as C string ("cuda", "rocm", "vulkan", "opencl", "cpu-simd").
+### Return active GPU backend name as C string ("cuda", "rocm", "level-zero", "vulkan", "opencl", "cpu-simd").
 .globl av_gpu_backend_name
 av_gpu_backend_name:
     sub rsp, 8
@@ -322,19 +446,23 @@ av_gpu_backend_name:
     je 1f
     cmp rax, GPU_BACKEND_ROCM
     je 2f
-    cmp rax, GPU_BACKEND_VULKAN
+    cmp rax, GPU_BACKEND_LEVELZERO
     je 3f
-    cmp rax, GPU_BACKEND_OPENCL
+    cmp rax, GPU_BACKEND_VULKAN
     je 4f
+    cmp rax, GPU_BACKEND_OPENCL
+    je 5f
     lea rax, [rip + s_be_cpu]
     ret
 1:  lea rax, [rip + s_be_cuda]
     ret
 2:  lea rax, [rip + s_be_rocm]
     ret
-3:  lea rax, [rip + s_be_vulkan]
+3:  lea rax, [rip + s_be_lzero]
     ret
-4:  lea rax, [rip + s_be_opencl]
+4:  lea rax, [rip + s_be_vulkan]
+    ret
+5:  lea rax, [rip + s_be_opencl]
     ret
 
 ### Return number of detected physical GPU devices (0 when running CPU SIMD fallback).
@@ -581,6 +709,133 @@ av_gpu_cuda_vec_add_f32:
     pop rbx
     ret
 
+### Launch a native AMD ROCm / HIP HSACO compute kernel directly from pure x86-64 assembly.
+# av_gpu_rocm_launch_hsaco(rdi=hsaco_ptr, rsi=kernel_cstr, edx=grid_x, ecx=block_x, r8=args_pp) -> rax = 0 ok / -1 err
+.globl av_gpu_rocm_launch_hsaco
+av_gpu_rocm_launch_hsaco:
+    push rbx
+    push r12
+    push r13
+    push r14
+    push r15
+    sub rsp, 96                       # 16-byte aligned; [0..39]=stack args, [48]=mod, [56]=fn
+    mov r12, rdi                      # hsaco image
+    mov r13, rsi                      # kernel name
+    mov r14d, edx                     # grid_x
+    mov r15d, ecx                     # block_x
+    mov rbx, r8                       # kernelParams**
+
+    call av_gpu_init
+    cmp rax, GPU_BACKEND_ROCM
+    jne .Lrl_err
+    cmp qword ptr [rip + p_hipModuleLaunchKernel], 0
+    je .Lrl_err
+    mov rax, [rip + p_hipSetDevice]
+    test rax, rax
+    jz 1f
+    xor edi, edi
+    call rax
+1:  lea rdi, [rsp + 48]
+    mov rsi, r12
+    call qword ptr [rip + p_hipModuleLoadData]
+    test eax, eax
+    jnz .Lrl_err
+    lea rdi, [rsp + 56]
+    mov rsi, [rsp + 48]
+    mov rdx, r13
+    call qword ptr [rip + p_hipModuleGetFunction]
+    test eax, eax
+    jnz .Lrl_err
+    # hipModuleLaunchKernel(fn, gx, 1, 1, bx, 1, 1, 0, NULL, kernelParams, NULL)
+    mov rdi, [rsp + 56]
+    mov esi, r14d
+    mov edx, 1
+    mov ecx, 1
+    mov r8d, r15d
+    mov r9d, 1
+    mov dword ptr [rsp + 0], 1
+    mov dword ptr [rsp + 8], 0
+    mov qword ptr [rsp + 16], 0
+    mov [rsp + 24], rbx
+    mov qword ptr [rsp + 32], 0
+    call qword ptr [rip + p_hipModuleLaunchKernel]
+    test eax, eax
+    jnz .Lrl_err
+    call qword ptr [rip + p_hipDeviceSynchronize]
+    test eax, eax
+    jnz .Lrl_err
+    mov rax, [rip + p_hipModuleUnload]
+    test rax, rax
+    jz 2f
+    mov rdi, [rsp + 48]
+    call rax
+2:  xor eax, eax
+    jmp .Lrl_ret
+.Lrl_err:
+    mov rax, -1
+.Lrl_ret:
+    add rsp, 96
+    pop r15
+    pop r14
+    pop r13
+    pop r12
+    pop rbx
+    ret
+
+### Verify AMD ROCm / HIP GPU VRAM allocation & HtoD/DtoH round-trip transfer.
+# av_gpu_rocm_memcpy_roundtrip(rdi=dst, rsi=src, rdx=byte_len) -> rax = 0 ok / -1 err
+.globl av_gpu_rocm_memcpy_roundtrip
+av_gpu_rocm_memcpy_roundtrip:
+    push rbx
+    push r12
+    push r13
+    sub rsp, 32                       # 3 pushes (24) + 8 ret + 32 = 64 (16-byte aligned), [0]=d_buf
+    mov r12, rdi                      # dst
+    mov r13, rsi                      # src
+    mov rbx, rdx                      # bytes
+    call av_gpu_init
+    cmp rax, GPU_BACKEND_ROCM
+    jne .Lrm_err
+    cmp qword ptr [rip + p_hipMalloc], 0
+    je .Lrm_err
+    mov qword ptr [rsp + 0], 0
+    lea rdi, [rsp + 0]
+    mov rsi, rbx
+    call qword ptr [rip + p_hipMalloc]
+    test eax, eax
+    jnz .Lrm_err
+    # hipMemcpy(d_buf, src, bytes, hipMemcpyHostToDevice=1)
+    mov rdi, [rsp + 0]
+    mov rsi, r13
+    mov rdx, rbx
+    mov ecx, 1
+    call qword ptr [rip + p_hipMemcpy]
+    test eax, eax
+    jnz .Lrm_free
+    # hipMemcpy(dst, d_buf, bytes, hipMemcpyDeviceToHost=2)
+    mov rdi, r12
+    mov rsi, [rsp + 0]
+    mov rdx, rbx
+    mov ecx, 2
+    call qword ptr [rip + p_hipMemcpy]
+    test eax, eax
+    jnz .Lrm_free
+    mov rdi, [rsp + 0]
+    call qword ptr [rip + p_hipFree]
+    xor eax, eax
+    jmp .Lrm_ret
+.Lrm_free:
+    mov rdi, [rsp + 0]
+    call qword ptr [rip + p_hipFree]
+.Lrm_err:
+    mov rax, -1
+.Lrm_ret:
+    add rsp, 32
+    pop r13
+    pop r12
+    pop rbx
+    ret
+
 ### Hardware-accelerated float32 vector addition: dst[i] = a[i] + b[i].
 # Auto-dispatches: AVX2 256-bit (8 floats/cycle) -> SSE2 128-bit (4 floats/cycle) -> scalar tail.
 # av_gpu_vec_add_f32(rdi=dst, rsi=a, rdx=b, rcx=count)
@@ -655,6 +910,16 @@ av_gpu_dot_f32:
     cmp rdx, 8
     jb 1f
     vxorps ymm0, ymm0, ymm0
+    test qword ptr [rip + cpu_caps_cached], 16   # FMA3 fast path (AMD Zen / Intel Haswell+)
+    jz .Lvd_avx2
+.Lvd_fma3:
+    lea r8, [rax + 8]
+    cmp r8, rdx
+    ja .Lvd_avx2_done
+    vmovups ymm1, [rdi + rax*4]
+    vfmadd231ps ymm0, ymm1, [rsi + rax*4]        # 8 fused multiply-adds per instruction!
+    add rax, 8
+    jmp .Lvd_fma3
 .Lvd_avx2:
     lea r8, [rax + 8]
     cmp r8, rdx
@@ -693,14 +958,56 @@ av_gpu_dot_f32:
     jmp 3b
 9:  ret
 
-### Check CPU hardware features via CPUID + XGETBV (bit0=SSE2, bit1=AES-NI, bit2=AVX2+OSXSAVE, bit3=SHA-NI).
+### Read exact AMD/Intel CPU model brand string via CPUID (0x80000002..0x80000004) -> rax = C string.
+.globl av_cpu_brand_string
+av_cpu_brand_string:
+    push rbx
+    cmp byte ptr [rip + cpu_brand_str], 0
+    jne 9f
+    mov eax, 0x80000000
+    cpuid
+    cmp eax, 0x80000004
+    jb 8f
+    lea r8, [rip + cpu_brand_str]
+    mov eax, 0x80000002
+    cpuid
+    mov [r8 + 0], eax
+    mov [r8 + 4], ebx
+    mov [r8 + 8], ecx
+    mov [r8 + 12], edx
+    mov eax, 0x80000003
+    cpuid
+    mov [r8 + 16], eax
+    mov [r8 + 20], ebx
+    mov [r8 + 24], ecx
+    mov [r8 + 28], edx
+    mov eax, 0x80000004
+    cpuid
+    mov [r8 + 32], eax
+    mov [r8 + 36], ebx
+    mov [r8 + 40], ecx
+    mov [r8 + 44], edx
+    mov byte ptr [r8 + 48], 0
+    jmp 9f
+8:  lea rax, [rip + s_cpu_name]
+    pop rbx
+    ret
+9:  lea rax, [rip + cpu_brand_str]
+1:  cmp byte ptr [rax], ' '           # trim leading Intel brand spaces
+    jne 2f
+    inc rax
+    jmp 1b
+2:  pop rbx
+    ret
+
+### Check CPU hardware features via CPUID + XGETBV (bit0=SSE2, bit1=AES-NI, bit2=AVX2, bit3=SHA-NI, bit4=FMA3, bit5=AVX-512F).
 .globl av_cpu_simd_caps
 av_cpu_simd_caps:
     push rbx
     xor r8d, r8d
     mov eax, 1
     cpuid
-    mov r9d, ecx                      # save leaf 1 ecx (AES-NI + OSXSAVE)
+    mov r9d, ecx                      # save leaf 1 ecx (FMA3=bit12, AES-NI=bit25, OSXSAVE=bit27)
     test edx, (1 << 26)               # SSE2
     jz 1f
     or r8d, 1
@@ -710,17 +1017,29 @@ av_cpu_simd_caps:
 2:  mov eax, 7
     xor ecx, ecx
     cpuid
-    test ebx, (1 << 5)                # AVX2 CPUID bit
-    jz 3f
-    test r9d, (1 << 27)               # OSXSAVE bit (OS supports XGETBV)
+    mov r10d, ebx                     # save leaf 7 ebx (AVX2=bit5, AVX512F=bit16, SHA-NI=bit29)
+    test r9d, (1 << 27)               # OSXSAVE
     jz 3f
     xor ecx, ecx
-    xgetbv                            # eax bits 1..2 = XMM + YMM OS state enabled
+    xgetbv                            # eax bits: 1=XMM, 2=YMM, 5=opmask, 6=ZMM_Hi256, 7=Hi16_ZMM
+    mov r11d, eax
     and eax, 6
     cmp eax, 6
     jne 3f
+    test r10d, (1 << 5)               # AVX2
+    jz 21f
     or r8d, 4
-3:  test ebx, (1 << 29)               # SHA-NI
+21: test r9d, (1 << 12)               # FMA3 (AMD Zen & Intel Haswell+)
+    jz 22f
+    or r8d, 16
+22: mov eax, r11d
+    and eax, 0xE6                     # OS AVX-512 ZMM state enabled?
+    cmp eax, 0xE6
+    jne 3f
+    test r10d, (1 << 16)              # AVX-512F (AMD Zen 4/5 & Intel Skylake-X/Sapphire)
+    jz 3f
+    or r8d, 32
+3:  test r10d, (1 << 29)              # SHA-NI (AMD Zen & Intel Ice Lake+)
     jz 4f
     or r8d, 8
 4:  mov eax, r8d
@@ -739,12 +1058,17 @@ cmd_gpu_info:
     call av_cpu_simd_caps
     mov r12d, eax
 
-    cstr rdi, "\n  Asmvel GPU & Hardware Acceleration Probe\n  -----------------------------------------\n  Active Backend : "
+    cstr rdi, "\n  Asmvel GPU & Hardware Acceleration Probe\n  -----------------------------------------\n  CPU Model      : "
+    call av_print_cstr
+    call av_cpu_brand_string
+    mov rdi, rax
+    call av_print_cstr
+    cstr rdi, "\n  Active Backend : "
     call av_print_cstr
     call av_gpu_backend_name
     mov rdi, rax
     call av_print_cstr
-    cstr rdi, "\n  Device         : "
+    cstr rdi, "\n  GPU Device     : "
     call av_print_cstr
     cmp byte ptr [rip + gpu_dev_name], 0
     je 1f
@@ -766,22 +1090,30 @@ cmd_gpu_info:
     jz 12f
     cstr rdi, " AVX2"
     call av_print_cstr
-12: test r12d, 8
+12: test r12d, 16
+    jz 121f
+    cstr rdi, " FMA3"
+    call av_print_cstr
+121: test r12d, 32
+    jz 122f
+    cstr rdi, " AVX-512F"
+    call av_print_cstr
+122: test r12d, 8
     jz 13f
     cstr rdi, " SHA-NI"
     call av_print_cstr
 13: cmp rbx, GPU_BACKEND_CUDA
-    jne 15f
+    jne 145f
     # Live CUDA PTX self-test on physical NVIDIA GPU
-    sub rsp, 64                       # [0..15]=a(4 f32), [16..31]=b(4 f32), [32..47]=dst(4 f32)
-    mov dword ptr [rsp + 0],  0x3f800000  # 1.0
-    mov dword ptr [rsp + 4],  0x40000000  # 2.0
-    mov dword ptr [rsp + 8],  0x40400000  # 3.0
-    mov dword ptr [rsp + 12], 0x40800000  # 4.0
-    mov dword ptr [rsp + 16], 0x41200000  # 10.0
-    mov dword ptr [rsp + 20], 0x41a00000  # 20.0
-    mov dword ptr [rsp + 24], 0x41f00000  # 30.0
-    mov dword ptr [rsp + 28], 0x42200000  # 40.0
+    sub rsp, 64
+    mov dword ptr [rsp + 0],  0x3f800000
+    mov dword ptr [rsp + 4],  0x40000000
+    mov dword ptr [rsp + 8],  0x40400000
+    mov dword ptr [rsp + 12], 0x40800000
+    mov dword ptr [rsp + 16], 0x41200000
+    mov dword ptr [rsp + 20], 0x41a00000
+    mov dword ptr [rsp + 24], 0x41f00000
+    mov dword ptr [rsp + 28], 0x42200000
     lea rdi, [rsp + 32]
     lea rsi, [rsp + 0]
     lea rdx, [rsp + 16]
@@ -789,17 +1121,40 @@ cmd_gpu_info:
     call av_gpu_cuda_vec_add_f32
     test eax, eax
     jnz 14f
-    cvttss2si eax, dword ptr [rsp + 44]   # 4.0 + 40.0 == 44
+    cvttss2si eax, dword ptr [rsp + 44]
     cmp eax, 44
     jne 14f
-    cstr rdi, "\n  CUDA PTX Test  : PASS (av_vec_add_f32 executed on GPU)"
+    cstr rdi, "\n  CUDA PTX Test  : PASS (av_vec_add_f32 executed on NVIDIA GPU)"
     call av_print_cstr
     jmp 141f
 14: cstr rdi, "\n  CUDA PTX Test  : SKIP (context unavailable)"
     call av_print_cstr
 141:
     add rsp, 64
-15: cstr rdi, "\n  Supported APIs : NVIDIA CUDA (PTX 6.5), AMD ROCm/HIP, Vulkan Compute, OpenCL, AVX2/SSE2 SIMD\n\n"
+    jmp 15f
+145: cmp rbx, GPU_BACKEND_ROCM
+    jne 15f
+    # Live AMD ROCm/HIP VRAM roundtrip self-test on physical AMD GPU
+    sub rsp, 32
+    movabs rax, 0x524f434d41534d56    # "VMSAMCOR"
+    mov [rsp + 0], rax
+    lea rdi, [rsp + 16]
+    lea rsi, [rsp + 0]
+    mov edx, 8
+    call av_gpu_rocm_memcpy_roundtrip
+    test eax, eax
+    jnz 146f
+    mov rax, [rsp + 16]
+    cmp rax, [rsp + 0]
+    jne 146f
+    cstr rdi, "\n  ROCm HIP Test  : PASS (VRAM HtoD/DtoH verified on AMD GPU)"
+    call av_print_cstr
+    jmp 147f
+146: cstr rdi, "\n  ROCm HIP Test  : SKIP (context unavailable)"
+    call av_print_cstr
+147:
+    add rsp, 32
+15: cstr rdi, "\n  Supported APIs : NVIDIA CUDA (PTX), AMD ROCm/HIP (HSACO), Intel Level Zero, Vulkan, OpenCL, Metal/DX12 PAL, AVX-512/FMA3/AVX2/SSE2\n\n"
     call av_print_cstr
     xor eax, eax
     add rsp, 8

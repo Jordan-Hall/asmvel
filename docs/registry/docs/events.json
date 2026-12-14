@@ -1,6 +1,6 @@
 {
   "name": "events",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "category": "Async & Mail",
   "description": "Synchronous and queued (ShouldQueue) event dispatcher",
   "readme": "# `asmvel/events`\n\nDecouple parts of your app by firing named events (like `user.registered` or `order.paid`) and letting one or more listeners react automatically.\n\n## Install\n\n```bash\nanvil package:add events\n```\n\n## Quick Start: Register a Listener & Fire an Event\n\nScaffold files with `anvil make:listener SendWelcomeEmail` or write directly:\n\n```asm\n.include \"asmvel.inc\"\n\n# Attach listener(s) to an event name\nlisten \"user.registered\", SendWelcomeListener\n\n# Listener receives (rdi = payload_ptr, rsi = payload_len)\naction_fn SendWelcomeListener\n    log_info \"New user registered!\"\n    xor eax, eax\nend_fn\n\n# Anywhere in a controller, dispatch the event:\ncontroller_fn SignupController_store\n    # ... save user ...\n    cstr rdi, \"user.registered\"\n    strlit rsi, rdx, \"alice@example.com\"\n    call av_event_dispatch\nend_fn\n```\n\nList all registered events and listeners:\n\n```bash\nanvil event:list\n```\n",

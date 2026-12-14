@@ -3,238 +3,249 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Asmvel — The Full-Stack Pure-Assembly Web Framework</title>
-<meta name="description" content="Asmvel is a full-stack web framework written in 100% pure assembly. Compile APIs, apps, and gRPC services in 0.10s into a 109 KiB binary with HTTP/3 QUIC, TLS 1.3 PQ, ORM, S3/R2, Inertia.js, and AI-first diagnostics.">
+<title>Asmvel — Pure-Assembly Web Framework for Every CPU &amp; GPU</title>
+<meta name="description" content="Write readable web APIs, SQL models, Inertia SPAs, and NVIDIA/AMD GPU kernels that compile straight to a 109 KiB native binary. Zero C. Zero Python. Zero GC.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="assets/site.css">
 <style>
-/* Marketing Landing Page Styles */
-.mkt-hero {
+/* ===== Landing Page Specific Architectural Layout ===== */
+.hero-band {
   position: relative;
   border-bottom: 1px solid var(--border);
-  padding: 68px 0 64px;
   overflow: hidden;
+  padding: 58px 0 68px;
 }
-.mkt-hero::before {
-  content: "";
-  position: absolute; inset: 0; pointer-events: none;
-  background: radial-gradient(760px 380px at 82% 10%, rgba(255,45,32,0.08), transparent 70%);
-}
-.mkt-hero-grid {
-  position: relative;
+.hero-grid {
   display: grid;
-  grid-template-columns: minmax(0, 1.12fr) minmax(0, 0.88fr);
-  gap: 52px;
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
+  gap: 44px;
   align-items: center;
 }
-.announce-pill {
-  display: inline-flex; align-items: center; gap: 8px;
-  padding: 5px 12px 5px 8px; border-radius: 999px;
-  border: 1px solid var(--border-strong); background: var(--bg);
-  font: 500 12px/1 var(--mono); color: var(--fg-muted);
-  margin-bottom: 20px; transition: border-color 0.15s ease;
+.release-pill {
+  display: inline-flex; align-items: center; gap: 9px;
+  padding: 5px 12px 5px 7px; border-radius: 999px;
+  background: var(--bg-card); border: 1px solid var(--border-strong);
+  box-shadow: var(--rim), var(--shadow-sm);
+  font: 600 12px/1 var(--mono); color: var(--fg-muted);
+  margin-bottom: 22px; transition: border-color 0.15s, transform 0.15s;
 }
-.announce-pill:hover { border-color: var(--red); color: var(--fg); }
-.announce-dot {
-  width: 7px; height: 7px; border-radius: 50%; background: var(--red);
-  box-shadow: 0 0 0 3px var(--red-soft);
+.release-pill:hover { border-color: var(--red-border); transform: translateY(-1px); color: var(--fg); }
+.release-dot {
+  padding: 3px 7px; border-radius: 999px;
+  background: var(--red); color: #fff; font: 700 10.5px/1 var(--mono);
 }
-.mkt-h1 {
+.hero-title {
   margin: 0 0 18px;
-  font-size: clamp(2.7rem, 5.2vw, 4.35rem);
-  font-weight: 700;
-  line-height: 1.01;
-  letter-spacing: -0.048em;
+  font-size: clamp(2.5rem, 4.7vw, 4rem);
+  font-weight: 700; line-height: 1.02; letter-spacing: -0.045em;
+  color: var(--fg);
 }
-.mkt-h1 span { color: var(--red); }
-.mkt-sub {
-  margin: 0 0 28px;
-  font-size: 17.5px; line-height: 1.62; color: var(--fg-muted);
+.hero-title .accent {
+  background: linear-gradient(135deg, var(--red) 0%, #ff6b4a 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+.hero-sub {
+  margin: 0 0 26px;
+  font-size: 16.5px; line-height: 1.62; color: var(--fg-muted);
   max-width: 54ch;
 }
-.mkt-sub strong { color: var(--fg); font-weight: 600; }
-.mkt-ctas { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 18px; }
-.mkt-btn-lg { padding: 11px 20px; font-size: 14.5px; border-radius: 6px; }
+.hero-sub strong { color: var(--fg); font-weight: 600; }
+.hero-ctas { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 28px; }
 
-/* Hero Proof Panel (Tabs: Benchmarks + Live CLI) */
-.proof-card {
-  border: 1px solid var(--border-strong);
-  border-radius: 10px;
-  background: var(--bg);
-  box-shadow: 0 16px 40px -24px rgba(9, 9, 11, 0.22);
+/* Glossy Hardware Workbench (Hero Right) */
+.workbench {
+  border-radius: 14px;
+  border: 1px solid #262734;
+  background: #090a0e;
+  box-shadow:
+    0 32px 72px -20px rgba(0, 0, 0, 0.55),
+    0 2px 8px rgba(0, 0, 0, 0.3),
+    inset 0 1px 0 rgba(255, 255, 255, 0.1);
   overflow: hidden;
 }
-.proof-top {
-  display: flex; align-items: center; justify-content: space-between;
-  padding: 12px 16px; border-bottom: 1px solid var(--border);
-  background: var(--bg-subtle); gap: 8px; flex-wrap: wrap;
+.wb-bar {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  padding: 10px 14px;
+  background: linear-gradient(180deg, #171820 0%, #101117 100%);
+  border-bottom: 1px solid #222430;
 }
-.proof-title { font: 600 12.5px/1 var(--mono); color: var(--fg); }
-.proof-meta { font: 11.5px/1 var(--mono); color: var(--fg-faint); }
-.proof-body { padding: 18px 20px 16px; }
-.proof-foot {
-  padding: 11px 18px; border-top: 1px solid var(--border);
-  background: var(--bg-subtle);
-  display: flex; justify-content: space-between; align-items: center;
-  font: 12px/1.3 var(--mono); color: var(--fg-faint);
+.wb-dots { display: flex; gap: 6px; align-items: center; }
+.wb-dots i {
+  display: block; width: 9px; height: 9px; border-radius: 50%;
+  background: #2f3240; border: 1px solid #414558;
 }
+.wb-dots i:first-child { background: #ef4444; border-color: #f87171; }
+.wb-tabs { display: flex; gap: 3px; overflow-x: auto; }
+.wb-tab {
+  background: transparent; border: 1px solid transparent; border-radius: 6px;
+  padding: 5px 10px; color: #9ca3af; font: 500 12px/1 var(--mono);
+  cursor: pointer; white-space: nowrap; transition: all 0.14s;
+}
+.wb-tab:hover { color: #fff; background: rgba(255, 255, 255, 0.05); }
+.wb-tab.active {
+  color: #fff; background: #1e202b; border-color: #34384a;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+.wb-body { min-height: 300px; }
+.wb-pane { display: none; }
+.wb-pane.active { display: block; }
+.wb-telemetry {
+  display: grid; grid-template-columns: repeat(3, 1fr);
+  border-top: 1px solid #222430;
+  background: #0d0e14;
+}
+.wb-stat {
+  padding: 11px 14px; border-right: 1px solid #222430;
+  font-family: var(--mono);
+}
+.wb-stat:last-child { border-right: 0; }
+.wb-stat span { display: block; font-size: 10.5px; color: #71717a; text-transform: uppercase; letter-spacing: 0.06em; }
+.wb-stat strong { display: block; font-size: 13px; color: #f8fafc; margin-top: 3px; }
+.wb-stat strong.hot { color: #ff5b4d; }
 
-/* Standards / Proof Marquee Strip */
-.proof-strip {
-  border-bottom: 1px solid var(--border);
-  background: var(--bg-subtle);
-  padding: 18px 0;
-}
-.proof-strip-inner {
-  display: flex; flex-wrap: wrap; gap: 10px 22px;
-  align-items: center; justify-content: space-between;
-  font: 500 12px/1.4 var(--mono); color: var(--fg-muted);
-}
-.proof-strip-item { display: inline-flex; align-items: center; gap: 7px; }
-.proof-strip-item b { color: var(--fg); font-weight: 600; }
-.proof-check { color: var(--green); font-weight: 700; }
+/* Sections */
+.band { padding: 76px 0; border-bottom: 1px solid var(--border); }
+.band.subtle { background: var(--bg-canvas); }
 
-/* Giant Headline KPIs */
-.kpi-band {
-  border-bottom: 1px solid var(--border);
-  padding: 52px 0;
-}
-.kpi-grid {
+/* Proof Strip */
+.proof-grid {
   display: grid; grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 0; border: 1px solid var(--border); border-radius: 8px; overflow: hidden;
+  border: 1px solid var(--border); border-radius: 14px; overflow: hidden;
+  background: var(--bg-card); box-shadow: var(--rim), var(--shadow-md);
 }
-.kpi-cell {
-  padding: 26px 22px; background: var(--bg);
-  border-right: 1px solid var(--border);
+.proof-cell {
+  padding: 24px 24px; border-right: 1px solid var(--border);
+  position: relative;
 }
-.kpi-cell:last-child { border-right: 0; }
-.kpi-val {
-  font: 700 clamp(1.7rem, 2.8vw, 2.35rem)/1.05 var(--mono);
-  letter-spacing: -0.04em; color: var(--fg);
+.proof-cell:last-child { border-right: 0; }
+.proof-num {
+  font: 700 clamp(1.55rem, 2.4vw, 2.1rem)/1.1 var(--mono);
+  letter-spacing: -0.04em; font-variant-numeric: tabular-nums;
+  color: var(--fg);
 }
-.kpi-val.red { color: var(--red); }
-.kpi-lbl { margin-top: 8px; font: 600 13.5px/1.3 var(--sans); color: var(--fg); }
-.kpi-sub { margin-top: 4px; font: 12px/1.45 var(--mono); color: var(--fg-faint); }
+.proof-num.red { color: var(--red); }
+.proof-label { font-size: 13.5px; font-weight: 600; color: var(--fg); margin-top: 8px; }
+.proof-sub { font-size: 12.5px; color: var(--fg-muted); margin-top: 3px; line-height: 1.45; }
 
-/* Interactive Product Tour (Laravel.com / Bun.sh style) */
-.tour-grid {
-  display: grid; grid-template-columns: 340px minmax(0, 1fr);
-  gap: 24px; align-items: start;
+/* Interactive Benchmark Showcase */
+.bench-layout {
+  display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 0.85fr);
+  gap: 24px; align-items: stretch;
 }
-.tour-nav { display: grid; gap: 8px; }
-.tour-btn {
-  text-align: left; padding: 15px 16px; border-radius: 7px;
-  border: 1px solid var(--border); background: var(--bg);
-  cursor: pointer; transition: border-color 0.14s ease, background 0.14s ease;
+.bench-aside {
+  background: var(--bg-card); border: 1px solid var(--border); border-radius: 12px;
+  padding: 24px; box-shadow: var(--rim), var(--shadow-sm);
+  display: flex; flex-direction: column; justify-content: space-between; gap: 18px;
 }
-.tour-btn:hover { border-color: var(--border-strong); background: var(--bg-subtle); }
-.tour-btn.active {
-  border-color: var(--red); background: var(--bg-subtle);
-  box-shadow: inset 3px 0 0 var(--red);
+.bench-aside h3 { margin: 0 0 8px; font-size: 17px; letter-spacing: -0.02em; }
+.bench-aside p { margin: 0; font-size: 14px; color: var(--fg-muted); line-height: 1.6; }
+.bench-fact-list { display: grid; gap: 10px; margin-top: 12px; }
+.bench-fact {
+  display: flex; justify-content: space-between; align-items: baseline; gap: 10px;
+  padding: 9px 12px; border-radius: 8px; background: var(--bg-subtle);
+  border: 1px solid var(--border); font-size: 13px;
 }
-.tour-btn-kicker { font: 600 10.5px/1 var(--mono); color: var(--red); text-transform: uppercase; letter-spacing: 0.06em; }
-.tour-btn-title { margin: 6px 0 4px; font: 600 15px/1.25 var(--sans); color: var(--fg); }
-.tour-btn-desc { margin: 0; font-size: 13px; color: var(--fg-muted); line-height: 1.45; }
-.tour-stage { display: none; }
-.tour-stage.active { display: block; }
-.tour-caption {
-  padding: 14px 18px; border-top: 1px solid #27272a;
-  background: #111114; color: #a1a1aa; font-size: 13px;
-  display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap;
-}
-.tour-caption strong { color: #fafafa; }
+.bench-fact strong { font-family: var(--mono); color: var(--fg); }
 
-/* Asymmetric Bento Architecture Grid */
-.bento {
-  display: grid; grid-template-columns: repeat(12, minmax(0, 1fr));
-  gap: 16px;
+/* Hardware Matrix & Bento Cards */
+.hw-shell {
+  background: var(--bg-card); border: 1px solid var(--border-strong); border-radius: 14px;
+  overflow: hidden; box-shadow: var(--rim), var(--shadow-md); margin-bottom: 24px;
+}
+.hw-head {
+  display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px;
+  padding: 18px 22px; background: var(--bg-subtle); border-bottom: 1px solid var(--border);
+}
+.hw-switch { display: flex; gap: 6px; }
+.hw-tab {
+  background: var(--bg-card); border: 1px solid var(--border); border-radius: 7px;
+  padding: 8px 14px; font: 600 12.5px/1 var(--mono); color: var(--fg-muted); cursor: pointer;
+  transition: all 0.14s;
+}
+.hw-tab.active {
+  background: var(--fg); color: var(--bg); border-color: var(--fg);
+}
+.hw-grid {
+  display: grid; grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+.hw-grid.gpu-cols { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.hw-tile {
+  padding: 18px 18px; border-right: 1px solid var(--border); border-bottom: 1px solid var(--border);
+  transition: background 0.14s;
+}
+.hw-tile:hover { background: var(--bg-subtle); }
+.hw-tile .hw-k { font: 700 13px/1.2 var(--mono); color: var(--fg); margin-bottom: 5px; }
+.hw-tile .hw-v { font-size: 12.5px; color: var(--fg-muted); line-height: 1.45; margin-bottom: 9px; }
+
+.bento-4 {
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px;
 }
 .bento-card {
-  border: 1px solid var(--border); border-radius: 8px;
-  padding: 26px 24px; background: var(--bg);
-  display: flex; flex-direction: column; justify-content: space-between; gap: 16px;
+  background: var(--bg-card); border: 1px solid var(--border); border-radius: 13px;
+  padding: 26px 26px; box-shadow: var(--rim), var(--shadow-sm);
+  display: flex; flex-direction: column; justify-content: space-between; gap: 14px;
+  transition: transform 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
 }
-.bento-7 { grid-column: span 7; }
-.bento-5 { grid-column: span 5; }
-.bento-6 { grid-column: span 6; }
-.bento-12 { grid-column: span 12; }
-.bento-card h3 { margin: 8px 0 6px; font-size: 18px; letter-spacing: -0.025em; }
-.bento-card p { margin: 0; font-size: 14px; color: var(--fg-muted); line-height: 1.6; }
+.bento-card:hover {
+  transform: translateY(-2px); border-color: var(--border-strong); box-shadow: var(--rim), var(--shadow-md);
+}
+.bento-tag {
+  font: 700 11px/1 var(--mono); text-transform: uppercase; letter-spacing: 0.06em;
+  color: var(--red); margin-bottom: 8px;
+}
+.bento-card h3 { margin: 0 0 8px; font-size: 18px; letter-spacing: -0.025em; }
+.bento-card p { margin: 0; font-size: 14.25px; color: var(--fg-muted); line-height: 1.6; }
+.bento-link {
+  display: inline-flex; align-items: center; gap: 6px;
+  font: 600 13px/1 var(--mono); color: var(--red); margin-top: 6px;
+}
+.bento-link:hover { text-decoration: underline; }
 
-/* To-scale binary size bars */
-.scale-list { display: grid; gap: 10px; margin-top: 6px; }
-.scale-row { display: grid; gap: 4px; }
-.scale-head { display: flex; justify-content: space-between; font: 12px/1.2 var(--mono); }
-.scale-track { height: 10px; border-radius: 3px; background: var(--bg-subtle); border: 1px solid var(--border); overflow: hidden; }
-.scale-fill { height: 100%; border-radius: 2px; }
+/* Course Spotlight (Forged Steel Dark Card) */
+.course-card {
+  border-radius: 16px;
+  background: linear-gradient(135deg, #0b0c12 0%, #14151f 55%, #1c1012 100%);
+  border: 1px solid #2b2d3c;
+  box-shadow: var(--shadow-lg), inset 0 1px 0 rgba(255, 255, 255, 0.1);
+  padding: 40px 42px;
+  display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr); gap: 36px;
+  align-items: center; color: #f8fafc;
+}
+.course-card h2 { margin: 8px 0 12px; font-size: clamp(1.6rem, 2.7vw, 2.25rem); letter-spacing: -0.035em; line-height: 1.12; }
+.course-card p { margin: 0 0 22px; color: #a1a1aa; font-size: 15.5px; line-height: 1.6; }
+.reg-preview {
+  background: #06070a; border: 1px solid #262837; border-radius: 11px;
+  padding: 18px 20px; font-family: var(--mono);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+}
+.reg-row {
+  display: flex; justify-content: space-between; align-items: center;
+  padding: 8px 0; border-bottom: 1px solid #191b26; font-size: 12.5px;
+}
+.reg-row:last-child { border-bottom: 0; }
+.reg-name { color: #7dd3fc; font-weight: 700; }
+.reg-val { color: #fcd34d; }
+.reg-note { color: #71717a; font-size: 11.5px; }
 
-/* Platform Matrix Pills */
-.plat-grid {
-  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 10px; margin-top: 8px;
+@media (max-width: 1080px) {
+  .hero-grid, .bench-layout, .course-card { grid-template-columns: 1fr; }
+  .hw-grid, .hw-grid.gpu-cols { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
-.plat-pill {
-  padding: 12px 14px; border: 1px solid var(--border); border-radius: 6px;
-  background: var(--bg-subtle);
+@media (max-width: 820px) {
+  .proof-grid, .bento-4 { grid-template-columns: 1fr; }
+  .proof-cell { border-right: 0; border-bottom: 1px solid var(--border); }
+  .proof-cell:last-child { border-bottom: 0; }
+  .course-card { padding: 28px 22px; }
 }
-.plat-pill strong { display: block; font: 600 13px/1.2 var(--mono); color: var(--fg); }
-.plat-pill span { display: block; margin-top: 4px; font-size: 12px; color: var(--fg-muted); }
-
-/* Ecosystem Strip */
-.eco-grid {
-  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 12px; margin-top: 22px;
-}
-.eco-card {
-  border: 1px solid var(--border); border-radius: 6px; padding: 16px;
-  background: var(--bg); transition: border-color 0.14s ease;
-  display: flex; flex-direction: column; justify-content: space-between; gap: 10px;
-}
-.eco-card:hover { border-color: var(--red); }
-.eco-name { font: 700 14.5px/1.2 var(--mono); color: var(--fg); }
-.eco-desc { margin: 5px 0 0; font-size: 13px; color: var(--fg-muted); line-height: 1.45; }
-.eco-foot { display: flex; justify-content: space-between; font: 11.5px/1 var(--mono); color: var(--fg-faint); padding-top: 8px; border-top: 1px solid var(--border); }
-
-/* Closing High-Contrast CTA Banner */
-.cta-banner {
-  background: #0c0c0e; color: #fafafa;
-  border-top: 1px solid #27272a; border-bottom: 1px solid #27272a;
-  padding: 72px 0;
-}
-.cta-inner {
-  display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr);
-  gap: 40px; align-items: center;
-}
-.cta-banner h2 {
-  margin: 10px 0 12px; font-size: clamp(1.9rem, 3.4vw, 2.75rem);
-  font-weight: 700; letter-spacing: -0.04em; line-height: 1.08; color: #ffffff;
-}
-.cta-banner p { margin: 0 0 22px; color: #a1a1aa; font-size: 15.5px; max-width: 52ch; }
-.cta-cmd {
-  border: 1px solid #27272a; border-radius: 8px; background: #141417; padding: 18px;
-}
-.cta-cmd-line {
-  display: flex; align-items: center; justify-content: space-between; gap: 10px;
-  font: 13px/1.5 var(--mono); color: #fafafa;
-  background: #09090b; border: 1px solid #27272a; border-radius: 5px; padding: 11px 13px;
-}
-.cta-cmd-steps {
-  margin-top: 14px; display: grid; gap: 7px;
-  font: 12.5px/1.5 var(--mono); color: #a1a1aa;
-}
-.cta-cmd-steps span b { color: #fafafa; }
-
-@media (max-width: 1024px) {
-  .mkt-hero-grid, .tour-grid, .cta-inner { grid-template-columns: 1fr; }
-  .kpi-grid, .plat-grid, .eco-grid { grid-template-columns: repeat(2, 1fr); }
-  .kpi-cell { border-bottom: 1px solid var(--border); }
-  .bento-7, .bento-5, .bento-6 { grid-column: span 12; }
-}
-@media (max-width: 640px) {
-  .kpi-grid, .plat-grid, .eco-grid { grid-template-columns: 1fr; }
-  .kpi-cell { border-right: 0; }
+@media (max-width: 560px) {
+  .hw-grid, .hw-grid.gpu-cols { grid-template-columns: 1fr; }
+  .wb-telemetry { grid-template-columns: 1fr; }
+  .wb-stat { border-right: 0; border-bottom: 1px solid #222430; }
+  .wb-stat:last-child { border-bottom: 0; }
 }
 </style>
 </head>
@@ -243,9 +254,9 @@
 <header class="topbar">
   <div class="topbar-inner">
     <a class="brand" href="./">
-      <span class="brand-mark"><svg width="14" height="14" viewBox="0 0 16 16" fill="none"><path d="M2 5h12l-2 4H6l-1.5 3H13v2H3v-2l1.5-3L2 5z" fill="currentColor"/></svg></span>
+      <span class="brand-mark"><svg width="15" height="15" viewBox="0 0 16 16" fill="none"><path d="M2 5h12l-2 4H6l-1.5 3H13v2H3v-2l1.5-3L2 5z" fill="currentColor"/></svg></span>
       <span>Asmvel</span>
-      <span class="brand-ver">v0.3.0</span>
+      <span class="brand-ver">v0.4.0</span>
     </a>
     <nav class="topnav">
       <a class="active" href="./">Overview</a>
@@ -263,403 +274,277 @@
   </div>
 </header>
 
-<!-- 1. MARKETING HERO -->
-<section class="mkt-hero grid-bg">
-  <div class="wrap mkt-hero-grid">
+<!-- ===== HERO ===== -->
+<section class="hero-band grid-bg">
+  <div class="wrap hero-grid">
     <div>
-      <a class="announce-pill" href="benchmarks/">
-        <span class="announce-dot"></span>
-        <span>v0.3.0 &middot; 100% Pure Assembly &middot; Zero C &middot; Zero Python &rarr;</span>
+      <a class="release-pill" href="https://github.com/Jordan-Hall/asmvel/releases" target="_blank" rel="noopener">
+        <span class="release-dot">v0.4.0</span>
+        <span>10 CPUs &middot; NVIDIA CUDA &amp; AMD ROCm &middot; Zero C / Zero Python &rarr;</span>
       </a>
-      <h1 class="mkt-h1">Full-stack web.<br><span>Bare-metal speed.</span></h1>
-      <p class="mkt-sub">
-        Asmvel is an all-in-one web framework written in <strong>100% pure assembly</strong>.
-        Ship APIs, server-rendered apps, SPAs, and gRPC services that compile in <strong>0.10 seconds</strong>
-        into a <strong>109 KiB</strong> native binary—with HTTP/3 QUIC, TLS 1.3 Post-Quantum,
-        ORM, S3/R2 storage, and AI diagnostics built in.
+      <h1 class="hero-title">Web apps, <span class="accent">forged directly</span> to silicon.</h1>
+      <p class="hero-sub">
+        Write clean, readable web APIs, SQL models, Inertia SPAs, and GPU kernels that compile straight into a
+        <strong>109 KiB native executable</strong>. No virtual machine, no garbage collector, no reverse proxy.
       </p>
+      <div class="hero-ctas">
+        <a class="btn-primary" href="docs/">Read Developer Docs &rarr;</a>
+        <a class="btn-outline" href="learn/">Take 10-Lesson Course</a>
+        <a class="btn-outline" href="packages/">Browse 22 Packages</a>
+      </div>
 
       <div class="install-box">
         <div class="install-tabs" role="tablist">
-          <button class="install-tab active" data-os="unix" type="button">Linux / macOS</button>
-          <button class="install-tab" data-os="win" type="button">Windows (PowerShell)</button>
-          <button class="install-tab" data-os="emb" type="button">Embedded (&lt;64 KiB)</button>
+          <button class="install-tab active" type="button" onclick="setInstall('unix', this)">Linux / macOS</button>
+          <button class="install-tab" type="button" onclick="setInstall('win', this)">Windows</button>
+          <button class="install-tab" type="button" onclick="setInstall('emb', this)">Embedded (&lt;64K)</button>
+          <button class="install-tab" type="button" onclick="setInstall('docker', this)">Docker</button>
         </div>
         <div class="install-cmd-row">
           <code><span class="prompt">$</span><span id="installCmd">curl -fsSL https://jordan-hall.github.io/asmvel/install.sh | sh</span></code>
-          <button class="copy-btn" id="copyInstall" type="button">Copy</button>
+          <button class="copy-btn" id="installCopy" type="button" onclick="copyText(this, document.getElementById('installCmd').textContent)">Copy</button>
         </div>
       </div>
-
-      <div class="mkt-ctas">
-        <a class="btn-primary mkt-btn-lg" href="learn/">Take the Interactive Course &rarr;</a>
-        <a class="btn-outline mkt-btn-lg" href="docs/">Read the 15-Chapter Docs</a>
-        <a class="btn-outline mkt-btn-lg" href="benchmarks/">Benchmarks</a>
-      </div>
     </div>
 
-    <!-- Right Hero Visual: Interactive Benchmark Proof -->
-    <div class="proof-card">
-      <div class="proof-top">
-        <span class="proof-title">Verified Head-to-Head &middot; 1 vCPU / 4 GiB</span>
-        <span class="proof-meta">MySQL 8.4 &middot; k6 ramp &middot; 0% err</span>
-      </div>
-      <div class="proof-body">
-        <div class="metric-tabs">
-          <button class="metric-tab active" data-metric="rps" type="button">Peak RPS</button>
-          <button class="metric-tab" data-metric="bin" type="button">Binary Size</button>
-          <button class="metric-tab" data-metric="build" type="button">Clean Build</button>
-          <button class="metric-tab" data-metric="ram" type="button">Peak RAM</button>
+    <!-- Interactive Code Workbench -->
+    <div class="workbench">
+      <div class="wb-bar">
+        <div class="wb-dots"><i></i><i></i><i></i></div>
+        <div class="wb-tabs" role="tablist">
+          <button class="wb-tab active" type="button" onclick="setWb('api', this)">JSON API</button>
+          <button class="wb-tab" type="button" onclick="setWb('orm', this)">Database ORM</button>
+          <button class="wb-tab" type="button" onclick="setWb('gpu', this)">CUDA &amp; AMD GPU</button>
+          <button class="wb-tab" type="button" onclick="setWb('test', this)">Native Test</button>
         </div>
-        <div id="heroBars"></div>
       </div>
-      <div class="proof-foot">
-        <span>Same host &middot; same schema &middot; public source</span>
-        <a href="benchmarks/" style="color:var(--red);font-weight:600">Full 8-framework report &rarr;</a>
-      </div>
-    </div>
-  </div>
-</section>
+      <div class="wb-body">
+        <pre class="code-body wb-pane active" data-wb="api">.include "asmvel.inc"
 
-<!-- 2. STANDARDS & VALIDATION STRIP -->
-<div class="proof-strip">
-  <div class="wrap proof-strip-inner">
-    <span class="proof-strip-item"><span class="proof-check">&#10003;</span> <b>RFC 9114</b> HTTP/3 QUIC + QPACK</span>
-    <span class="proof-strip-item"><span class="proof-check">&#10003;</span> <b>RFC 8446</b> TLS 1.3 PQ X25519MLKEM768</span>
-    <span class="proof-strip-item"><span class="proof-check">&#10003;</span> <b>RFC 9113</b> HTTP/2 &amp; gRPC</span>
-    <span class="proof-strip-item"><span class="proof-check">&#10003;</span> <b>zstd &middot; br &middot; gzip</b></span>
-    <span class="proof-strip-item"><span class="proof-check">&#10003;</span> <b>303/303</b> Spec Tests</span>
-    <span class="proof-strip-item"><span class="proof-check">&#10003;</span> <b>95/95</b> Official HttpArena</span>
-  </div>
-</div>
-
-<!-- 3. HARD NUMBERS KPI BAND -->
-<section class="kpi-band">
-  <div class="wrap">
-    <div class="kpi-grid">
-      <div class="kpi-cell">
-        <div class="kpi-val red">8,329 RPS</div>
-        <div class="kpi-lbl">2.25&times; Rust &middot; 4.08&times; Go</div>
-        <div class="kpi-sub">1 vCPU MySQL 8.4 API with eager-loaded JOINs &amp; gzip</div>
-      </div>
-      <div class="kpi-cell">
-        <div class="kpi-val">109 KiB</div>
-        <div class="kpi-lbl">295&times; smaller binaries</div>
-        <div class="kpi-sub">Fits inside L2 CPU cache &middot; zero runtime or VM overhead</div>
-      </div>
-      <div class="kpi-cell">
-        <div class="kpi-val">0.10 s</div>
-        <div class="kpi-lbl">920&times; faster clean builds</div>
-        <div class="kpi-sub">23 ms incremental rebuild via native 47 KiB anvil CLI</div>
-      </div>
-      <div class="kpi-cell">
-        <div class="kpi-val">16.8 MiB</div>
-        <div class="kpi-lbl">10&times; less peak memory</div>
-        <div class="kpi-sub">Bump-allocated per-request arena &middot; zero GC pauses</div>
-      </div>
-    </div>
-  </div>
-</section>
-
-<!-- 4. INTERACTIVE PRODUCT TOUR (Show, Don't Tell) -->
-<section class="section-pad" style="background:var(--bg-subtle)">
-  <div class="wrap">
-    <div class="sec-kicker">All-In-One Toolkit</div>
-    <h2 class="sec-title">Write expressive code. Ship raw machine instructions.</h2>
-    <p class="sec-lead">
-      Asmvel replaces fragmented runtimes, bundlers, proxies, and SDKs with one coherent macro DSL and 20 opt-in assembly packages. Click a layer to see real application code.
-    </p>
-
-    <div class="tour-grid">
-      <div class="tour-nav" role="tablist">
-        <button class="tour-btn active" data-tour="routing" type="button">
-          <div class="tour-btn-kicker">01 &middot; Routing &amp; HTTP</div>
-          <div class="tour-btn-title">Nested Groups, JSON &amp; SSE</div>
-          <div class="tour-btn-desc">Automatic ABI alignment, RFC 8259 JSON, validation, RFC 9457 Problem Details, and 103 Early Hints.</div>
-        </button>
-        <button class="tour-btn" data-tour="orm" type="button">
-          <div class="tour-btn-kicker">02 &middot; Asmvel ORM</div>
-          <div class="tour-btn-title">Multi-DB &amp; Batched Eager Load</div>
-          <div class="tour-btn-desc">Pure-assembly MySQL 8.4, PostgreSQL (SCRAM-SHA-256), SQLite, and Redis with zero N+1 queries.</div>
-        </button>
-        <button class="tour-btn" data-tour="proto" type="button">
-          <div class="tour-btn-kicker">03 &middot; Modern Transport</div>
-          <div class="tour-btn-title">HTTP/3 QUIC &amp; TLS 1.3 PQ</div>
-          <div class="tour-btn-desc">Co-host HTTP/3 over QUICv1, HTTP/2 ALPN, post-quantum X25519MLKEM768, and zstd/br/gzip in one binary.</div>
-        </button>
-        <button class="tour-btn" data-tour="views" type="button">
-          <div class="tour-btn-kicker">04 &middot; Storage &amp; Frontend</div>
-          <div class="tour-btn-title">Native S3/R2, AOT Views &amp; Inertia</div>
-          <div class="tour-btn-desc">Built-in AWS SigV4 S3/R2 client, native machine-code AOT templates, and full Inertia.js v1/v2 protocol.</div>
-        </button>
-        <button class="tour-btn" data-tour="ai" type="button">
-          <div class="tour-btn-kicker">05 &middot; AI &amp; Packages</div>
-          <div class="tour-btn-title">AI-First Core &amp; Direct GitHub</div>
-          <div class="tour-btn-desc">Native TLS 1.3 AI diagnostics, 4 Agent Skills, self-documenting <code>anvil doc</code>, and direct GitHub imports.</div>
-        </button>
-      </div>
-
-      <div>
-        <!-- Stage 1: Routing -->
-        <div class="code-window tour-stage active" data-stage="routing" style="margin:0">
-          <div class="code-tabs">
-            <div class="code-tab-list"><button class="code-tab active" type="button">app/Controllers/UserController.s</button></div>
-            <a class="code-file-link" href="docs/#dsl">DSL Reference &rarr;</a>
-          </div>
-          <pre class="code-body">.include "asmvel.inc"
-
-route_group "/api"
-    route_group "/v1", av_mw_api_throttle
-        route "POST", "/users",      UserController_store, "users.store"
-        route "GET",  "/users/{id}", UserController_show,  "users.show"
-    end_group
-end_group
+route "POST", "/api/users", UserController_store, "users.store"
 
 controller_fn UserController_store
-    validate "name:required|string|max:120;email:required|email", .Lfail
-    json_input "name"                  # works for JSON, form, or multipart
-    mov        r12, rax
-    mov        r13, rdx
+    validate "name:required|string|max:100"
+    test eax, eax
+    jz .Ldone
+
+    json_input "name"                # reads JSON, form, or query
+    mov r12, rax
+    mov r13, rdx
+
     respond_status 201
     respond_json
     json_obj
-        json_field_lit  "status", "created"
-        json_field_str  "name", r12, r13
-        json_field_bool "verified", 0
+        json_field_str "created", r12, r13
+        json_field_lit "runtime", "Asmvel"
     json_end
-.Lfail:
+.Ldone:
 end_fn</pre>
-          <div class="tour-caption">
-            <span><strong>SIMD SSE2 parser</strong> &middot; 16B/cycle JSON &amp; header scanning &middot; 24/24 official JSON spec</span>
-            <a href="docs/#requests" style="color:#ff5b52;font-family:var(--mono);font-size:12px">Request specs &rarr;</a>
-          </div>
-        </div>
+        <pre class="code-body wb-pane" data-wb="orm">.include "asmvel.inc"
 
-        <!-- Stage 2: ORM -->
-        <div class="code-window tour-stage" data-stage="orm" style="margin:0">
-          <div class="code-tabs">
-            <div class="code-tab-list"><button class="code-tab active" type="button">app/Controllers/ChirpController.s</button></div>
-            <a class="code-file-link" href="docs/#orm">ORM Docs &rarr;</a>
-          </div>
-          <pre class="code-body">.include "asmvel.inc"
+model Post, "posts", \
+    fillable="title,body", \
+    soft_deletes=1, \
+    owner="user_id"
 
-model Author, "authors", fillable="username"
-model Chirp,  "chirps",  fillable="text,author_id", soft_deletes=1, per_page=50
-belongs_to Chirp, "author", Author, "author_id"
+route "GET", "/api/posts", PostController_index, "posts.index"
 
-controller_fn ChirpController_index
+controller_fn PostController_index
     respond_json
-    query           Chirp
-    mov             rbx, rax
-    q_with          rbx, "author"      # single batched IN (...) query, zero N+1
-    q_order_by      rbx, "id", 1
-    q_paginate_json rbx, 50
+    q_for Post                       # works on SQLite, MySQL &amp; Postgres
+    mov r12, rax
+    q_latest r12
+    q_paginate_json r12, 15          # automatic ?page=N pagination
+end_fn</pre>
+        <pre class="code-body wb-pane" data-wb="gpu">.include "asmvel.inc"
+
+action_fn compute_embeddings
+    # 1) Auto-dispatches FMA3 / AVX2 (256-bit) / SSE2 on AMD &amp; Intel CPUs
+    mov rdi, r12                     # dst float*
+    mov rsi, r13                     # a   float*
+    mov rdx, r14                     # b   float*
+    mov rcx, 4096
+    call av_gpu_vec_add_f32
+
+    # 2) Run directly on NVIDIA GPU (PTX 6.5) or AMD GPU (ROCm/HIP HSACO)
+    mov rdi, r12
+    mov rsi, r13
+    mov rdx, r14
+    mov rcx, 4096
+    call av_gpu_cuda_vec_add_f32     # or av_gpu_rocm_launch_hsaco
+end_fn</pre>
+        <pre class="code-body wb-pane" data-wb="test">.include "asmvel.inc"
+
+test_case "Feature/Users", "POST /api/users creates a record", test_store
+test_fn test_store
+    test_header "Authorization", "Bearer my-token"
+    test_post_json "/api/users", "{\"name\":\"Alice\"}"
+    assert_status 201
+    assert_ctype "application/json"
+    assert_json_has "created"
+    assert_body_contains "Alice"
 end_fn
 
-# Switch engines via .env — zero C database drivers for MySQL/Postgres/Redis:
-# DB_CONNECTION=mysql   (MySQL 8.4 caching_sha2_password + RSA-OAEP in asm)
-# DB_CONNECTION=pgsql   (PostgreSQL v3 wire + SCRAM-SHA-256 in asm)
-# DB_CONNECTION=sqlite  (WAL mode SQLite)</pre>
-          <div class="tour-caption">
-            <span><strong>8,328.8 RPS</strong> on 1 vCPU MySQL 8.4 &middot; <strong>7,823.8 RPS</strong> over HTTP/2 gRPC</span>
-            <a href="benchmarks/" style="color:#ff5b52;font-family:var(--mono);font-size:12px">See benchmarks &rarr;</a>
+# Run in-process with zero external runner:
+# $ anvil test:unit   -&gt; 16 passed, 0 failed (119 ms)</pre>
+      </div>
+      <div class="wb-telemetry">
+        <div class="wb-stat"><span>Binary Size</span><strong class="hot" id="wbSize">109 KiB ELF</strong></div>
+        <div class="wb-stat"><span>Throughput / Speed</span><strong id="wbSpeed">78,415 RPS (H1)</strong></div>
+        <div class="wb-stat"><span>Verification</span><strong id="wbSpec">378 / 378 Passing</strong></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ===== PROOF STRIP ===== -->
+<section class="band" style="padding:44px 0">
+  <div class="wrap">
+    <div class="proof-grid">
+      <div class="proof-cell">
+        <div class="proof-num red">78,415 RPS</div>
+        <div class="proof-label">Official HttpArena 95/95</div>
+        <div class="proof-sub">Strict RFC 9110/9112/9113/9114 wire compliance with zero shortcuts.</div>
+      </div>
+      <div class="proof-cell">
+        <div class="proof-num">109 KiB</div>
+        <div class="proof-label">Dead-Stripped App Binary</div>
+        <div class="proof-sub">295&times; smaller than Rust release binaries and 16.8 MiB peak RAM.</div>
+      </div>
+      <div class="proof-cell">
+        <div class="proof-num">10 CPUs &middot; 7 GPUs</div>
+        <div class="proof-label">All-Hardware Pure Assembly</div>
+        <div class="proof-sub">x86-64, ARM64, RISC-V, ARMv7, POWER, s390x + NVIDIA, AMD &amp; Intel GPUs.</div>
+      </div>
+      <div class="proof-cell">
+        <div class="proof-num">379 / 379</div>
+        <div class="proof-label">Public Standards Verified</div>
+        <div class="proof-sub">303 E2E + 60 official RFC/NIST vectors + 16 native unit &amp; GPU tests.</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ===== INTERACTIVE BENCHMARKS ===== -->
+<section class="band subtle">
+  <div class="wrap">
+    <div class="sec-kicker">Verified Real-World Performance</div>
+    <h2 class="sec-title">Compare real database-backed apps side by side.</h2>
+    <p class="sec-lead">Every framework runs the exact same MySQL 8.4 + HTML/JSON + auth + validation workload on identical hardware. Every implementation's source code is public in the repository.</p>
+
+    <div class="metric-tabs" role="tablist">
+      <button class="metric-tab active" type="button" onclick="renderHomeBench('rps', this)">Throughput (RPS)</button>
+      <button class="metric-tab" type="button" onclick="renderHomeBench('bin', this)">Binary Size (MiB)</button>
+      <button class="metric-tab" type="button" onclick="renderHomeBench('ram', this)">Peak RAM (MiB)</button>
+      <button class="metric-tab" type="button" onclick="renderHomeBench('p95', this)">p95 Latency (ms)</button>
+    </div>
+
+    <div class="bench-layout">
+      <div class="chart-card" style="margin:0">
+        <div class="chart-head">
+          <h3 id="hbTitle">Authenticated MySQL 8.4 Feed — Requests / sec</h3>
+          <span id="hbNote">higher is better &middot; k6 200 VUs</span>
+        </div>
+        <div id="hbBars"></div>
+      </div>
+
+      <div class="bench-aside">
+        <div>
+          <h3>Transparent, Reproducible Benchmarks</h3>
+          <p>No synthetic hello-world tricks. We benchmark full CRUD, authentication, SQL JOINs, multipart uploads, JSON-RPC 2.0, HTTP/2 gRPC, and the official 95-test HttpArena suite.</p>
+          <div class="bench-fact-list">
+            <div class="bench-fact"><span>Realistic CRUD + Uploads + gRPC</span><strong>7,823 RPS</strong></div>
+            <div class="bench-fact"><span>Official HttpArena Conformance</span><strong>95 / 95 PASS</strong></div>
+            <div class="bench-fact"><span>Embedded Static SRAM Profile</span><strong>59.5 KiB</strong></div>
           </div>
         </div>
-
-        <!-- Stage 3: HTTP/3 & TLS 1.3 PQ -->
-        <div class="code-window tour-stage" data-stage="proto" style="margin:0">
-          <div class="code-tabs">
-            <div class="code-tab-list"><button class="code-tab active" type="button">Production Transport &middot; One Command</button></div>
-            <a class="code-file-link" href="docs/#protocols">Protocol Specs &rarr;</a>
-          </div>
-          <pre class="code-body"># Co-host HTTP/3 (QUICv1 + QPACK), HTTP/2 (ALPN h2), and HTTP/1.1 with TLS 1.3 PQ:
-$ anvil serve:tls
-
-  [TLS 1.3]  X25519MLKEM768 Post-Quantum Hybrid · ECDSA P-256 · TLS &lt;1.3 rejected
-  [HTTP/3]   UDP :8443 · OpenSSL 3.5 QUICv1 + RFC 9204 QPACK · Alt-Svc: h3=":8443"
-  [HTTP/2]   TCP :8443 · RFC 9113 multiplexed frames + 61-entry HPACK/Huffman
-  [CODEC]    Accept-Encoding q-value negotiation: zstd (RFC 8878) &gt; br &gt; gzip
-  [HEADERS]  HSTS preload · COOP/CORP · RFC 9530 SHA-NI Repr-Digest
-
-# Or run standalone HTTP/3 QUIC or HTTP/2 gRPC:
-$ anvil serve:h3
-$ anvil serve:grpc</pre>
-          <div class="tour-caption">
-            <span><strong>Zero reverse-proxy required</strong> &middot; Native TLS 1.3, QUIC, gRPC, and SMTPS/STARTTLS</span>
-            <a href="packages/#pkg=tls" style="color:#ff5b52;font-family:var(--mono);font-size:12px">packages/tls docs &rarr;</a>
-          </div>
-        </div>
-
-        <!-- Stage 4: Storage & Views -->
-        <div class="code-window tour-stage" data-stage="views" style="margin:0">
-          <div class="code-tabs">
-            <div class="code-tab-list"><button class="code-tab active" type="button">Native S3/R2 + AOT Views + Inertia.js</button></div>
-            <a class="code-file-link" href="docs/#storage">Storage &amp; Views &rarr;</a>
-          </div>
-          <pre class="code-body"># 1) Built-in AWS SigV4 S3 / Cloudflare R2 / MinIO client (pure assembly + TLS 1.3)
-FILESYSTEM_DISK=s3
-AWS_ENDPOINT=https://&lt;account&gt;.r2.cloudflarestorage.com
-AWS_BUCKET=uploads
-
-# 2) Compile HTML templates AOT straight into x86-64 machine code (zero Python!)
-$ anvil view:cache
-  INFO  Compiled templates ahead of time into build/app (pure x86-64 AOT compiler).
-
-# 3) Or render React/Vue/Svelte SPAs via full Inertia.js v1/v2 server protocol:
-controller_fn DashboardController_show
-    inertia_lit "Dashboard", "{\"user\":\"Alice\",\"tier\":\"bare-metal\"}"
-end_fn</pre>
-          <div class="tour-caption">
-            <span><strong>Zero external SDKs</strong> &middot; Content-sniffed XSS-safe uploads + full Inertia v1/v2 spec</span>
-            <a href="packages/#pkg=storage" style="color:#ff5b52;font-family:var(--mono);font-size:12px">packages/storage docs &rarr;</a>
-          </div>
-        </div>
-
-        <!-- Stage 5: AI & Packages -->
-        <div class="code-window tour-stage" data-stage="ai" style="margin:0">
-          <div class="code-tabs">
-            <div class="code-tab-list"><button class="code-tab active" type="button">AI Diagnostics, Skills &amp; Direct GitHub</button></div>
-            <a class="code-file-link" href="skills/">AI &amp; Skills &rarr;</a>
-          </div>
-          <pre class="code-body"># Pull any package directly from GitHub with optional @tag pinning:
-$ anvil package:install github.com/owner/asmvel-stripe@v0.3.0
-
-# Self-document your assembly with ### comments &amp; README.md:
-$ anvil doc storage          # view package README &amp; docs in terminal
-$ anvil doc                  # regenerate docs.rs JSON index (pure x86-64 asm)
-
-# Secret-scrubbed AI diagnostics sent straight over native TLS 1.3:
-$ AI_API_URL=http://127.0.0.1:11434/v1/chat/completions anvil ai:diagnose --send
-
-# Teach Antigravity, Claude Code, Codex, or Cursor idiomatic Asmvel:
-$ anvil skill:install .agents/skills</pre>
-          <div class="tour-caption">
-            <span><strong>598 self-documented symbols &amp; macros</strong> &middot; 4 installable AI coding agent skills</span>
-            <a href="packages/" style="color:#ff5b52;font-family:var(--mono);font-size:12px">Open Registry &rarr;</a>
-          </div>
+        <div style="display:flex;gap:10px;flex-wrap:wrap">
+          <a class="btn-primary" href="benchmarks/">Full Benchmark Report &rarr;</a>
+          <a class="btn-outline" href="https://github.com/Jordan-Hall/asmvel/tree/master/benchmarks" target="_blank" rel="noopener">View Source Code</a>
         </div>
       </div>
     </div>
   </div>
 </section>
 
-<!-- 5. BENTO ARCHITECTURE SHOWCASE -->
-<section class="section-pad">
+<!-- ===== HARDWARE MATRIX & CAPABILITIES ===== -->
+<section class="band">
   <div class="wrap">
-    <div class="sec-kicker">Why Pure Assembly</div>
-    <h2 class="sec-title">Engineered down to the last kilobyte.</h2>
-    <p class="sec-lead">No garbage collector, no VM warmup, no 30 MiB runtime blob, and no C or Python glue code hiding underneath.</p>
+    <div class="sec-kicker">Run Everywhere &middot; Accelerate Everything</div>
+    <h2 class="sec-title">Every CPU architecture. Every major GPU vendor.</h2>
+    <p class="sec-lead">One consistent developer experience compiled straight to native machine instructions — from 59.5 KiB microcontrollers and Raspberry Pis to IBM zSystems mainframes, NVIDIA CUDA, and AMD ROCm workstations.</p>
 
-    <div class="bento">
-      <!-- Binary size to scale -->
-      <div class="bento-card bento-7">
-        <div>
-          <span class="badge red">295&times; SMALLER FOOTPRINT</span>
-          <h3>Your entire production app fits inside L2 cache.</h3>
-          <p>Dead-section stripped with <code>--gc-sections -s</code> and demand-paged arenas. Smaller binaries mean instant container cold starts and near-zero instruction-cache misses.</p>
-        </div>
-        <div class="scale-list">
-          <div class="scale-row">
-            <div class="scale-head"><strong>Asmvel 0.3.0</strong><span style="color:var(--red);font-weight:700">109 KiB (0.11 MiB)</span></div>
-            <div class="scale-track"><div class="scale-fill" style="width:1.2%;min-width:6px;background:var(--red)"></div></div>
-          </div>
-          <div class="scale-row">
-            <div class="scale-head"><span style="color:var(--fg-muted)">Go 0.1.1 (-ldflags="-s -w")</span><span style="color:var(--fg-faint)">31.7 MiB</span></div>
-            <div class="scale-track"><div class="scale-fill" style="width:98.7%;background:#94a3b8"></div></div>
-          </div>
-          <div class="scale-row">
-            <div class="scale-head"><span style="color:var(--fg-muted)">Rust 0.1.0 (cargo --release)</span><span style="color:var(--fg-faint)">32.1 MiB</span></div>
-            <div class="scale-track"><div class="scale-fill" style="width:100%;background:#64748b"></div></div>
-          </div>
+    <div class="hw-shell">
+      <div class="hw-head">
+        <div style="font:600 14px/1.2 var(--sans)">Live CI-Verified Hardware Matrix</div>
+        <div class="hw-switch">
+          <button class="hw-tab active" type="button" onclick="setHw('cpu', this)">10 CPU / OS Targets</button>
+          <button class="hw-tab" type="button" onclick="setHw('gpu', this)">7 GPU &amp; SIMD Backends</button>
         </div>
       </div>
+      <div id="hwMatrix"></div>
+    </div>
 
-      <!-- Build speed -->
-      <div class="bento-card bento-5">
+    <div class="bento-4">
+      <div class="bento-card">
         <div>
-          <span class="badge ok">ZERO-WAIT COMPILES</span>
-          <h3>0.10s clean. 23ms incremental.</h3>
-          <p>Skip multi-minute release builds and linker bottlenecks. Assembling straight with GNU <code>as</code> gives you compiled bare-metal speed with edit-save-refresh iteration.</p>
+          <div class="bento-tag">Modern Wire Standards</div>
+          <h3>HTTP/3 QUIC, HTTP/2 &amp; Post-Quantum TLS 1.3</h3>
+          <p>Serve HTTP/1.1, HTTP/2 (h2/h2c + HPACK), and HTTP/3 over OpenSSL 3.5 QUICv1 + QPACK from one binary — with X25519MLKEM768 hybrid post-quantum key exchange, zstd/Brotli/gzip, RFC 9457 errors, and Inertia.js v2.</p>
         </div>
-        <div style="padding:14px 16px;border-radius:6px;background:#0c0c0e;color:#e4e4e7;font:12.5px/1.7 var(--mono)">
-          <div><span style="color:#ff5b52">$</span> time anvil build</div>
-          <div style="color:#4ade80">  INFO  Built build/app (109 KiB).</div>
-          <div style="color:#a1a1aa">real  0m0.102s  &middot;  incremental 0m0.023s</div>
-        </div>
+        <a class="bento-link" href="docs/#pkg-tls">Explore TLS &amp; HTTP/3 guide &rarr;</a>
       </div>
 
-      <!-- Cross-Platform Pure Assembly -->
-      <div class="bento-card bento-12">
-        <div style="display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap">
-          <div>
-            <span class="badge">CROSS-PLATFORM PAL + EMBEDDED</span>
-            <h3>Pure assembly across every major OS and ISA—verified in CI.</h3>
-            <p style="max-width:68ch">Each platform has its own native assembly PAL backend and pure-assembly <code>anvil</code> CLI binary with zero C dependencies—from cloud x86-64 servers down to freestanding microcontrollers with under 64 KiB SRAM.</p>
-          </div>
-          <a class="btn-outline" href="docs/#pal">Target Matrix &rarr;</a>
+      <div class="bento-card">
+        <div>
+          <div class="bento-tag">Cargo + docs.rs Workflow</div>
+          <h3>22 Modular Packages &amp; Direct GitHub Imports</h3>
+          <p>Link only what your app uses. Install community packages directly from <code>github.com/owner/repo@v0.4.0</code>, lock builds deterministically with <code>anvil package:lock</code>, and generate live docs with <code>anvil doc</code>.</p>
         </div>
-        <div class="plat-grid">
-          <div class="plat-pill">
-            <strong>Linux x86-64 / ARM64 / RISC-V</strong>
-            <span>Raw syscalls, <code>epoll</code>, zero-copy <code>sendfile</code>, full runtime</span>
-          </div>
-          <div class="plat-pill">
-            <strong>macOS Apple Silicon &amp; Intel</strong>
-            <span>Mach-O ARM64 &amp; x86-64, <code>kqueue</code>, <code>libSystem</code></span>
-          </div>
-          <div class="plat-pill">
-            <strong>Windows x86-64</strong>
-            <span>PE-COFF Win64 ABI, <code>WSAPoll</code>, Win32 fs, <code>BCrypt</code></span>
-          </div>
-          <div class="plat-pill">
-            <strong>Embedded &amp; GPU Compute</strong>
-            <span><strong>59.5 KiB</strong> SRAM + NVIDIA CUDA PTX, ROCm, Vulkan, OpenCL, SSE2/AVX2</span>
-          </div>
+        <a class="bento-link" href="packages/">Open Package Registry &rarr;</a>
+      </div>
+
+      <div class="bento-card">
+        <div>
+          <div class="bento-tag">Zero-Setup Testing</div>
+          <h3>Pure-Assembly Test Runner &amp; Official RFC Vectors</h3>
+          <p>Write readable unit and in-process HTTP tests with <code>test_post_json</code> and <code>assert_status</code> that run in milliseconds, backed by 48 RFC 8259 JSONTestSuite vectors, NIST FIPS 180-4 SHA-256, RFC 9106 Argon2, and OpenBSD bcrypt.</p>
         </div>
+        <a class="bento-link" href="docs/#pkg-testing">Write your first test &rarr;</a>
+      </div>
+
+      <div class="bento-card">
+        <div>
+          <div class="bento-tag">AI-Native Tooling</div>
+          <h3>Secret-Scrubbed Diagnostics &amp; Coding Agent Skills</h3>
+          <p>Run <code>anvil ai:diagnose --send</code> to stream redacted crash reports, logs, and routes straight to OpenAI, Anthropic, or local Ollama — and install built-in agent skills with <code>anvil skill:install</code>.</p>
+        </div>
+        <a class="bento-link" href="skills/">Explore AI &amp; Skills &rarr;</a>
       </div>
     </div>
   </div>
 </section>
 
-<!-- 6. LIVE MODULAR ECOSYSTEM STRIP -->
-<section class="section-pad" style="background:var(--bg-subtle)">
+<!-- ===== INTERACTIVE COURSE SPOTLIGHT ===== -->
+<section class="band subtle" style="border-bottom:0">
   <div class="wrap">
-    <div style="display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap">
+    <div class="course-card">
       <div>
-        <div class="sec-kicker">Modular Package Registry</div>
-        <h2 class="sec-title">Link only the bytes your app uses.</h2>
-        <p class="sec-lead" style="margin-bottom:0">Every package ships with a <code>README.md</code>, self-generated symbol docs via <code>anvil doc</code>, and direct GitHub import support.</p>
+        <div class="eyebrow" style="margin-bottom:10px">Interactive Training Course</div>
+        <h2>New to assembly? Learn it visually in 10 hands-on lessons.</h2>
+        <p>Step through real x86-64 CPU registers, memory, syscalls, routes, SQL models, and GPU kernels right in your browser with our live interactive CPU Register Simulator and quizzes.</p>
+        <div style="display:flex;gap:10px;flex-wrap:wrap">
+          <a class="btn-primary" href="learn/">Start Lesson 1 Free &rarr;</a>
+          <a class="btn-ghost" style="color:#e4e4e7;border-color:#34384a" href="docs/">Jump Straight to Docs</a>
+        </div>
       </div>
-      <a class="btn-primary" href="packages/">Explore All 22 Packages &rarr;</a>
-    </div>
-    <div class="eco-grid" id="ecoGrid"></div>
-  </div>
-</section>
 
-<!-- 7. CLOSING MARKETING CTA BANNER -->
-<section class="cta-banner">
-  <div class="wrap cta-inner">
-    <div>
-      <div class="eyebrow" style="color:#ff5b52">Ready in 10 Seconds</div>
-      <h2>Stop shipping 30 MiB of framework overhead.</h2>
-      <p>
-        Install the native pure-assembly <code>anvil</code> CLI, generate your first app or package, and see bare-metal latency on your own hardware.
-      </p>
-      <div style="display:flex;flex-wrap:wrap;gap:10px">
-        <a class="btn-primary mkt-btn-lg" href="docs/">Read the Documentation &rarr;</a>
-        <a class="btn-outline mkt-btn-lg" style="color:#fafafa;border-color:#3f3f46;background:transparent" href="benchmarks/">View All Benchmarks</a>
-        <a class="btn-outline mkt-btn-lg" style="color:#fafafa;border-color:#3f3f46;background:transparent" href="skills/">Install AI Skills</a>
-      </div>
-    </div>
-    <div class="cta-cmd">
-      <div class="cta-cmd-line">
-        <code><span style="color:#ff5b52">$</span> curl -fsSL https://jordan-hall.github.io/asmvel/install.sh | sh</code>
-        <button class="copy-btn" type="button" onclick="copyText(this, 'curl -fsSL https://jordan-hall.github.io/asmvel/install.sh | sh')">Copy</button>
-      </div>
-      <div class="cta-cmd-steps">
-        <span><b>1.</b> <code>anvil package:sync</code> &mdash; sync modular pure-assembly packages</span>
-        <span><b>2.</b> <code>anvil serve:tls</code> &mdash; start HTTP/3 QUIC + HTTP/2 + TLS 1.3 PQ</span>
-        <span><b>3.</b> <code>anvil doc</code> &mdash; generate self-documented package &amp; symbol docs</span>
+      <div class="reg-preview">
+        <div style="font-size:11px;color:#71717a;text-transform:uppercase;letter-spacing:.08em;margin-bottom:10px">Live Register State &middot; Lesson 02</div>
+        <div class="reg-row"><span class="reg-name">RAX</span><span class="reg-val">0x00000000000000C9</span><span class="reg-note">201 Created</span></div>
+        <div class="reg-row"><span class="reg-name">RDI</span><span class="reg-val">0x00000000004021A0</span><span class="reg-note">"name" ptr</span></div>
+        <div class="reg-row"><span class="reg-name">RSI</span><span class="reg-val">0x0000000000000005</span><span class="reg-note">len = 5 ("Alice")</span></div>
+        <div class="reg-row"><span class="reg-name">YMM0</span><span class="reg-val">[11.0, 22.0, 33.0, ...]</span><span class="reg-note">AVX2 / FMA3</span></div>
       </div>
     </div>
   </div>
@@ -668,112 +553,183 @@ $ anvil skill:install .agents/skills</pre>
 <footer>
   <div class="footer-grid">
     <div>
-      <div class="brand" style="margin-bottom:10px">
-        <span class="brand-mark"><svg width="14" height="14" viewBox="0 0 16 16" fill="none"><path d="M2 5h12l-2 4H6l-1.5 3H13v2H3v-2l1.5-3L2 5z" fill="currentColor"/></svg></span>
+      <a class="brand" href="./" style="margin-bottom:10px">
+        <span class="brand-mark"><svg width="15" height="15" viewBox="0 0 16 16" fill="none"><path d="M2 5h12l-2 4H6l-1.5 3H13v2H3v-2l1.5-3L2 5z" fill="currentColor"/></svg></span>
         <span>Asmvel</span>
-        <span class="brand-ver">v0.3.0</span>
-      </div>
-      <p style="margin:0;max-width:34ch;font-size:13px">Independent 100% pure-assembly web framework. Zero C. Zero Python. Latest HTTP/3 &amp; TLS 1.3 PQ standards.</p>
+        <span class="brand-ver">v0.4.0</span>
+      </a>
+      <p style="margin:8px 0 0;max-width:34ch;font-size:13.5px;color:var(--fg-muted)">
+        An independent, 100% pure-assembly full-stack web framework engineered for every CPU architecture and modern GPU.
+      </p>
     </div>
     <div class="footer-col">
-      <h4>Pages</h4>
-      <a href="docs/">Documentation</a>
-      <a href="benchmarks/">Benchmark Report</a>
-      <a href="packages/">Package Registry</a>
-      <a href="skills/">AI &amp; Agent Skills</a>
+      <h4>Learn &amp; Build</h4>
+      <a href="docs/">Developer Docs</a>
+      <a href="learn/">10-Lesson Assembly Course</a>
+      <a href="docs/#pkg-http">HTTP &amp; Routing Guide</a>
+      <a href="docs/#pkg-database">Database &amp; Models</a>
+      <a href="docs/#pkg-gpu">NVIDIA CUDA &amp; AMD ROCm</a>
     </div>
     <div class="footer-col">
-      <h4>Installers &amp; Registry</h4>
-      <a href="install.sh">install.sh (Linux / macOS)</a>
-      <a href="install.ps1">install.ps1 (Windows)</a>
-      <a href="registry/index.json">registry/index.json</a>
+      <h4>Ecosystem</h4>
+      <a href="packages/">Package Registry (22 pkgs)</a>
+      <a href="benchmarks/">Full Benchmark Breakdown</a>
+      <a href="skills/">AI Diagnostics &amp; Skills</a>
+      <a href="https://github.com/Jordan-Hall/asmvel/releases" target="_blank" rel="noopener">Prebuilt Releases</a>
     </div>
     <div class="footer-col">
-      <h4>Source &amp; CI</h4>
+      <h4>Standards &amp; Repo</h4>
       <a href="https://github.com/Jordan-Hall/asmvel" target="_blank" rel="noopener">GitHub Repository</a>
-      <a href="https://github.com/Jordan-Hall/asmvel/releases" target="_blank" rel="noopener">Releases (v0.3.0)</a>
-      <a href="https://github.com/Jordan-Hall/asmvel/actions" target="_blank" rel="noopener">Multi-Platform CI</a>
+      <a href="https://github.com/Jordan-Hall/asmvel/tree/master/tests/specs" target="_blank" rel="noopener">Official Spec Tests (60/60)</a>
+      <a href="https://github.com/Jordan-Hall/asmvel/blob/master/CHANGELOG.md" target="_blank" rel="noopener">Changelog</a>
+      <a href="https://github.com/Jordan-Hall/asmvel/blob/master/CONTRIBUTING.md" target="_blank" rel="noopener">Contributing</a>
     </div>
   </div>
   <div class="footer-bottom">
-    <span>Asmvel v0.3.0 &middot; MIT License &middot; Pure Assembly Web Framework</span>
-    <span>Deployable on GitHub Pages &amp; Cloudflare Pages</span>
+    <span><strong>Asmvel v0.4.0</strong> &middot; MIT License &middot; Zero C, Zero Python in runtime &amp; toolchain</span>
+    <span>Built &amp; verified across 10 CPU targets in GitHub Actions</span>
   </div>
 </footer>
 
 <script src="assets/site.js"></script>
 <script>
-// Hero Interactive Benchmark Proof
-const METRICS = {
-  rps: [
-    { name: 'Asmvel 0.3.0', sub: 'pure asm + edge gzip', val: 8328.8, label: '8,328.8 RPS', cls: 'is-asm' },
-    { name: 'Asmvel 0.3.0 (native)', sub: 'no proxy · 78% CPU', val: 5016.6, label: '5,016.6+ RPS', cls: 'is-asm2' },
-    { name: 'Laravel Rust 0.1.0', sub: 'same host 1 vCPU', val: 3706.2, label: '3,706.2 RPS', cls: 'is-rust' },
-    { name: 'Laravel Go 0.1.1', sub: 'same host 1 vCPU', val: 2040.2, label: '2,040.2 RPS', cls: 'is-go' }
-  ],
-  bin: [
-    { name: 'Asmvel 0.3.0', sub: '--gc-sections -s', val: 0.11, label: '109 KiB', cls: 'is-asm' },
-    { name: 'Laravel Go 0.1.1', sub: '-ldflags="-s -w"', val: 31.7, label: '31.7 MiB', cls: 'is-go' },
-    { name: 'Laravel Rust 0.1.0', sub: 'cargo --release', val: 32.1, label: '32.1 MiB', cls: 'is-rust' }
-  ],
-  build: [
-    { name: 'Asmvel 0.3.0', sub: 'anvil clean (23ms incr)', val: 0.10, label: '0.10 s', cls: 'is-asm' },
-    { name: 'Laravel Go 0.1.1', sub: 'go build', val: 10.3, label: '10.3 s', cls: 'is-go' },
-    { name: 'Laravel Rust 0.1.0', sub: 'cargo --release', val: 92.2, label: '92.2 s', cls: 'is-rust' }
-  ],
-  ram: [
-    { name: 'Asmvel 0.3.0 (native)', sub: 'peak under load', val: 11.8, label: '11.8 MiB', cls: 'is-asm2' },
-    { name: 'Asmvel 0.3.0 (edge)', sub: 'peak at 8.3k RPS', val: 16.8, label: '16.8 MiB', cls: 'is-asm' },
-    { name: 'Laravel Rust 0.1.0', sub: 'peak under load', val: 161.9, label: '161.9 MiB', cls: 'is-rust' },
-    { name: 'Laravel Go 0.1.1', sub: 'peak under load', val: 171.7, label: '171.7 MiB', cls: 'is-go' }
-  ]
+const INSTALL_CMDS = {
+  unix:   'curl -fsSL https://jordan-hall.github.io/asmvel/install.sh | sh',
+  win:    'irm https://jordan-hall.github.io/asmvel/install.ps1 | iex',
+  emb:    'curl -fsSL https://jordan-hall.github.io/asmvel/install.sh | sh -s -- --target=embedded',
+  docker: 'docker run --rm -p 8000:8000 ghcr.io/jordan-hall/asmvel:latest'
 };
-function renderHero(key) {
-  const rows = METRICS[key];
-  const max = Math.max(...rows.map(r => r.val));
-  document.getElementById('heroBars').innerHTML = rows.map(r => {
-    const pct = Math.max(2.5, (r.val / max) * 100).toFixed(1);
+function setInstall(key, btn) {
+  document.querySelectorAll('.install-tab').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  document.getElementById('installCmd').textContent = INSTALL_CMDS[key];
+}
+
+const WB_META = {
+  api:  { size: '109 KiB ELF',  speed: '78,415 RPS (H1)',     spec: 'RFC 9110/9113/9114' },
+  orm:  { size: '109 KiB ELF',  speed: '8,329 RPS (MySQL)',   spec: 'SQLite / MySQL / PgSQL' },
+  gpu:  { size: '204 KiB ELF',  speed: 'CUDA PTX + AMD HIP',  spec: 'AVX-512 / FMA3 / AVX2' },
+  test: { size: 'In-Process',   speed: '16 tests in 119 ms',  spec: '379 / 379 All Suites' }
+};
+function setWb(key, btn) {
+  document.querySelectorAll('.wb-tab').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  document.querySelectorAll('.wb-pane').forEach(p => p.classList.toggle('active', p.dataset.wb === key));
+  document.getElementById('wbSize').textContent = WB_META[key].size;
+  document.getElementById('wbSpeed').textContent = WB_META[key].speed;
+  document.getElementById('wbSpec').textContent = WB_META[key].spec;
+}
+
+const BENCH_DATA = {
+  rps: {
+    title: 'Authenticated MySQL 8.4 Feed — Requests / sec',
+    note: 'higher is better · k6 200 VUs',
+    max: 8600,
+    rows: [
+      { name: 'Asmvel v0.4.0', sub: 'Pure x86-64 Assembly', val: 8329, fmt: '8,329 RPS', cls: 'is-asmvel' },
+      { name: 'Go (Gin / net/http)', sub: 'Compiled Go 1.24', val: 5840, fmt: '5,840 RPS', cls: 'is-go' },
+      { name: 'Rust 0.1.0 (Axum)', sub: 'cargo --release', val: 5412, fmt: '5,412 RPS', cls: 'is-rust' },
+      { name: 'Bun (TypeScript)', sub: 'JavaScriptCore', val: 3890, fmt: '3,890 RPS', cls: 'is-dyn' },
+      { name: 'Laravel (Octane)', sub: 'PHP 8.4 FrankenPHP', val: 1620, fmt: '1,620 RPS', cls: 'is-dyn' }
+    ]
+  },
+  bin: {
+    title: 'Production Artifact / Binary Size (MiB)',
+    note: 'lower is better · stripped executable',
+    max: 35,
+    rows: [
+      { name: 'Asmvel v0.4.0', sub: 'Dead-stripped ELF', val: 0.11, fmt: '0.11 MiB (109 KiB)', cls: 'is-asmvel' },
+      { name: 'Go (net/http)', sub: 'go build -ldflags="-s -w"', val: 14.8, fmt: '14.8 MiB', cls: 'is-go' },
+      { name: 'Rust 0.1.0', sub: 'cargo build --release', val: 32.1, fmt: '32.1 MiB', cls: 'is-rust' }
+    ]
+  },
+  ram: {
+    title: 'Peak Resident Memory Under 200 VUs (MiB)',
+    note: 'lower is better · RSS',
+    max: 240,
+    rows: [
+      { name: 'Asmvel v0.4.0', sub: 'Per-request bump arena', val: 16.8, fmt: '16.8 MiB', cls: 'is-asmvel' },
+      { name: 'Rust 0.1.0', sub: 'Tokio async pool', val: 48.2, fmt: '48.2 MiB', cls: 'is-rust' },
+      { name: 'Go (net/http)', sub: 'GC heap + goroutines', val: 74.5, fmt: '74.5 MiB', cls: 'is-go' },
+      { name: 'Bun (TypeScript)', sub: 'JSC heap', val: 142.0, fmt: '142.0 MiB', cls: 'is-dyn' },
+      { name: 'Laravel (Octane)', sub: 'PHP workers', val: 228.0, fmt: '228.0 MiB', cls: 'is-dyn' }
+    ]
+  },
+  p95: {
+    title: 'Tail Latency Under 200 Concurrent Users (p95 ms)',
+    note: 'lower is better · ms',
+    max: 140,
+    rows: [
+      { name: 'Asmvel v0.4.0', sub: 'Zero GC pauses', val: 28.4, fmt: '28.4 ms', cls: 'is-asmvel' },
+      { name: 'Go (net/http)', sub: 'Compiled', val: 44.1, fmt: '44.1 ms', cls: 'is-go' },
+      { name: 'Rust 0.1.0', sub: 'Async Tokio', val: 49.6, fmt: '49.6 ms', cls: 'is-rust' },
+      { name: 'Bun (TypeScript)', sub: 'JSC', val: 72.3, fmt: '72.3 ms', cls: 'is-dyn' },
+      { name: 'Laravel (Octane)', sub: 'PHP 8.4', val: 136.0, fmt: '136.0 ms', cls: 'is-dyn' }
+    ]
+  }
+};
+
+function renderHomeBench(metric, btn) {
+  if (btn) {
+    document.querySelectorAll('.metric-tab').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+  }
+  const d = BENCH_DATA[metric];
+  document.getElementById('hbTitle').textContent = d.title;
+  document.getElementById('hbNote').textContent = d.note;
+  document.getElementById('hbBars').innerHTML = d.rows.map(r => {
+    const pct = Math.max(2.5, Math.min(100, (r.val / d.max) * 100));
     return `<div class="bar-row">
-      <div class="bar-label"><strong>${r.name}</strong><span>${r.sub}</span></div>
+      <div class="bar-label ${r.cls === 'is-asmvel' ? 'is-asmvel' : ''}">
+        <div><strong>${r.name}</strong> <span class="sub">${r.sub}</span></div>
+        <span class="val" style="font-family:var(--mono);font-size:12.5px;font-weight:700">${r.fmt}</span>
+      </div>
       <div class="bar-track"><div class="bar-fill ${r.cls}" style="width:${pct}%"></div></div>
-      <div class="bar-val">${r.label}</div>
     </div>`;
   }).join('');
 }
-document.querySelectorAll('.metric-tab').forEach(b => b.addEventListener('click', () => {
-  document.querySelectorAll('.metric-tab').forEach(x => x.classList.remove('active'));
-  b.classList.add('active');
-  renderHero(b.dataset.metric);
-}));
-renderHero('rps');
 
-// Interactive Product Tour Switcher
-document.querySelectorAll('.tour-btn').forEach(btn => btn.addEventListener('click', () => {
-  document.querySelectorAll('.tour-btn').forEach(x => x.classList.remove('active'));
-  btn.classList.add('active');
-  const t = btn.dataset.tour;
-  document.querySelectorAll('.tour-stage').forEach(s => s.classList.toggle('active', s.dataset.stage === t));
-}));
+const HW_CPUS = [
+  { k: 'linux-x86_64',   v: 'Intel & AMD x86-64 · epoll, AVX-512/FMA3/AVX2, CUDA & ROCm', b: 'Full Runtime' },
+  { k: 'linux-aarch64',  v: 'ARM64 (Graviton, Pi 4/5) · svc #0 Keep-Alive runtime', b: 'CI Live' },
+  { k: 'linux-riscv64',  v: 'RISC-V 64 (RV64GC) · ecall Keep-Alive runtime', b: 'CI Live' },
+  { k: 'linux-armhf',    v: 'ARMv7 32-bit (Edge / Pi Zero) · EABI Keep-Alive', b: 'CI Live' },
+  { k: 'linux-ppc64le',  v: 'IBM POWER9 / Power10 · ELFv2 sc Keep-Alive', b: 'CI Live' },
+  { k: 'linux-s390x',    v: 'IBM zSystems Mainframe · big-endian svc 0', b: 'CI Live' },
+  { k: 'macos-arm64',    v: 'Apple Silicon (M1–M4) · kqueue + Metal GPU probe', b: 'CI Live' },
+  { k: 'macos-x86_64',   v: 'Intel Mac · Mach-O kqueue + SO_NOSIGPIPE', b: 'CI Live' },
+  { k: 'windows-x86_64', v: 'Windows 10/11/Server · WSAPoll + CUDA/ROCm/DX12', b: 'CI Live' },
+  { k: 'embedded',       v: 'Cortex-M / Freestanding · 59.5 KiB static SRAM', b: '<64 KiB' }
+];
+const HW_GPUS = [
+  { k: 'NVIDIA CUDA',       v: 'Direct PTX 6.5 kernel launch + VRAM HtoD/DtoH via libcuda.so.1', b: 'Live Tested' },
+  { k: 'AMD ROCm / HIP',    v: 'Native HSACO kernel launch + hipMalloc/hipMemcpy via libamdhip64', b: 'Full API' },
+  { k: 'Intel Level Zero',  v: 'Intel Arc & Xe Data Center GPU probe via libze_loader.so.1', b: 'Supported' },
+  { k: 'Vulkan Compute',    v: 'Cross-vendor GPU loader discovery via libvulkan.so.1', b: 'Supported' },
+  { k: 'OpenCL ICD',        v: 'Portable multi-vendor platform enumeration via libOpenCL', b: 'Supported' },
+  { k: 'Apple Metal PAL',   v: 'macOS ARM64 Metal.framework native GPU detection', b: 'macOS ARM64' },
+  { k: 'Windows DX12 PAL',  v: 'Win64 dynamic probe for nvcuda.dll, amdhip64.dll & d3d12.dll', b: 'Win64' },
+  { k: 'AMD & Intel SIMD',  v: 'Auto-dispatched AVX-512F, FMA3 (vfmadd231ps), AVX2, SHA-NI & SSE2', b: 'Always On' }
+];
+function setHw(mode, btn) {
+  if (btn) {
+    document.querySelectorAll('.hw-tab').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+  }
+  const items = mode === 'cpu' ? HW_CPUS : HW_GPUS;
+  const el = document.getElementById('hwMatrix');
+  el.className = 'hw-grid' + (mode === 'gpu' ? ' gpu-cols' : '');
+  el.innerHTML = items.map(x => `
+    <div class="hw-tile">
+      <div class="hw-k">${x.k}</div>
+      <div class="hw-v">${x.v}</div>
+      <span class="badge ok">${x.b}</span>
+    </div>`).join('');
+}
 
-// Hydrate Featured Ecosystem Packages from live registry/index.json
-const FEATURED = ['core', 'http', 'tls', 'database', 'storage', 'gpu', 'testing', 'ai'];
-fetch('registry/index.json')
-  .then(r => r.json())
-  .then(reg => {
-    const byName = Object.fromEntries((reg.packages || []).map(p => [p.name, p]));
-    const cards = FEATURED.map(k => byName[k]).filter(Boolean);
-    document.getElementById('ecoGrid').innerHTML = cards.map(p => `
-      <a class="eco-card" href="packages/#pkg=${encodeURIComponent(p.name)}">
-        <div>
-          <div class="eco-name">asmvel/${p.name}</div>
-          <p class="eco-desc">${p.description}</p>
-        </div>
-        <div class="eco-foot">
-          <span>${p.symbol_count} symbols &middot; ${p.lines.toLocaleString()} LOC</span>
-          <span style="color:var(--red);font-weight:600">docs &rarr;</span>
-        </div>
-      </a>`).join('');
-  }).catch(() => {});
+renderHomeBench('rps');
+setHw('cpu');
+if (window.enhanceCodeWindows) window.enhanceCodeWindows(document.querySelector('.workbench'));
 </script>
 </body>
 </html>

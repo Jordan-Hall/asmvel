@@ -1,13 +1,13 @@
 {
   "name": "pal",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "category": "Core & PAL",
   "description": "Cross-platform Platform Abstraction Layer (Linux x86-64/ARM64/RISC-V, macOS, Windows, Embedded)",
   "readme": "# `asmvel/pal`\n\nPlatform Abstraction Layer — lets your Asmvel app run natively across **10 CPU & OS targets** (x86-64, ARM64, RISC-V 64, ARMv7 32-bit, IBM POWER, IBM zSystems, macOS, Windows, and bare-metal Embedded `<64 KiB` SRAM).\n\n## Install\n\nIncluded automatically in every Asmvel project:\n\n```bash\nanvil package:add pal\n```\n\n## See All Supported Platforms\n\n```bash\nanvil target:list\n```\n\n| Target | CPU Architecture | OS / I/O Engine |\n|---|---|---|\n| `linux-x86_64` | Intel / AMD x86-64 (AVX2/SSE2) | Linux `epoll` + raw syscalls |\n| `linux-aarch64` | ARM64 (AWS Graviton, Raspberry Pi 4/5) | Linux `epoll` + `svc #0` |\n| `linux-riscv64` | RISC-V 64 (RV64GC) | Linux `epoll` + `ecall` |\n| `linux-armhf` | ARMv7 32-bit (Raspberry Pi Zero/2/3) | Linux `svc #0` |\n| `linux-ppc64le` | IBM POWER9 / Power10 | Linux `sc` syscalls |\n| `linux-s390x` | IBM zSystems / LinuxONE | Linux `svc 0` (big-endian) |\n| `macos-arm64` | Apple Silicon (M1/M2/M3/M4) | macOS `kqueue` + Metal GPU probe |\n| `macos-x86_64` | Intel Mac | macOS `kqueue` |\n| `windows-x86_64` | Windows 10/11 / Server | Winsock2 `WSAPoll` + CUDA/DX12 probe |\n| `embedded` | ARM Cortex-M / bare-metal MCU | Freestanding weak HAL (`<64 KiB` SRAM) |\n\n## Quick Start: Measure Elapsed Time & Generate Secure Random Bytes\n\n```asm\n.include \"asmvel.inc\"\n\naction_fn measure_work\n    call av_pal_clock_ns             # rax = current monotonic nanoseconds\n    mov r12, rax\n\n    # Generate 32 cryptographically secure random bytes (OS CSPRNG)\n    sub rsp, 32\n    mov rdi, rsp\n    mov esi, 32\n    call av_pal_random\n    add rsp, 32\n\n    call av_pal_clock_ns\n    sub rax, r12                     # rax = elapsed nanoseconds\nend_fn\n```\n\n## Building for Another Platform\n\n```bash\nASMVEL_TARGET=linux-aarch64 anvil build\nASMVEL_TARGET=macos-arm64   anvil build\nASMVEL_TARGET=windows-x86_64 anvil build\n```\n",
   "depends": [],
   "libs": [],
   "files": ["pal.inc", "targets/embedded/pal.s", "targets/embedded/runtime.s", "targets/linux-aarch64/pal.s", "targets/linux-aarch64/runtime.s", "targets/linux-armhf/pal.s", "targets/linux-armhf/runtime.s", "targets/linux-ppc64le/pal.s", "targets/linux-ppc64le/runtime.s", "targets/linux-riscv64/pal.s", "targets/linux-riscv64/runtime.s", "targets/linux-s390x/pal.s", "targets/linux-s390x/runtime.s", "targets/linux-x86_64/pal.s", "targets/macos-arm64/pal.s", "targets/macos-arm64/runtime.s", "targets/macos-x86_64/pal.s", "targets/macos-x86_64/runtime.s", "targets/windows-x86_64/pal.s", "targets/windows-x86_64/runtime.s"],
-  "lines": 3222,
+  "lines": 3239,
   "symbol_count": 130,
   "macro_count": 0,
   "command_count": 0,
@@ -78,7 +78,7 @@
     {"name": "av_pal_close", "doc": "av_pal_close(r2=fd) -> r2", "file": "packages/pal/targets/linux-s390x/pal.s", "line": 31},
     {"name": "av_pal_random", "doc": "av_pal_random(r2=buf, r3=len) -> r2", "file": "packages/pal/targets/linux-s390x/pal.s", "line": 38},
     {"name": "av_pal_clock_ns", "doc": "av_pal_clock_ns() -> r2 = monotonic ns", "file": "packages/pal/targets/linux-s390x/pal.s", "line": 46},
-    {"name": "main", "doc": "", "file": "packages/pal/targets/linux-s390x/runtime.s", "line": 58},
+    {"name": "main", "doc": "", "file": "packages/pal/targets/linux-s390x/runtime.s", "line": 68},
     {"name": "av_pal_target_name", "doc": "", "file": "packages/pal/targets/linux-x86_64/pal.s", "line": 12},
     {"name": "av_pal_read", "doc": "av_pal_read(rdi=fd, rsi=buf, rdx=len) -> rax", "file": "packages/pal/targets/linux-x86_64/pal.s", "line": 18},
     {"name": "av_pal_write", "doc": "av_pal_write(rdi=fd, rsi=buf, rdx=len) -> rax", "file": "packages/pal/targets/linux-x86_64/pal.s", "line": 25},
@@ -143,7 +143,7 @@
     {"name": "av_pal_rename", "doc": "av_pal_rename(rcx=oldpath, rdx=newpath) -> eax", "file": "packages/pal/targets/windows-x86_64/pal.s", "line": 143},
     {"name": "av_pal_clock_ns", "doc": "av_pal_clock_ns() -> rax = monotonic nanoseconds (GetTickCount64 * 1e6)", "file": "packages/pal/targets/windows-x86_64/pal.s", "line": 151},
     {"name": "av_pal_poll_wait", "doc": "av_pal_poll_wait(rcx=WSAPOLLFD*, edx=nfds, r8d=timeout_ms) -> eax", "file": "packages/pal/targets/windows-x86_64/pal.s", "line": 160},
-    {"name": "av_pal_gpu_probe", "doc": "av_pal_gpu_probe() -> eax: 1=NVIDIA CUDA (nvcuda.dll), 6=DirectX 12/DirectML (d3d12.dll), 0=CPU SIMD", "file": "packages/pal/targets/windows-x86_64/pal.s", "line": 168},
+    {"name": "av_pal_gpu_probe", "doc": "av_pal_gpu_probe() -> eax: 1=NVIDIA CUDA, 2=AMD ROCm/HIP, 6=DirectX 12/DirectML, 0=CPU SIMD", "file": "packages/pal/targets/windows-x86_64/pal.s", "line": 168},
     {"name": "main", "doc": "", "file": "packages/pal/targets/windows-x86_64/runtime.s", "line": 80}
   ],
   "macros": [
