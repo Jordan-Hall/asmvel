@@ -60,10 +60,11 @@ PY
 cleanup
 docker network create "$NET" >/dev/null
 
-# 1) Start dedicated MySQL 8.4 database container
-echo "[1/4] Starting MySQL 8.4 container..."
+# 1) Start dedicated MySQL 8.4 database container (capped to host cores if <4)
+MYSQL_CPUS=$(( CPU_CORES < 4 ? CPU_CORES : 4 ))
+echo "[1/4] Starting MySQL 8.4 container (--cpus=${MYSQL_CPUS} --memory=4g)..."
 docker run -d --name bench-mysql --network "$NET" \
-  --cpus=2 --memory=3g \
+  --cpus="$MYSQL_CPUS" --memory=4g \
   -e MYSQL_ROOT_PASSWORD=benchpass \
   -e MYSQL_DATABASE=chirper \
   mysql:8.4 \
@@ -316,7 +317,7 @@ if [ "$SUITES" = "all" ] || echo ",$SUITES," | grep -q ",realistic,"; then
   SPID=$!
   docker run --rm --network "$NET" \
     -v "$ROOT/benchmarks/scripts:/scripts:ro" -v "$OUT_DIR:/out" \
-    -e BASE_URL="http://bench-app:8000" -e START_RPS=100 -e END_RPS=3000 -e DURATION="${BENCH_REALISTIC_DURATION:-20s}" \
+    -e BASE_URL="http://bench-app:8000" -e START_RPS=200 -e END_RPS=6000 -e DURATION="${BENCH_REALISTIC_DURATION:-30s}" \
     grafana/k6:latest run --out "json=/out/k6-realistic-rest.json.gz" /scripts/k6-realistic.js \
     > "$OUT_DIR/k6-realistic-rest.log" 2>&1 || true
   kill "$SPID" >/dev/null 2>&1 || true; wait "$SPID" >/dev/null 2>&1 || true

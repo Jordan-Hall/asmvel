@@ -6,7 +6,8 @@ WORKDIR /src
 COPY packages ./packages
 COPY tools ./tools
 COPY benchmarks/chirper ./benchmarks/chirper
-RUN for f in tools/anvil/*.s; do as -I tools/anvil --fatal-warnings "$f" -o "/tmp/$(basename "$f").o"; done \
+RUN rm -rf /src/benchmarks/chirper/build \
+    && for f in tools/anvil/*.s; do as -I tools/anvil --fatal-warnings "$f" -o "/tmp/$(basename "$f").o"; done \
     && gcc -no-pie -o /src/anvil /tmp/*.o \
     && cd /src/benchmarks/chirper && /src/anvil build \
     && strip /src/benchmarks/chirper/build/app

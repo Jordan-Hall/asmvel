@@ -1,4 +1,4 @@
-FROM debian:bookworm-slim AS builder
+FROM debian:trixie-slim AS builder
 RUN apt-get update && apt-get install -y --no-install-recommends \
         binutils gcc libc6-dev libsqlite3-dev zlib1g-dev libssl-dev \
     && rm -rf /var/lib/apt/lists/*
@@ -6,14 +6,15 @@ WORKDIR /src
 COPY packages ./packages
 COPY tools ./tools
 COPY benchmarks/http-arena ./benchmarks/http-arena
-RUN for f in tools/anvil/*.s; do as -I tools/anvil --fatal-warnings "$f" -o "/tmp/$(basename "$f").o"; done \
+RUN rm -rf /src/benchmarks/http-arena/build \
+    && for f in tools/anvil/*.s; do as -I tools/anvil --fatal-warnings "$f" -o "/tmp/$(basename "$f").o"; done \
     && gcc -no-pie -o /src/anvil /tmp/*.o \
     && cd /src/benchmarks/http-arena && /src/anvil build \
     && strip /src/benchmarks/http-arena/build/app
 
-FROM debian:bookworm-slim
+FROM debian:trixie-slim
 RUN apt-get update && apt-get install -y --no-install-recommends \
-        libsqlite3-0 zlib1g libssl3 \
+        libsqlite3-0 zlib1g libssl3t64 \
     && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 COPY --from=builder /src/benchmarks/http-arena/build/app /app/app
