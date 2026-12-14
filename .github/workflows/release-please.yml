@@ -25,21 +25,34 @@ jobs:
           config-file: release-please-config.json
           manifest-file: .release-please-manifest.json
           target-branch: master
-      - name: Extract Release PR metadata (when open/updated)
+      - name: Extract Release PR metadata (when open/updated, including base updates)
         id: pr_meta
         env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
           PR_JSON: ${{ steps.release.outputs.pr }}
+          RELEASE_CREATED: ${{ steps.release.outputs.release_created }}
         run: |
           python3 - <<'PY' >> "$GITHUB_OUTPUT"
-          import json, os
+          import json, os, subprocess
           raw = os.environ.get("PR_JSON", "").strip()
+          pr_num, pr_branch = "", ""
           if raw.startswith("{"):
               pr = json.loads(raw)
-              print(f"pr_number={pr.get('number', '')}")
-              print(f"pr_branch={pr.get('headBranchName', 'release-please--branches--master')}")
-          else:
-              print("pr_number=")
-              print("pr_branch=")
+              pr_num = str(pr.get("number", ""))
+              pr_branch = pr.get("headBranchName", "release-please--branches--master")
+          elif os.environ.get("RELEASE_CREATED") != "true":
+              out = subprocess.check_output([
+                  "gh", "pr", "list", "--repo", os.environ["REPO"],
+                  "--head", "release-please--branches--master", "--state", "open",
+                  "--json", "number,headRefName"
+              ], text=True)
+              items = json.loads(out or "[]")
+              if items:
+                  pr_num = str(items[0].get("number", ""))
+                  pr_branch = items[0].get("headRefName", "release-please--branches--master")
+          print(f"pr_number={pr_num}")
+          print(f"pr_branch={pr_branch}")
           PY
 
   # Runs full multi-framework benchmarks BEFORE a Release Please PR is merged:
@@ -62,10 +75,14 @@ jobs:
         with:
           ref: ${{ needs.release-please.outputs.pr_branch }}
           fetch-depth: 0
-      - name: Snapshot master baseline results.json
+      - name: Sync with latest master base & snapshot baseline results.json
         run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git fetch origin master
           git show origin/master:docs/benchmarks/results.json > /tmp/baseline-results.json
+          git merge --no-edit origin/master || true
+          echo "BENCH_COMMIT=$(git rev-parse --short origin/master)" >> "$GITHUB_ENV"
       - name: Run Multi-Framework Docker + MySQL 8.4 + k6 Benchmarks
         env:
           BENCH_DURATION: '30s'

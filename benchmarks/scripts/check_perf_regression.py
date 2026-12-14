@@ -18,7 +18,9 @@ Outputs a Markdown PR comment & GITHUB_STEP_SUMMARY showing:
 import json
 import os
 import re
+import subprocess
 import sys
+from datetime import datetime, timezone
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 OUT_DIR = sys.argv[1] if len(sys.argv) > 1 else os.path.join(ROOT, "bench-artifacts")
@@ -126,12 +128,21 @@ def main() -> int:
     if os.path.exists(hs_path):
         host_spec = json.load(open(hs_path, "r", encoding="utf-8"))
 
+    commit_sha = os.environ.get("BENCH_COMMIT", "").strip()
+    if not commit_sha:
+        try:
+            commit_sha = subprocess.check_output(["git", "rev-parse", "--short", "HEAD"], cwd=ROOT, text=True).strip()
+        except Exception:
+            commit_sha = "unknown"
+    now_utc = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S UTC")
+
     failures = []
     warnings = []
     lines = [
         "<!-- asmvel-perf-gate -->",
         "### Asmvel Full-Suite Benchmark & Regression Gate",
         "",
+        f"Measured commit: **`{commit_sha}`** · Updated: `{now_utc}`  ",
         f"Baseline: **`{baseline.get('version', 'unknown')}`** ({baseline.get('source', 'baseline')})  ",
         f"Policy: **Increase-only target** — blocks PR if RPS drops `>{MAX_RPS_DROP_PCT:.0f}%`, binary grows `>{MAX_BIN_GROWTH_PCT:.0f}%`, RAM grows `>{MAX_RAM_GROWTH_PCT:.0f}%`, or p95 worsens `>{MAX_LAT_GROWTH_PCT:.0f}%`.",
         "",
