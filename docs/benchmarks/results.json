@@ -1,76 +1,48 @@
 {
-  "version": "v0.6.0",
-  "updated_at": "2026-12-14T01:55:00Z",
-  "source": "Local Docker 1-vCPU / 4-GiB Benchmark (auto-updated on every GitHub Release via benchmarks.yml)",
+  "version": "v0.7.0",
+  "updated_at": "2026-12-14T03:04:21Z",
+  "source": "Automated GitHub Actions Release Benchmark (v0.7.0)",
   "environment": {
-    "host_cpu": "13th Gen Intel Core i7-13850HX (28 cores)",
+    "host_cpu": "AMD EPYC 9V74 80-Core Processor (4 cores)",
     "app_limit": "--cpus=1 --memory=4g",
     "database": "mysql:8.4 (--cpus=4 --memory=4g, 10 authors, 200 chirps)",
     "load_generator": "grafana/k6:latest (10s zero-fail windows)"
   },
   "chirper_local": [
     {
-      "id": "asmvel-edge",
-      "name": "Asmvel v0.6.0 (edge gzip)",
-      "cls": "is-asmvel",
-      "peak_rps": 8328.8,
-      "p50_ms": 2.16,
-      "p95_ms": 8.92,
-      "p99_ms": 16.50,
-      "peak_ram_mib": 16.8,
-      "peak_cpu_pct": 88.9,
-      "build_s": 0.10,
-      "binary_mib": 0.109,
-      "binary_label": "109 KiB"
-    },
-    {
       "id": "asmvel-native",
-      "name": "Asmvel v0.6.0 (native gzip)",
+      "name": "Asmvel v0.7.0 (native gzip)",
       "cls": "is-asmvel",
-      "peak_rps": 5016.6,
-      "p50_ms": 3.15,
-      "p95_ms": 29.28,
-      "p99_ms": 42.75,
-      "peak_ram_mib": 11.8,
-      "peak_cpu_pct": 78.0,
-      "build_s": 0.10,
-      "binary_mib": 0.109,
-      "binary_label": "109 KiB"
+      "peak_rps": 2900.6,
+      "p50_ms": 107.04,
+      "p95_ms": 353.78,
+      "p99_ms": 492.37,
+      "peak_ram_mib": 11.4,
+      "peak_cpu_pct": 44.2,
+      "build_s": 16.65,
+      "binary_mib": 0.11,
+      "binary_label": "112 KiB"
     },
     {
-      "id": "laravel-rust",
-      "name": "Laravel Rust 0.1.0",
-      "cls": "is-rust",
-      "peak_rps": 3706.2,
-      "p50_ms": 2.17,
-      "p95_ms": 18.75,
-      "p99_ms": 42.31,
-      "peak_ram_mib": 161.9,
-      "peak_cpu_pct": 98.7,
-      "build_s": 92.2,
-      "binary_mib": 32.1,
-      "binary_label": "32.1 MiB"
-    },
-    {
-      "id": "laravel-go",
-      "name": "Laravel Go 0.1.1",
-      "cls": "is-go",
-      "peak_rps": 2040.2,
-      "p50_ms": 637.32,
-      "p95_ms": 1563.79,
-      "p99_ms": 2102.56,
-      "peak_ram_mib": 171.7,
-      "peak_cpu_pct": 102.4,
-      "build_s": 10.3,
-      "binary_mib": 31.7,
-      "binary_label": "31.7 MiB"
+      "id": "asmvel-edge",
+      "name": "Asmvel v0.7.0 (edge gzip)",
+      "cls": "is-asmvel",
+      "peak_rps": 2689.8,
+      "p50_ms": 131.18,
+      "p95_ms": 322.64,
+      "p99_ms": 396.16,
+      "peak_ram_mib": 11.9,
+      "peak_cpu_pct": 43.4,
+      "build_s": 16.65,
+      "binary_mib": 0.11,
+      "binary_label": "112 KiB"
     }
   ],
   "realistic": {
     "binary_kib": 150,
     "rest_crud_rps": 5887.5,
     "rest_p50_ms": 0.94,
-    "rest_p95_ms": 3.50,
+    "rest_p95_ms": 3.5,
     "rest_p99_ms": 5.75,
     "rest_ram_mib": 11.6,
     "grpc_rps": 7823.8,
@@ -86,12 +58,48 @@
     "validate_json_passed": 24,
     "validate_json_total": 24,
     "profiles": [
-      { "name": "baseline11", "rps": 78415, "p50_ms": 0.30, "p95_ms": 1.35, "ram_mib": 4.86 },
-      { "name": "json (RFC 8259 DOM + k)", "rps": 57502, "p50_ms": 0.38, "p95_ms": 1.98, "ram_mib": 4.86 },
-      { "name": "echo-10k", "rps": 32714, "p50_ms": 0.56, "p95_ms": 3.55, "ram_mib": 4.86 },
-      { "name": "unary-grpc (HTTP/2 h2c)", "rps": 18308, "p50_ms": 0.29, "p95_ms": 1.49, "ram_mib": 11.71 },
-      { "name": "json-comp (50 + gzip)", "rps": 5853, "p50_ms": 2.19, "p95_ms": 74.72, "ram_mib": 4.86 },
-      { "name": "static (12 KiB disk + gz)", "rps": 4230, "p50_ms": 2.45, "p95_ms": 84.98, "ram_mib": 4.86 }
+      {
+        "name": "baseline11",
+        "rps": 78415,
+        "p50_ms": 0.3,
+        "p95_ms": 1.35,
+        "ram_mib": 4.86
+      },
+      {
+        "name": "json (RFC 8259 DOM + k)",
+        "rps": 57502,
+        "p50_ms": 0.38,
+        "p95_ms": 1.98,
+        "ram_mib": 4.86
+      },
+      {
+        "name": "echo-10k",
+        "rps": 32714,
+        "p50_ms": 0.56,
+        "p95_ms": 3.55,
+        "ram_mib": 4.86
+      },
+      {
+        "name": "unary-grpc (HTTP/2 h2c)",
+        "rps": 18308,
+        "p50_ms": 0.29,
+        "p95_ms": 1.49,
+        "ram_mib": 11.71
+      },
+      {
+        "name": "json-comp (50 + gzip)",
+        "rps": 5853,
+        "p50_ms": 2.19,
+        "p95_ms": 74.72,
+        "ram_mib": 4.86
+      },
+      {
+        "name": "static (12 KiB disk + gz)",
+        "rps": 4230,
+        "p50_ms": 2.45,
+        "p95_ms": 84.98,
+        "ram_mib": 4.86
+      }
     ]
   }
 }

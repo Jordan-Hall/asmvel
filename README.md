@@ -194,10 +194,8 @@ See [benchmarks/README.md](benchmarks/README.md) and **https://jordan-hall.githu
 <!-- BENCH_CHIRPER_START -->
 | Framework | Peak Zero-Fail RPS | vs Go | p50 | p95 | Peak RAM | Clean Build | Stripped Binary |
 | :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| **Asmvel (edge gzip)** | **8,328.8 RPS** | **4.08×** | **2.16 ms** | **8.92 ms** | **16.8 MiB** | **0.10 s** | **109 KiB** |
-| **Asmvel (native gzip, no proxy)** | **5,016.6+ RPS** | **2.46×** | **3.15 ms** | **29.28 ms** | **11.8 MiB** | **0.10 s** | **109 KiB** |
-| **Laravel Rust 0.1.0** | 3,706.2 RPS | 1.82× | 2.17 ms | 18.75 ms | 161.9 MiB | 92.2 s | 32.1 MiB |
-| **Laravel Go 0.1.1** | 2,040.2 RPS | 1.00× | 637.32 ms | 1,563.79 ms | 171.7 MiB | 10.3 s | 31.7 MiB |
+| **Asmvel v0.7.0 (native gzip)** | **2,900.6 RPS** | **1.08×** | **107.04 ms** | **353.78 ms** | **11.4 MiB** | **16.65 s** | **112 KiB** |
+| **Asmvel v0.7.0 (edge gzip)** | **2,689.8 RPS** | **1.00×** | **131.18 ms** | **322.64 ms** | **11.9 MiB** | **16.65 s** | **112 KiB** |
 <!-- BENCH_CHIRPER_END -->
 
 ### 2. Realistic Full-Stack &amp; Official HttpArena (`1 vCPU / 4 GiB`, 100% Checks Passed)

@@ -32,12 +32,10 @@ Same Chirper MySQL 8.4 dataset (**10 authors, 200 chirps**) and exact `k6` traff
 ### Peak Throughput (Ramp to Saturation, Best Zero-Failure 10s Window)
 
 <!-- BENCH_CHIRPER_START -->
-| Framework (1 vCPU / 4 GiB) | Peak Zero-Fail RPS | vs Laravel Go | Peak p50 | Peak p95 | Peak p99 | Peak RAM | Peak CPU | HTTP Failures |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| **Asmvel (edge gzip)** | **8,328.8 RPS** | **4.08×** | **2.16 ms** | **8.92 ms** | **16.50 ms** | **16.8 MiB** | 88.9% | **0** |
-| **Asmvel (native gzip, no proxy)** | **5,016.6+ RPS** *(cap 6k)* | **2.46×** | **3.15 ms** | **29.28 ms** | **42.75 ms** | **11.8 MiB** | 78.0% | **0** |
-| **Laravel Rust 0.1.0** | 3,706.2 RPS | 1.82× | 2.17 ms | 18.75 ms | 42.31 ms | 161.9 MiB | 98.7% | 0 |
-| **Laravel Go 0.1.1** | 2,040.2 RPS | 1.00× | 637.32 ms | 1,563.79 ms | 2,102.56 ms | 171.7 MiB | 102.4% | 0 |
+| Framework | Peak Zero-Fail RPS | vs Go | p50 | p95 | Peak RAM | Clean Build | Stripped Binary |
+| :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| **Asmvel v0.7.0 (native gzip)** | **2,900.6 RPS** | **1.08×** | **107.04 ms** | **353.78 ms** | **11.4 MiB** | **16.65 s** | **112 KiB** |
+| **Asmvel v0.7.0 (edge gzip)** | **2,689.8 RPS** | **1.00×** | **131.18 ms** | **322.64 ms** | **11.9 MiB** | **16.65 s** | **112 KiB** |
 <!-- BENCH_CHIRPER_END -->
 
 ### Steady Load (50 RPS, 30s)
