@@ -23,11 +23,15 @@
 
 .equ PG_RX_CAP,    65536
 .equ PG_MSG_CAP,   262144
+.equ PG_STMT_CAP,  64
+.equ PG_STMT_MASK, 63
+.equ PG_STMT_ENT,  16                 # hash(8), sql_len(8)
 
 .bss
 .balign 16
 pg_rx_buf:   .skip PG_RX_CAP
 pg_msg_buf:  .skip PG_MSG_CAP
+pg_stmt_tab: .skip PG_STMT_CAP * PG_STMT_ENT
 pg_host_buf: .skip 256
 pg_port_buf: .skip 32
 pg_user_buf: .skip 128
@@ -42,6 +46,7 @@ pg_rx_len:   .quad 0
 pg_affected:     .quad 0
 pg_cfg_ok:       .quad 0
 pg_override_url: .quad 0              # dynamic runtime postgres:// URL override (no .env required)
+pg_stmt_hits:    .quad 0              # per-worker named prepared statement cache hits
 
 .section .rodata
 pg_def_host: .asciz "127.0.0.1"
@@ -214,12 +219,25 @@ av_pgsql_use_url:
     mov qword ptr [rip + pg_cfg_ok], 0
     jmp pg_close
 
+.globl av_pgsql_stmt_cache_reset
+av_pgsql_stmt_cache_reset:
+    lea rdi, [rip + pg_stmt_tab]
+    xor eax, eax
+    mov ecx, (PG_STMT_CAP * PG_STMT_ENT) / 8
+    rep stosq
+    ret
+
+.globl av_pgsql_stmt_cache_hits
+av_pgsql_stmt_cache_hits:
+    mov rax, [rip + pg_stmt_hits]
+    ret
+
 .globl av_pgsql_forget
 av_pgsql_forget:
     mov qword ptr [rip + pg_fd], -1
     mov qword ptr [rip + pg_rx_pos], 0
     mov qword ptr [rip + pg_rx_len], 0
-    ret
+    jmp av_pgsql_stmt_cache_reset
 
 pg_close:
     mov rdi, [rip + pg_fd]
@@ -230,7 +248,7 @@ pg_close:
 1:  mov qword ptr [rip + pg_fd], -1
     mov qword ptr [rip + pg_rx_pos], 0
     mov qword ptr [rip + pg_rx_len], 0
-    ret
+    jmp av_pgsql_stmt_cache_reset
 
 pg_read_exact:
     push rbx
@@ -1063,7 +1081,25 @@ pg_read_result:
     pop rbx
     ret
 
-# Extended query execution: rdi = sql, rsi = binds, rdx = count, rcx = want_res
+# FNV-1a 64-bit SQL hash for PostgreSQL named statement cache: rdi = p, rsi = len -> rax != 0
+pg_sql_hash:
+    movabs rax, 0xcbf29ce484222325
+    movabs r8, 0x100000001b3
+    xor ecx, ecx
+1:  cmp rcx, rsi
+    jae 2f
+    movzx edx, byte ptr [rdi + rcx]
+    xor rax, rdx
+    imul rax, r8
+    inc rcx
+    jmp 1b
+2:  test rax, rax
+    jnz 3f
+    mov eax, 1
+3:  ret
+
+# Extended query execution with 64-slot named prepared statement cache ("s00".."s63"):
+# rdi = sql, rsi = binds, rdx = count, rcx = want_res
 pg_ext_query:
     push rbx
     push r12
@@ -1071,7 +1107,7 @@ pg_ext_query:
     push r14
     push r15
     push rbp
-    sub rsp, 56                       # [0] sql, [8] binds, [16] count, [24] want_res, [32] retried, [40] sql_pg
+    sub rsp, 88                       # [0] sql, [8] binds, [16] count, [24] want_res, [32] retried, [40] sql_pg, [48] hash, [56] slot_ptr, [64] stmt_name(4B), [72] cache_hit
     mov [rsp], rdi
     mov [rsp + 8], rsi
     mov [rsp + 16], rdx
@@ -1080,19 +1116,45 @@ pg_ext_query:
     call pg_rewrite_sql
     mov [rsp + 40], rax
     mov r14, rdx                      # sql_pg len
+    mov rdi, rax
+    mov rsi, rdx
+    call pg_sql_hash
+    mov [rsp + 48], rax               # hash
+    and eax, PG_STMT_MASK
+    # Build 3-byte NUL-terminated statement name "sXY\0" at [rsp + 64]
+    mov byte ptr [rsp + 64], 's'
+    xor edx, edx
+    mov ecx, 10
+    div ecx                           # eax = tens, edx = ones
+    add al, '0'
+    add dl, '0'
+    mov [rsp + 65], al
+    mov [rsp + 66], dl
+    mov byte ptr [rsp + 67], 0
+    mov rax, [rsp + 48]
+    and eax, PG_STMT_MASK
+    shl rax, 4                        # * 16 (PG_STMT_ENT)
+    lea rcx, [rip + pg_stmt_tab]
+    add rax, rcx
+    mov [rsp + 56], rax               # slot_ptr
 .Lpeq_try:
     call pg_ensure_conn
     test rax, rax
     js .Lpeq_err
-    # Compute total pipeline buffer size:
-    # Parse:   1 + 4 + 1("") + (sql_len + 1) + 2(0 param types) = sql_len + 9
-    # Bind:    1 + 4 + 1("") + 1("") + 2(0 fmts) + 2(nparams) + sum(4 + len) + 2(0 res fmts)
-    # Describe:1 + 4 + 1('P') + 1("") = 7
-    # Execute: 1 + 4 + 1("") + 4(0 max rows) = 10
-    # Sync:    1 + 4 = 5
+    # Check 64-slot prepared statement cache
+    mov rcx, [rsp + 56]
+    mov qword ptr [rsp + 72], 0
+    mov rax, [rsp + 48]
+    cmp [rcx], rax
+    jne 101f
+    cmp [rcx + 8], r14
+    jne 101f
+    mov qword ptr [rsp + 72], 1       # CACHE HIT -> skip Parse completely!
+    inc qword ptr [rip + pg_stmt_hits]
+101:
     mov r13, [rsp + 16]               # nparams
     mov r12, [rsp + 8]                # binds
-    lea r15, [r14 + 64]
+    lea r15, [r14 + 128]
     xor ecx, ecx
 1:  cmp rcx, r13
     jae 2f
@@ -1108,30 +1170,44 @@ pg_ext_query:
     call av_alloc
     mov rbx, rax                      # start of pipeline buf
     mov rbp, rax                      # cursor
-    # --- Parse ('P')
+    cmp qword ptr [rsp + 72], 0
+    jne 25f                           # CACHE HIT -> jump straight to Bind!
+    # If slot had a prior statement, Close ('C', 'S', "sXY\0") first so server releases it cleanly
+    mov rcx, [rsp + 56]
+    cmp qword ptr [rcx], 0
+    je 21f
+    mov byte ptr [rbp], 'C'
+    mov dword ptr [rbp + 1], 0x09000000   # len = 9 BE (4 + 1('S') + 4("sXY\0"))
+    mov byte ptr [rbp + 5], 'S'
+    mov eax, [rsp + 64]
+    mov [rbp + 6], eax
+    add rbp, 10
+21: # --- Parse ('P', "sXY\0", sql, 0)
     mov byte ptr [rbp], 'P'
-    lea eax, [r14d + 8]               # len = 4 + 1 + sql_len + 1 + 2
+    lea eax, [r14d + 11]              # len = 4 + 4("sXY\0") + sql_len + 1 + 2
     bswap eax
     mov [rbp + 1], eax
-    mov byte ptr [rbp + 5], 0         # unnamed stmt ""
-    lea rdi, [rbp + 6]
+    mov eax, [rsp + 64]
+    mov [rbp + 5], eax                # "sXY\0"
+    lea rdi, [rbp + 9]
     mov rsi, [rsp + 40]
     mov rcx, r14
     rep movsb
     mov byte ptr [rdi], 0
     mov word ptr [rdi + 1], 0         # 0 param type OIDs
     lea rbp, [rdi + 3]
-    # --- Bind ('B')
+25: # --- Bind ('B', portal="", stmt="sXY\0")
     mov r15, rbp                      # save Bind start to patch length
     mov byte ptr [rbp], 'B'
     add rbp, 5
     mov byte ptr [rbp], 0             # portal ""
-    mov byte ptr [rbp + 1], 0         # stmt ""
-    mov word ptr [rbp + 2], 0         # 0 param format codes (all text)
+    mov eax, [rsp + 64]
+    mov [rbp + 1], eax                # stmt "sXY\0"
+    mov word ptr [rbp + 5], 0         # 0 param format codes (all text)
     mov eax, r13d
     xchg al, ah
-    mov [rbp + 4], ax                 # nparams (BE u16)
-    add rbp, 6
+    mov [rbp + 7], ax                 # nparams (BE u16)
+    add rbp, 9
     xor ecx, ecx
 3:  cmp rcx, r13
     jae 4f
@@ -1191,6 +1267,20 @@ pg_ext_query:
     call pg_read_result
     cmp rax, -2
     je .Lpeq_reconn
+    # Record named statement in cache on success!
+    cmp qword ptr [rsp + 72], 0
+    jne 9f
+    cmp qword ptr [rsp + 24], 0
+    je 85f
+    test rax, rax                     # want_res=1: non-NULL AVRes* = ok
+    jz 9f
+    jmp 86f
+85: test rax, rax                     # want_res=0: 0 = ok
+    jnz 9f
+86: mov rcx, [rsp + 56]
+    mov rdx, [rsp + 48]
+    mov [rcx], rdx
+    mov [rcx + 8], r14
     jmp 9f
 .Lpeq_reconn:
     call pg_close
@@ -1204,7 +1294,7 @@ pg_ext_query:
     xor eax, eax
     jmp 9f
 81: mov eax, 1
-9:  add rsp, 56
+9:  add rsp, 88
     pop rbp
     pop r15
     pop r14

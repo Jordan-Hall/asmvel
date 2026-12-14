@@ -82,3 +82,13 @@ test_fn test_pkg_db_multitenant
     db_use "default"
     assert_eq rax, 0, "db_use default must succeed"
 end_fn
+
+test_case "Package/Database", "MySQL & PostgreSQL prepared statement caches reset & expose hit counters cleanly", test_pkg_db_stmt_caches
+test_fn test_pkg_db_stmt_caches
+    call av_mysql_stmt_cache_reset
+    call av_mysql_stmt_cache_hits
+    assert_eq rax, 0, "MySQL prepared statement cache hits must start at 0"
+    call av_pgsql_stmt_cache_reset
+    call av_pgsql_stmt_cache_hits
+    assert_eq rax, 0, "PostgreSQL named statement cache hits must start at 0"
+end_fn

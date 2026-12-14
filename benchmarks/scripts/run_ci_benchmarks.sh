@@ -197,7 +197,9 @@ DF
         BIN_B=$(docker run --rm --entrypoint stat chirper-laravel-go:bench -c '%s' /chirper 2>/dev/null || echo 0)
         docker run -d --name bench-app --network "$NET" --cpus=1 --memory=4g \
           -e APP_HOST=0.0.0.0 -e APP_PORT=8000 -e PORT=8000 \
+          -e DB_URL="mysql://root:benchpass@bench-mysql:3306/chirper" \
           -e DATABASE_URL="mysql://root:benchpass@bench-mysql:3306/chirper" \
+          -e DB_HOST=bench-mysql -e DB_PORT=3306 -e DB_DATABASE=chirper -e DB_USERNAME=root -e DB_PASSWORD=benchpass \
           chirper-laravel-go:bench >/dev/null
         start_nginx
         if wait_ready "http://bench-nginx:8080"; then
@@ -253,7 +255,9 @@ DF
         BIN_B=$(docker run --rm --entrypoint stat chirper-laravel-rust:bench -c '%s' /app/chirper 2>/dev/null || echo 0)
         docker run -d --name bench-app --network "$NET" --cpus=1 --memory=4g \
           -e APP_HOST=0.0.0.0 -e APP_PORT=8000 -e PORT=8000 \
+          -e DB_CONNECTION=mysql -e DB_URL="mysql://root:benchpass@bench-mysql:3306/chirper" \
           -e DATABASE_URL="mysql://root:benchpass@bench-mysql:3306/chirper" \
+          -e DB_HOST=bench-mysql -e DB_PORT=3306 -e DB_DATABASE=chirper -e DB_USERNAME=root -e DB_PASSWORD=benchpass \
           chirper-laravel-rust:bench >/dev/null
         start_nginx
         if wait_ready "http://bench-nginx:8080"; then
@@ -299,7 +303,7 @@ RUN install-php-extensions pdo_mysql pcntl
 COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
 WORKDIR /app
 COPY . .
-RUN composer install --no-dev --optimize-autoloader --no-interaction --no-scripts \
+RUN composer install --no-dev --optimize-autoloader --no-interaction --no-scripts --ignore-platform-reqs \
     && mkdir -p storage/framework/cache storage/framework/sessions storage/framework/views bootstrap/cache \
     && chmod -R 777 storage bootstrap/cache
 EXPOSE 8000
@@ -331,8 +335,9 @@ WORKDIR /app
 COPY . .
 RUN pip install --no-cache-dir "Django>=5.2,<5.3" "djangorestframework>=3.16,<3.17" "dj-database-url>=3,<4" "gunicorn>=23,<24" "mysqlclient>=2.2,<3" "python-dotenv>=1,<2"
 EXPOSE 8000
-ENTRYPOINT ["gunicorn", "-c", "gunicorn.conf.py", "-w", "4", "-b", "0.0.0.0:8000", "config.wsgi:application"]
+ENTRYPOINT ["/bin/sh","-c","python manage.py migrate --noinput >/dev/null 2>&1 || true; exec gunicorn -c gunicorn.conf.py -w 4 -b 0.0.0.0:8000 config.wsgi:application"]
 DF
+        docker exec bench-mysql mysql -uroot -pbenchpass chirper -e "CREATE TABLE IF NOT EXISTS chirps_author LIKE authors; CREATE TABLE IF NOT EXISTS chirps_chirp LIKE chirps; INSERT IGNORE INTO chirps_author SELECT * FROM authors; INSERT IGNORE INTO chirps_chirp SELECT * FROM chirps;" >/dev/null 2>&1 || true
         docker run -d --name bench-app --network "$NET" --cpus=1 --memory=4g \
           -e SECRET_KEY="bench-django-secret" -e DEBUG=false -e ALLOWED_HOSTS="*" \
           -e DATABASE_URL="mysql://root:benchpass@bench-mysql:3306/chirper" \

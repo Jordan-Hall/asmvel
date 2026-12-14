@@ -23,11 +23,15 @@
 
 .equ MY_RX_CAP,    65536
 .equ MY_PKT_CAP,   262144
+.equ MY_STMT_CAP,  64
+.equ MY_STMT_MASK, 63
+.equ MY_STMT_ENT,  24                 # hash(8), sql_len(8), stmt_id(4), nparams(2), ncols(2)
 
 .bss
 .balign 16
 my_rx_buf:   .skip MY_RX_CAP
 my_pkt_buf:  .skip MY_PKT_CAP
+my_stmt_tab: .skip MY_STMT_CAP * MY_STMT_ENT
 my_nonce:    .skip 32
 my_host_buf: .skip 256
 my_port_buf: .skip 32
@@ -45,6 +49,7 @@ my_affected:     .quad 0
 my_last_id:      .quad 0
 my_cfg_ok:       .quad 0
 my_override_url: .quad 0              # dynamic runtime mysql:// URL override (no .env required)
+my_stmt_hits:    .quad 0              # per-worker binary prepared statement cache hits
 
 .section .rodata
 my_def_host: .asciz "127.0.0.1"
@@ -222,13 +227,27 @@ av_mysql_use_url:
     mov qword ptr [rip + my_cfg_ok], 0
     jmp my_close
 
+# Reset per-worker MySQL binary prepared statement cache (called on close/fork)
+.globl av_mysql_stmt_cache_reset
+av_mysql_stmt_cache_reset:
+    lea rdi, [rip + my_stmt_tab]
+    xor eax, eax
+    mov ecx, (MY_STMT_CAP * MY_STMT_ENT) / 8
+    rep stosq
+    ret
+
+.globl av_mysql_stmt_cache_hits
+av_mysql_stmt_cache_hits:
+    mov rax, [rip + my_stmt_hits]
+    ret
+
 # Forget inherited socket after fork()
 .globl av_mysql_forget
 av_mysql_forget:
     mov qword ptr [rip + my_fd], -1
     mov qword ptr [rip + my_rx_pos], 0
     mov qword ptr [rip + my_rx_len], 0
-    ret
+    jmp av_mysql_stmt_cache_reset
 
 my_close:
     mov rdi, [rip + my_fd]
@@ -239,7 +258,7 @@ my_close:
 1:  mov qword ptr [rip + my_fd], -1
     mov qword ptr [rip + my_rx_pos], 0
     mov qword ptr [rip + my_rx_len], 0
-    ret
+    jmp av_mysql_stmt_cache_reset
 
 # Buffered read of exact rsi bytes into rdi -> rax = 0 ok, -1 err
 my_read_exact:
@@ -1124,20 +1143,13 @@ my_exec_raw:
     call my_ensure_conn
     test rax, rax
     js .Lmer_err
-    # build COM_QUERY packet: [0x03, sql...]
-    mov r12, [rsp + 8]
-    lea rdi, [r12 + 1]
-    call av_alloc
-    mov rbx, rax
-    mov byte ptr [rbx], 3             # COM_QUERY
-    lea rdi, [rbx + 1]
-    mov rsi, [rsp]
-    mov rcx, r12
-    rep movsb
+    # Zero-alloc COM_QUERY (0x03) via single SYS_writev([4B hdr + 0x03], sql) — 0 arena alloc, 0 memcpy!
+    mov r12, [rsp + 8]                # sql_l
     mov qword ptr [rip + my_seq], 0
-    mov rdi, rbx
-    lea rsi, [r12 + 1]
-    call my_write_pkt
+    mov dil, 3                        # COM_QUERY
+    mov rsi, [rsp]                    # sql_p
+    mov rdx, r12
+    call my_write_cmd_pkt
     test rax, rax
     js .Lmer_reconnect
     call my_read_pkt
@@ -1346,6 +1358,176 @@ my_exec_raw:
     ret
 
 # ============================================================= public API ==
+# Zero-alloc command packet write: dil = cmd byte (e.g. 0x03 COM_QUERY / 0x16 COM_STMT_PREPARE),
+# rsi = payload ptr, rdx = payload len -> rax = 0 ok, -1 err
+my_write_cmd_pkt:
+    push rbx
+    push r12
+    push r13
+    sub rsp, 48                       # [0..31] iovec[2], [32..36] 4-byte hdr + 1-byte cmd
+    mov rbx, rsi
+    mov r12, rdx
+    lea eax, [r12d + 1]               # packet payload len = 1 + sql_len
+    and eax, 0x00ffffff
+    mov rcx, [rip + my_seq]
+    and ecx, 0xff
+    shl ecx, 24
+    or eax, ecx
+    mov [rsp + 32], eax
+    mov [rsp + 36], dil               # command opcode byte
+    inc qword ptr [rip + my_seq]
+    lea rax, [rsp + 32]
+    mov [rsp], rax
+    mov qword ptr [rsp + 8], 5
+    mov [rsp + 16], rbx
+    mov [rsp + 24], r12
+    lea r13, [r12 + 5]
+1:  mov eax, 20                       # SYS_writev
+    mov rdi, [rip + my_fd]
+    mov rsi, rsp
+    mov edx, 2
+    syscall
+    cmp rax, -4                       # EINTR
+    je 1b
+    cmp rax, r13
+    jne 2f
+    xor eax, eax
+    jmp 9f
+2:  test rax, rax
+    js 8f
+    cmp rax, 5
+    jae 3f
+    mov rdi, [rip + my_fd]
+    lea rsi, [rsp + 32 + rax]
+    mov edx, 5
+    sub rdx, rax
+    call av_net_write_all
+    test rax, rax
+    js 8f
+    mov rdi, [rip + my_fd]
+    mov rsi, rbx
+    mov rdx, r12
+    call av_net_write_all
+    jmp 9f
+3:  sub rax, 5
+    mov rdi, [rip + my_fd]
+    lea rsi, [rbx + rax]
+    mov rdx, r12
+    sub rdx, rax
+    call av_net_write_all
+    jmp 9f
+8:  mov rax, -1
+9:  add rsp, 48
+    pop r13
+    pop r12
+    pop rbx
+    ret
+
+# FNV-1a 64-bit SQL hash: rdi = sql_p, rsi = sql_l -> rax = hash (never 0)
+my_sql_hash:
+    movabs rax, 0xcbf29ce484222325
+    movabs r8, 0x100000001b3
+    xor ecx, ecx
+1:  cmp rcx, rsi
+    jae 2f
+    movzx edx, byte ptr [rdi + rcx]
+    xor rax, rdx
+    imul rax, r8
+    inc rcx
+    jmp 1b
+2:  test rax, rax
+    jnz 3f
+    mov eax, 1
+3:  ret
+
+# Prepare (or fetch cached) MySQL binary statement via COM_STMT_PREPARE (0x16).
+# rdi = sql_p, rsi = sql_l -> rax = stmt_id (>0) or -1 on error.
+.globl av_mysql_stmt_prepare_cached
+av_mysql_stmt_prepare_cached:
+    push rbx
+    push r12
+    push r13
+    push r14
+    push r15
+    mov rbx, rdi                      # sql_p
+    mov r12, rsi                      # sql_l
+    call my_sql_hash
+    mov r13, rax                      # hash
+    and eax, MY_STMT_MASK
+    imul r14, rax, MY_STMT_ENT
+    lea rcx, [rip + my_stmt_tab]
+    add r14, rcx                      # slot ptr
+    cmp [r14], r13
+    jne .Lmsp_miss
+    cmp [r14 + 8], r12
+    jne .Lmsp_miss
+    mov eax, [r14 + 16]
+    test eax, eax
+    jz .Lmsp_miss
+    inc qword ptr [rip + my_stmt_hits]
+    jmp .Lmsp_ret
+.Lmsp_miss:
+    call my_ensure_conn
+    test rax, rax
+    js .Lmsp_err
+    mov qword ptr [rip + my_seq], 0
+    mov dil, 0x16                     # COM_STMT_PREPARE
+    mov rsi, rbx
+    mov rdx, r12
+    call my_write_cmd_pkt
+    test rax, rax
+    js .Lmsp_err
+    call my_read_pkt
+    test rax, rax
+    js .Lmsp_err
+    cmp byte ptr [rdx], 0             # COM_STMT_PREPARE_OK starts with 0x00
+    jne .Lmsp_err
+    cmp rax, 12
+    jb .Lmsp_err
+    mov r15d, [rdx + 1]               # stmt_id (u32 LE)
+    movzx ebx, word ptr [rdx + 5]     # num_columns (u16 LE)
+    movzx eax, word ptr [rdx + 7]     # num_params (u16 LE)
+    mov [r14], r13                    # cache hash
+    mov [r14 + 8], r12                # cache sql_len
+    mov [r14 + 16], r15d              # cache stmt_id
+    mov [r14 + 20], ax                # cache nparams
+    mov [r14 + 22], bx                # cache ncols
+    mov r12, rax                      # r12 = num_params to drain
+    # Drain param definition packets + EOF (if num_params > 0)
+    test r12, r12
+    jz .Lmsp_drain_cols
+1:  call my_read_pkt
+    test rax, rax
+    js .Lmsp_err
+    dec r12
+    jnz 1b
+    call my_read_pkt                  # EOF after params
+    test rax, rax
+    js .Lmsp_err
+.Lmsp_drain_cols:
+    test rbx, rbx
+    jz .Lmsp_ok
+2:  call my_read_pkt
+    test rax, rax
+    js .Lmsp_err
+    dec rbx
+    jnz 2b
+    call my_read_pkt                  # EOF after columns
+    test rax, rax
+    js .Lmsp_err
+.Lmsp_ok:
+    mov eax, r15d
+    jmp .Lmsp_ret
+.Lmsp_err:
+    mov rax, -1
+.Lmsp_ret:
+    pop r15
+    pop r14
+    pop r13
+    pop r12
+    pop rbx
+    ret
+
 # av_mysql_exec(rdi = SQL C string) -> rax = 0 ok / 1 err
 .globl av_mysql_exec
 av_mysql_exec:
