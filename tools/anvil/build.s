@@ -58,7 +58,15 @@ afn collect_s_dir, 544
     call collect_s_dir
 202: add rsp, 512
     jmp 1b
-21: mov rdi, rsp
+21: # Skip `tests` subdirectories unless building in test mode (`anvil test` / `anvil test:unit`)
+    mov rdi, r13
+    lit rsi, "tests"
+    call strcmp@PLT
+    test eax, eax
+    jnz 22f
+    cmp qword ptr [rip + g_include_tests], 0
+    je 1b
+22: mov rdi, rsp
     call collect_s_dir
     jmp 1b
 3:  mov rdi, r13
