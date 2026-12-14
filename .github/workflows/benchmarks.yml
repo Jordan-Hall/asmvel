@@ -3,31 +3,6 @@ name: Release Benchmarks (Multi-Framework)
 on:
   pull_request:
     branches: [master]
-    paths:
-      - 'packages/**'
-      - 'tools/**'
-      - 'benchmarks/**'
-  release:
-    types: [published]
-  push:
-    tags: ['v*']
-  workflow_call:
-    inputs:
-      tag:
-        description: Release tag or label
-        required: false
-        type: string
-        default: ''
-      duration:
-        description: k6 ramp duration per framework (e.g. 30s, 45s)
-        required: false
-        type: string
-        default: '45s'
-      frameworks:
-        description: Comma-separated frameworks to run
-        required: false
-        type: string
-        default: 'asmvel-edge,asmvel-native,laravel-go,beego-go,laravel-rust,rocket'
   workflow_dispatch:
     inputs:
       tag:

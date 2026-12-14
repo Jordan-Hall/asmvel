@@ -17,6 +17,7 @@ jobs:
       release_created: ${{ steps.release.outputs.release_created }}
       tag_name: ${{ steps.release.outputs.tag_name }}
       pr_number: ${{ steps.pr_meta.outputs.pr_number }}
+      pr_branch: ${{ steps.pr_meta.outputs.pr_branch }}
     steps:
       - uses: googleapis/release-please-action@v4
         id: release
@@ -24,44 +25,65 @@ jobs:
           config-file: release-please-config.json
           manifest-file: .release-please-manifest.json
           target-branch: master
-      - name: Extract Release PR number (when open/updated)
+      - name: Extract Release PR metadata (when open/updated)
         id: pr_meta
         env:
           PR_JSON: ${{ steps.release.outputs.pr }}
         run: |
-          PR_NUM=$(python3 -c 'import json, os; raw=os.environ.get("PR_JSON",""); print(json.loads(raw).get("number","") if raw.strip().startswith("{") else "")' 2>/dev/null || true)
-          echo "pr_number=${PR_NUM}" >> "$GITHUB_OUTPUT"
+          python3 - <<'PY' >> "$GITHUB_OUTPUT"
+          import json, os
+          raw = os.environ.get("PR_JSON", "").strip()
+          if raw.startswith("{"):
+              pr = json.loads(raw)
+              print(f"pr_number={pr.get('number', '')}")
+              print(f"pr_branch={pr.get('headBranchName', 'release-please--branches--master')}")
+          else:
+              print("pr_number=")
+              print("pr_branch=")
+          PY
 
-  # Runs BEFORE a Release Please PR is merged so any performance, RAM, or binary-size
-  # regression is posted directly on the release PR before it can be shipped!
-  pre-release-perf-gate:
+  # Runs full multi-framework benchmarks BEFORE a Release Please PR is merged:
+  #   1. Evaluates performance/RAM/binary regression against master's baseline
+  #   2. Posts the delta table right onto the Release Please PR
+  #   3. Commits updated docs/benchmarks/results.json, README.md & benchmarks/README.md
+  #      directly into the Release Please PR branch so merging the release ships
+  #      the verified benchmarks atomically (and feature PRs never mutate results.json).
+  pre-release-benchmarks:
     needs: release-please
     if: needs.release-please.outputs.pr_number != '' && needs.release-please.outputs.release_created != 'true'
-    name: Pre-Release Benchmark Regression Gate (PR #${{ needs.release-please.outputs.pr_number }})
+    name: Pre-Release Multi-Framework Benchmarks & Regression Gate (PR #${{ needs.release-please.outputs.pr_number }})
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 45
+    concurrency:
+      group: pre-release-benchmarks
+      cancel-in-progress: true
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: master
-      - name: Run Fast Asmvel Chirper Benchmark (edge + native)
-        env:
-          BENCH_TAG: pre-release-pr-${{ needs.release-please.outputs.pr_number }}
-          BENCH_DURATION: 20s
-          BENCH_FRAMEWORKS: asmvel-edge,asmvel-native
-          RESULTS_JSON: /tmp/pr-results.json
+          ref: ${{ needs.release-please.outputs.pr_branch }}
+          fetch-depth: 0
+      - name: Snapshot master baseline results.json
         run: |
-          cp docs/benchmarks/results.json /tmp/pr-results.json
+          git fetch origin master
+          git show origin/master:docs/benchmarks/results.json > /tmp/baseline-results.json
+      - name: Run Multi-Framework Docker + MySQL 8.4 + k6 Benchmarks
+        env:
+          BENCH_DURATION: '30s'
+          BENCH_FRAMEWORKS: 'asmvel-edge,asmvel-native,laravel-go,beego-go,laravel-rust,rocket'
+        run: |
+          NEXT_VER=$(cat VERSION 2>/dev/null | tr -d '[:space:]' || echo 'next')
+          export BENCH_TAG="v${NEXT_VER#v}"
+          echo "BENCH_TAG=${BENCH_TAG}" >> "$GITHUB_ENV"
           chmod +x benchmarks/scripts/run_ci_benchmarks.sh
           ./benchmarks/scripts/run_ci_benchmarks.sh
-      - name: Evaluate Regression & Post Report on Release Please PR
+      - name: Check Regression Against Baseline & Comment on Release PR
         env:
           GH_TOKEN: ${{ github.token }}
           PR_NUMBER: ${{ needs.release-please.outputs.pr_number }}
           REPO: ${{ github.repository }}
         run: |
           set +e
-          python3 benchmarks/scripts/check_perf_regression.py bench-artifacts docs/benchmarks/results.json bench-artifacts/perf-gate.md
+          python3 benchmarks/scripts/check_perf_regression.py bench-artifacts /tmp/baseline-results.json bench-artifacts/perf-gate.md
           RC=$?
           set -e
           EXISTING=$(gh api "repos/${REPO}/issues/${PR_NUMBER}/comments" --jq '.[] | select(.body | contains("<!-- asmvel-perf-gate -->")) | .id' | head -n1 || true)
@@ -71,6 +93,26 @@ jobs:
             gh pr comment "$PR_NUMBER" --repo "$REPO" --body-file bench-artifacts/perf-gate.md || true
           fi
           exit $RC
+      - name: Commit Verified Benchmark Results Directly Into Release Please PR
+        env:
+          PR_BRANCH: ${{ needs.release-please.outputs.pr_branch }}
+        run: |
+          if ! git diff --quiet docs/benchmarks/results.json README.md benchmarks/README.md; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add docs/benchmarks/results.json README.md benchmarks/README.md
+            git commit -m "perf(benchmarks): update CI benchmark results for ${BENCH_TAG}"
+            git push origin "HEAD:${PR_BRANCH}"
+          fi
+      - name: Upload Raw k6 & Benchmark Artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: pre-release-benchmarks-${{ env.BENCH_TAG }}
+          path: |
+            docs/benchmarks/results.json
+            bench-artifacts/score-*.json
+            bench-artifacts/k6-*.log
+            bench-artifacts/perf-gate.md
 
   # Runs AUTOMATICALLY when Release Please merges & publishes a new tag (no PAT required)
   publish-release-assets:
@@ -81,15 +123,3 @@ jobs:
       tag: ${{ needs.release-please.outputs.tag_name }}
     permissions:
       contents: write
-
-  run-release-benchmarks:
-    needs: release-please
-    if: needs.release-please.outputs.release_created == 'true'
-    uses: ./.github/workflows/benchmarks.yml
-    with:
-      tag: ${{ needs.release-please.outputs.tag_name }}
-      duration: '35s'
-      frameworks: 'asmvel-edge,asmvel-native,laravel-go,beego-go,laravel-rust,rocket'
-    permissions:
-      contents: write
-      pull-requests: write

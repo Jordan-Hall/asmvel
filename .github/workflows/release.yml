@@ -97,6 +97,7 @@ jobs:
         run: |
           chmod +x ide/package-ide.sh
           ./ide/package-ide.sh dist "${TAG}"
+          cp docs/benchmarks/results.json "dist/benchmarks-results-${TAG}.json"
           ls -lh dist/
       - uses: actions/upload-artifact@v4
         with:
@@ -104,6 +105,7 @@ jobs:
           path: |
             dist/*.vsix
             dist/*.tar.gz
+            dist/*.json
 
   publish:
     needs: [build-linux, build-macos, build-windows, build-ide]
