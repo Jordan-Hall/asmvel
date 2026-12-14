@@ -4,6 +4,9 @@
 # ============================================================================
 .include "asmvel.inc"
 
+.weak av_otel_db_span_begin
+.weak av_otel_db_span_end
+
 .equ MAX_COLS,  16
 .equ MAX_MIGRATIONS, 256
 .equ DB_DRV_SQLITE, 0
@@ -368,9 +371,17 @@ save_error:
 av_db_exec:
     push rbx
     push r12
-    sub rsp, 24
+    push r13
+    sub rsp, 16                       # [0]=errmsg, [8]=otel_start_us
     mov rbx, rdi
-    call av_db_driver
+    mov qword ptr [rsp + 8], 0
+    mov rax, [rip + av_otel_db_span_begin@GOTPCREL]
+    test rax, rax
+    jz 99f
+    cstr rdi, "db.sql"
+    call rax
+    mov [rsp + 8], rax
+99: call av_db_driver
     cmp eax, DB_DRV_MYSQL
     jne 10f
     mov rdi, rbx
@@ -410,8 +421,14 @@ av_db_exec:
     call av_eprint_cstr
     mov rdi, [rsp]
     call sqlite3_free@PLT
-9:  mov rax, r12
-    add rsp, 24
+9:  mov rax, [rip + av_otel_db_span_end@GOTPCREL]
+    test rax, rax
+    jz 98f
+    mov rdi, [rsp + 8]
+    call rax
+98: mov rax, r12
+    add rsp, 16
+    pop r13
     pop r12
     pop rbx
     ret

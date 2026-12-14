@@ -63,6 +63,27 @@ test_fn test_pkg_otel_otlp_prom
     assert_contains r12, r13, "# TYPE asmvel_http_requests_total counter", "Prometheus must emit request counter"
     assert_contains r12, r13, "asmvel_http_request_duration_ms_bucket{le=\"+Inf\"}", "Prometheus must emit latency histogram"
     assert_contains r12, r13, "# TYPE asmvel_cpu_cores gauge", "Prometheus must emit auto-detected CPU core gauge"
+    assert_contains r12, r13, "asmvel_db_queries_total", "Prometheus must expose auto-instrumented DB query counter"
+    assert_contains r12, r13, "asmvel_surreal_queries_total", "Prometheus must expose auto-instrumented SurrealDB query counter"
+
+    # 5) Auto-instrumented DB & SurrealDB child spans
+    call av_otel_db_span_count
+    mov r14, rax
+    cstr rdi, "SELECT 1"
+    call av_db_exec
+    call av_otel_db_span_count
+    sub rax, r14
+    assert_eq rax, 1, "av_db_exec must automatically record an OTLP db.sql child span"
+
+    call av_otel_surreal_span_count
+    mov r14, rax
+    cstr rdi, "surrealdb.query"
+    call av_otel_db_span_begin
+    mov rdi, rax
+    call av_otel_db_span_end
+    call av_otel_surreal_span_count
+    sub rax, r14
+    assert_eq rax, 1, "SurrealDB OTLP hook must record surrealdb.query child span"
 end_fn
 
 test_case "Package/Core", "av_cpu_count & av_gpu_auto_vec_add_f32 auto-scale to full server spec", test_pkg_auto_cpu_gpu

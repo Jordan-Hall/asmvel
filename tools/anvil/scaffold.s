@@ -459,17 +459,59 @@ afn cmd_make, 2048
 
 # =============================================================== anvil new ==
 # cmd_new() — scaffolds a complete ready-to-run Asmvel project in <name>/
+# Supports optional `--starter=api|fullstack|inertia|grpc|surreal`
 afn cmd_new, 2048
     # [0..511] path, [512..2047] content
     cmp qword ptr [rip + g_argc], 3
     jge 1f
-    lit rdi, "Usage: anvil new <project-name>"
+    lit rdi, "Usage: anvil new <project-name> [--starter=api|fullstack|inertia|grpc|surreal]"
     call err_msg
     mov eax, 1
     aret
 1:  mov rax, [rip + g_argv]
     mov r12, [rax + 16]               # project name
-    # 1) <name>/asmvel.packages
+    lit r13, "api"                    # default starter template
+    cmp qword ptr [rip + g_argc], 4
+    jl .Lnew_go
+    mov r14, [rax + 24]
+    mov rdi, r14
+    lit rsi, "--starter="
+    mov edx, 10
+    call strncmp@PLT
+    test eax, eax
+    jnz .Lnew_go
+    lea r13, [r14 + 10]
+.Lnew_go:
+    # Choose package list based on starter template (r14 = manifest text)
+    lit r14, "# Asmvel API starter — run `anvil package:sync` or `anvil serve`\nframework_git = https://github.com/Jordan-Hall/asmvel.git\ntarget = linux-x86_64\nprofile = release\npackages = pal core http database surreal validation telemetry testing console\n"
+    mov rdi, r13
+    lit rsi, "fullstack"
+    call strcmp@PLT
+    test eax, eax
+    jnz 11f
+    lit r14, "# Asmvel Fullstack starter (Blade AOT views + Auth + Queue + Mail + S3 Storage)\nframework_git = https://github.com/Jordan-Hall/asmvel.git\ntarget = linux-x86_64\nprofile = release\npackages = pal core crypto tls http database view auth validation cache queue events mail lang storage telemetry testing console\n"
+    jmp 15f
+11: mov rdi, r13
+    lit rsi, "inertia"
+    call strcmp@PLT
+    test eax, eax
+    jnz 12f
+    lit r14, "# Asmvel Inertia.js v2 starter (React/Vue/Svelte SPA without an API layer)\nframework_git = https://github.com/Jordan-Hall/asmvel.git\ntarget = linux-x86_64\nprofile = release\npackages = pal core crypto http database view auth validation inertia telemetry testing console\n"
+    jmp 15f
+12: mov rdi, r13
+    lit rsi, "grpc"
+    call strcmp@PLT
+    test eax, eax
+    jnz 13f
+    lit r14, "# Asmvel gRPC + HTTP/2 + Protobuf v3 starter\nframework_git = https://github.com/Jordan-Hall/asmvel.git\ntarget = linux-x86_64\nprofile = release\npackages = pal core crypto tls http rpc telemetry testing console\n"
+    jmp 15f
+13: mov rdi, r13
+    lit rsi, "surreal"
+    call strcmp@PLT
+    test eax, eax
+    jnz 15f
+    lit r14, "# Asmvel SurrealDB v3/v4 + AI + OpenTelemetry starter\nframework_git = https://github.com/Jordan-Hall/asmvel.git\ntarget = linux-x86_64\nprofile = release\npackages = pal core crypto http surreal ai telemetry testing console\n"
+15: # 1) <name>/asmvel.packages
     lea rdi, [rsp]
     mov esi, 512
     lit rdx, "%s/asmvel.packages"
@@ -477,7 +519,7 @@ afn cmd_new, 2048
     xor eax, eax
     call snprintf@PLT
     lea rdi, [rsp]
-    lit rsi, "# Asmvel package manifest — run `anvil package:sync` or `anvil serve`\nframework_git = https://github.com/Jordan-Hall/asmvel.git\ntarget = linux-x86_64\nprofile = release\npackages = pal core http database surreal validation testing console\n"
+    mov rsi, r14
     call write_new_file
 
     # 2) <name>/.env
@@ -537,9 +579,10 @@ afn cmd_new, 2048
 
     lea rdi, [rsp + 512]
     mov esi, 1024
-    lit rdx, "Created new Asmvel app in %s/ — next: cd %s && anvil test:unit && anvil dev"
-    mov rcx, r12
+    lit rdx, "Created new Asmvel (%s) app in %s/ — next: cd %s && anvil test:unit && anvil dev"
+    mov rcx, r13
     mov r8, r12
+    mov r9, r12
     xor eax, eax
     call snprintf@PLT
     lea rdi, [rsp + 512]
@@ -550,7 +593,7 @@ afn cmd_new, 2048
 # ============================================================ anvil doctor ==
 # cmd_doctor() — inspects native toolchains, cross-assemblers & libraries
 afn cmd_doctor
-    lit rdi, "\n  Asmvel Environment Doctor (v0.8.0 — v1.0 Readiness)\n  ===================================================\n"
+    lit rdi, "\n  Asmvel Environment Doctor (v1.0.0 — Production Ready)\n  =====================================================\n"
     xor eax, eax
     call printf@PLT
     lit rdi, "for t in as ld gcc aarch64-linux-gnu-gcc riscv64-linux-gnu-gcc arm-linux-gnueabihf-gcc powerpc64le-linux-gnu-gcc s390x-linux-gnu-gcc avr-as arm-none-eabi-as wat2wasm clang; do if command -v \"$t\" >/dev/null 2>&1; then printf '  [OK]   %-28s %s\\n' \"$t\" \"$(command -v $t)\"; else printf '  [MISS] %-28s (optional cross-target)\\n' \"$t\"; fi; done; printf '\\n  [Runtime Codecs & Security]\\n'; for lib in libsqlite3.so libz.so libdeflate.so libzstd.so libbrotlienc.so libssl.so; do ldconfig -p 2>/dev/null | grep -q \"$lib\" && printf '  [OK]   %-28s available\\n' \"$lib\" || printf '  [OPT]  %-28s (graceful fallback active)\\n' \"$lib\"; done; printf '\\n  [Project & Safety]\\n'; [ -f asmvel.packages ] && printf '  [OK]   asmvel.packages present\\n' || printf '  [INFO] No asmvel.packages in current directory\\n'; [ -f asmvel.lock ] && printf '  [OK]   asmvel.lock present\\n' || printf '  [INFO] No asmvel.lock yet (run: anvil package:lock)\\n'; printf '  [TIP]  Run `anvil check --strict` and `make test-fuzz` before release.\\n\\n'"

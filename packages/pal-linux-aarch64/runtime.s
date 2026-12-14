@@ -20,7 +20,7 @@
 
 .section .rodata
 s_banner:
-    .asciz "Asmvel v0.6.0 production runtime (linux-aarch64 prefork + keep-alive) listening on http://127.0.0.1:%d (workers=%d)\n"
+    .asciz "Asmvel v1.0.0 Tier-1 production runtime (linux-aarch64 prefork + keep-alive + SIGTERM drain) listening on http://127.0.0.1:%d (workers=%d)\n"
 s_env_port:    .asciz "PORT"
 s_env_workers: .asciz "APP_WORKERS"
 s_conn_close:  .asciz "Connection: close"
@@ -30,17 +30,19 @@ resp_up:
     .ascii "HTTP/1.1 200 OK\r\n"
     .ascii "Content-Type: application/json\r\n"
     .ascii "X-Content-Type-Options: nosniff\r\n"
-    .ascii "Server: Asmvel/0.6.0 (linux-aarch64)\r\n"
+    .ascii "Server: Asmvel/1.0.0 (linux-aarch64)\r\n"
+    .ascii "Server-Timing: app;dur=0.01\r\n"
     .ascii "Connection: keep-alive\r\n"
     .ascii "Content-Length: 47\r\n\r\n"
-    .ascii "{\"status\":\"ok\",\"target\":\"linux-aarch64\",\"v\":6}\n"
+    .ascii "{\"status\":\"ok\",\"target\":\"linux-aarch64\",\"v\":1}\n"
 .equ resp_up_len, . - resp_up
 
 resp_health:
     .ascii "HTTP/1.1 200 OK\r\n"
     .ascii "Content-Type: application/json\r\n"
     .ascii "X-Content-Type-Options: nosniff\r\n"
-    .ascii "Server: Asmvel/0.6.0 (linux-aarch64)\r\n"
+    .ascii "Server: Asmvel/1.0.0 (linux-aarch64)\r\n"
+    .ascii "Server-Timing: app;dur=0.01\r\n"
     .ascii "Connection: keep-alive\r\n"
     .ascii "Content-Length: 80\r\n\r\n"
     .ascii "{\"ok\":true,\"tier\":\"production\",\"runtime\":\"pure-asm\",\"arch\":\"aarch64\",\"os\":\"lnx\"}"
@@ -152,8 +154,17 @@ p_options:    .asciz "OPTIONS "
 .bss
 .balign 16
 rx_buf: .skip 4096
+arm64_stopping: .skip 8
 
 .text
+.balign 4
+arm64_stop_handler:
+    adrp x9, arm64_stopping
+    add x9, x9, :lo12:arm64_stopping
+    mov x10, #1
+    str x10, [x9]
+    ret
+
 .balign 4
 .globl main
 main:
@@ -259,6 +270,16 @@ main:
     mov x0, #0
     bl fflush
 
+    // Install graceful SIGTERM (15) & SIGINT (2) drain handlers
+    mov w0, #15
+    adrp x1, arm64_stop_handler
+    add x1, x1, :lo12:arm64_stop_handler
+    bl signal
+    mov w0, #2
+    adrp x1, arm64_stop_handler
+    add x1, x1, :lo12:arm64_stop_handler
+    bl signal
+
     // Optional prefork worker pool (APP_WORKERS > 1)
     mov w24, #1
 .Lfork_loop:
@@ -270,6 +291,10 @@ main:
     b .Lfork_loop
 
 .Laccept:
+    adrp x9, arm64_stopping
+    add x9, x9, :lo12:arm64_stopping
+    ldr x10, [x9]
+    cbnz x10, .Lgraceful_exit
     mov x0, x19
     mov x1, #0
     mov x2, #0
@@ -464,6 +489,17 @@ main:
     mov x8, #SYS_close
     svc #0
     b .Laccept
+
+.Lgraceful_exit:
+    mov x0, x19
+    mov x8, #SYS_close
+    svc #0
+    mov w0, #0
+    ldp x23, x24, [sp, #48]
+    ldp x21, x22, [sp, #32]
+    ldp x19, x20, [sp, #16]
+    ldp x29, x30, [sp], #80
+    ret
 
 .Lerr:
     mov w0, #1

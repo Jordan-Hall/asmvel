@@ -49,6 +49,9 @@ otel_req_total:      .skip 8
 otel_err_total:      .skip 8
 otel_dur_sum_ms:     .skip 8
 otel_custom_cnt:     .skip 8
+otel_db_spans_total: .skip 8
+otel_db_dur_us:      .skip 8
+otel_sr_spans_total: .skip 8
 # 9 latency histogram buckets: <=1, <=5, <=10, <=25, <=50, <=100, <=250, <=1000, +Inf
 otel_buckets:        .skip 9 * 8
 otel_json_buf:       .skip 32768
@@ -470,9 +473,9 @@ av_otel_build_otlp_traces_json:
     call av_cpu_count
     mov rdi, rax
     call av_sb_int
-    strlit rdi, rsi, "\"}}]},\"scopeSpans\":[{\"scope\":{\"name\":\"asmvel.telemetry\",\"version\":\"0.6.0\"},\"spans\":["
+    strlit rdi, rsi, "\"}}]},\"scopeSpans\":[{\"scope\":{\"name\":\"asmvel.telemetry\",\"version\":\"1.0.0\"},\"spans\":["
     call av_sb_mem
-    # Emit latest span(s) (up to 8)
+    # Emit latest span(s) (up to 8) from the circular ring buffer
     mov r12, [rip + otel_span_count]
     cmp r12, 8
     jbe 1f
@@ -484,7 +487,11 @@ av_otel_build_otlp_traces_json:
     jz 21f
     mov dil, ','
     call av_sb_char
-21: imul rax, rbx, SPAN_SIZE
+21: mov rax, [rip + otel_span_count]
+    sub rax, r12                      # oldest of the latest r12 spans
+    add rax, rbx                      # current span sequence index
+    and rax, (OTEL_MAX_SPANS - 1)     # wrap into 32-slot ring buffer
+    imul rax, rax, SPAN_SIZE
     lea r13, [rip + otel_spans]
     add r13, rax
     strlit rdi, rsi, "{\"traceId\":\""
@@ -828,12 +835,62 @@ av_otel_prometheus_render:
     call av_sb_mem
     mov rdi, [rip + otel_custom_cnt]
     call av_sb_int
+    strlit rdi, rsi, "\n# HELP asmvel_db_queries_total Auto-instrumented SQL database queries\n# TYPE asmvel_db_queries_total counter\nasmvel_db_queries_total "
+    call av_sb_mem
+    mov rdi, [rip + otel_db_spans_total]
+    call av_sb_int
+    strlit rdi, rsi, "\n# HELP asmvel_surreal_queries_total Auto-instrumented SurrealDB queries\n# TYPE asmvel_surreal_queries_total counter\nasmvel_surreal_queries_total "
+    call av_sb_mem
+    mov rdi, [rip + otel_sr_spans_total]
+    call av_sb_int
     mov dil, 10
     call av_sb_char
     call av_sb_finish
     add rsp, 8
     pop r12
     pop rbx
+    ret
+
+### Auto-instrumented DB/SurrealDB child span begin (called via weak hook from database & surreal packages).
+### rdi = span_name C-string (e.g. "db.sql" or "surrealdb.query") -> rax = start_us.
+.globl av_otel_db_span_begin
+av_otel_db_span_begin:
+    push rbx
+    mov rbx, rdi
+    cmp byte ptr [rbx], 's'
+    jne 1f
+    cmp byte ptr [rbx + 1], 'u'
+    jne 1f
+    inc qword ptr [rip + otel_sr_spans_total]
+    jmp 2f
+1:  inc qword ptr [rip + otel_db_spans_total]
+2:  mov rdi, rbx
+    call av_otel_span_begin
+    call av_now_us
+    pop rbx
+    ret
+
+### Auto-instrumented DB/SurrealDB child span end (rdi = start_us returned by av_otel_db_span_begin).
+.globl av_otel_db_span_end
+av_otel_db_span_end:
+    push rbx
+    mov rbx, rdi
+    call av_now_us
+    sub rax, rbx
+    js 1f
+    add [rip + otel_db_dur_us], rax
+1:  call av_otel_span_end
+    pop rbx
+    ret
+
+.globl av_otel_db_span_count
+av_otel_db_span_count:
+    mov rax, [rip + otel_db_spans_total]
+    ret
+
+.globl av_otel_surreal_span_count
+av_otel_surreal_span_count:
+    mov rax, [rip + otel_sr_spans_total]
     ret
 
 # Built-in GET /metrics Prometheus / OpenMetrics endpoint

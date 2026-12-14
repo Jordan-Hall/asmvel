@@ -110,7 +110,7 @@
     <a class="brand" href="../">
       <span class="brand-mark accent"><svg width="13" height="13" viewBox="0 0 16 16" fill="none"><path d="M2 5h12l-2 4H6l-1.5 3H13v2H3v-2l1.5-3L2 5z" fill="currentColor"/></svg></span>
       <span>Asmvel</span>
-      <span class="brand-ver">v0.6.0</span>
+      <span class="brand-ver">v1.0.0</span>
     </a>
     <nav class="topnav">
       <a href="../">Overview</a>
@@ -150,6 +150,7 @@
         <option value="uname">4. Linux Kernel SYS_uname + SYS_getpid + SYS_getrandom</option>
         <option value="brk">5. Dynamic Heap Allocation (SYS_brk) &amp; Reverse</option>
         <option value="http">6. Pure x86-64 HTTP/1.1 JSON Response Emitter</option>
+        <option value="route">7. Interactive HTTP Route Handler (GET /api/sum?a=19&amp;b=23)</option>
       </select>
       <button class="btn-primary" id="runBtn" type="button" style="padding:7px 16px;font-size:13px">&#9654; Compile &amp; Run in Wasm</button>
     </div>
@@ -164,8 +165,9 @@
     <div class="pg-left">
       <textarea id="codeEditor" class="pg-editor" spellcheck="false" aria-label="x86-64 Assembly Source Editor"></textarea>
       <div class="pg-stdin-bar">
-        <label for="stdinInput">STDIN (fd 0)</label>
+        <label for="stdinInput">STDIN / HTTP</label>
         <input id="stdinInput" type="text" value="Hello from the browser! Asmvel compiles x86-64 straight to WebAssembly." placeholder="Input bytes read by Linux SYS_read (rax=0, rdi=0)...">
+        <button class="btn-ghost" id="sendHttpBtn" type="button" style="white-space:nowrap;font-size:12px" title="Switch to HTTP Route preset and send a live HTTP/1.1 request">Try HTTP Route</button>
       </div>
     </div>
 
@@ -570,7 +572,140 @@ _start:
     syscall
     mov rax, 60
     xor rdi, rdi
-    syscall`
+    syscall`,
+
+  route: `# Interactive HTTP/1.1 Route Handler compiled live x86-64 -> WebAssembly 1.0!
+# Reads "GET /api/sum?a=19&b=23 HTTP/1.1" from STDIN, parses a & b, returns JSON!
+.section .rodata
+hdr:
+    .ascii "HTTP/1.1 200 OK\\r\\n"
+    .ascii "Content-Type: application/json\\r\\n"
+    .ascii "Server: Asmvel/1.0.0 (wasm32-jit)\\r\\n\\r\\n"
+    .ascii "{\\"route\\":\\"/api/sum\\",\\"sum\\":"
+hdr_end:
+.equ hdr_len, hdr_end - hdr
+tail:
+    .ascii ",\\"runtime\\":\\"x86-64->wasm1\\"}\\n"
+tail_end:
+.equ tail_len, tail_end - tail
+
+.bss
+req_buf: .skip 256
+num_buf: .skip 32
+
+.text
+.globl _start
+_start:
+    # Read HTTP request line from STDIN (fd 0)
+    mov rax, 0
+    mov rdi, 0
+    lea rsi, [rip + req_buf]
+    mov rdx, 255
+    syscall
+    mov r12, rax            # bytes read
+
+    # Parse query params a=<int> and b=<int> from req_buf
+    lea rsi, [rip + req_buf]
+    xor r8, r8              # a
+    xor r9, r9              # b
+    xor rcx, rcx
+.scan:
+    cmp rcx, r12
+    jge .done_parse
+    movzx rax, byte ptr [rsi + rcx]
+    cmp rax, 61             # '='
+    jne .next_c
+    cmp rcx, 0
+    je .next_c
+    mov rdx, rcx
+    dec rdx
+    movzx r10, byte ptr [rsi + rdx]
+    inc rcx
+    call parse_uint         # rax = parsed integer, rcx advanced
+    cmp r10, 97             # 'a'
+    jne .chk_b
+    mov r8, rax
+    jmp .scan
+.chk_b:
+    cmp r10, 98             # 'b'
+    jne .scan
+    mov r9, rax
+    jmp .scan
+.next_c:
+    inc rcx
+    jmp .scan
+
+.done_parse:
+    # Emit HTTP/1.1 200 OK headers + JSON prefix
+    mov rax, 1
+    mov rdi, 1
+    lea rsi, [rip + hdr]
+    mov rdx, hdr_len
+    syscall
+
+    # Compute sum = a + b and format decimal into num_buf
+    mov rax, r8
+    add rax, r9
+    call print_uint
+
+    # Emit JSON suffix
+    mov rax, 1
+    mov rdi, 1
+    lea rsi, [rip + tail]
+    mov rdx, tail_len
+    syscall
+
+    mov rax, 60
+    xor rdi, rdi
+    syscall
+
+# Parse unsigned decimal digits at [rsi + rcx] -> rax = value, rcx advanced
+parse_uint:
+    xor rax, rax
+.pu_loop:
+    cmp rcx, r12
+    jge .pu_ret
+    movzx r11, byte ptr [rsi + rcx]
+    cmp r11, 48             # '0'
+    jl .pu_ret
+    cmp r11, 57             # '9'
+    jg .pu_ret
+    sub r11, 48
+    imul rax, rax, 10
+    add rax, r11
+    inc rcx
+    jmp .pu_loop
+.pu_ret:
+    ret
+
+# Print unsigned integer in rax to STDOUT (fd 1)
+print_uint:
+    lea r14, [rip + num_buf]
+    add r14, 31
+    mov r15, r14
+    cmp rax, 0
+    jne .pr_loop
+    dec r14
+    mov byte ptr [r14], 48
+    jmp .pr_emit
+.pr_loop:
+    cmp rax, 0
+    je .pr_emit
+    xor rdx, rdx
+    mov rbx, 10
+    div rbx
+    add rdx, 48
+    dec r14
+    mov byte ptr [r14], dl
+    jmp .pr_loop
+.pr_emit:
+    mov rdx, r15
+    sub rdx, r14
+    mov rsi, r14
+    mov rax, 1
+    mov rdi, 1
+    syscall
+    ret`
 };
 
 const editor = document.getElementById('codeEditor');
@@ -656,7 +791,19 @@ document.querySelectorAll('.pg-tab').forEach(btn => {
 });
 
 presetSel.addEventListener('change', () => {
+  if (presetSel.value === 'route') {
+    stdinInput.value = 'GET /api/sum?a=19&b=23 HTTP/1.1\\r\\nHost: localhost\\r\\n\\r\\n'.replace(/\\r\\n/g, '\r\n');
+  }
   editor.value = PRESETS[presetSel.value] || PRESETS.hello;
+  compileAndRun();
+});
+
+document.getElementById('sendHttpBtn').addEventListener('click', () => {
+  presetSel.value = 'route';
+  editor.value = PRESETS.route;
+  if (!stdinInput.value.startsWith('GET ')) {
+    stdinInput.value = 'GET /api/sum?a=19&b=23 HTTP/1.1';
+  }
   compileAndRun();
 });
 

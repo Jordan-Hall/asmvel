@@ -12,6 +12,8 @@
 .weak av_tls_read
 .weak av_tls_write_all
 .weak av_tls_close
+.weak av_otel_db_span_begin
+.weak av_otel_db_span_end
 
 .bss
 .balign 16
@@ -775,8 +777,18 @@ av_surreal_rpc:
 av_surreal_query:
     push rbx
     push r12
+    push r13
+    push r14
     sub rsp, 8
     mov rbx, rdi
+    xor r13d, r13d
+    mov rax, [rip + av_otel_db_span_begin@GOTPCREL]
+    test rax, rax
+    jz 1f
+    cstr rdi, "surrealdb.query"
+    call rax
+    mov r13, rax
+1:  mov rdi, rbx
     call av_strlen
     mov r12, rax
     cstr rdi, "POST"
@@ -785,7 +797,18 @@ av_surreal_query:
     mov rcx, r12
     cstr r8, "text/plain"
     call av_surreal_http
+    mov r14, rax
+    mov r12, rdx
+    mov rax, [rip + av_otel_db_span_end@GOTPCREL]
+    test rax, rax
+    jz 2f
+    mov rdi, r13
+    call rax
+2:  mov rax, r14
+    mov rdx, r12
     add rsp, 8
+    pop r14
+    pop r13
     pop r12
     pop rbx
     ret
