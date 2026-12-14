@@ -7,7 +7,7 @@
   "depends": ["pal"],
   "libs": [],
   "files": ["pal.s", "runtime.s"],
-  "lines": 545,
+  "lines": 557,
   "symbol_count": 16,
   "macro_count": 0,
   "command_count": 0,

@@ -1660,3 +1660,48 @@ log_rank:
     pop r12
     pop rbx
     ret
+
+### Auto-detect available server CPU cores via Linux sched_getaffinity (204)
+### (respects taskset, cpusets & Docker --cpuset-cpus; supports up to 1024 cores).
+### Returns rax >= 1.
+.globl av_cpu_count
+av_cpu_count:
+    push rbx
+    sub rsp, 136                      # 128-byte cpu_set_t mask + alignment
+    xor eax, eax
+    mov rdi, rsp
+    mov ecx, 16
+    rep stosq
+    mov eax, 204                      # SYS_sched_getaffinity
+    xor edi, edi
+    mov esi, 128
+    mov rdx, rsp
+    syscall
+    test rax, rax
+    jle .Lcc_one
+    mov rcx, rax
+    xor ebx, ebx
+    xor r8d, r8d
+1:  cmp r8, rcx
+    jae .Lcc_done
+    movzx edx, byte ptr [rsp + r8]
+2:  test edx, edx
+    jz 3f
+    mov eax, edx
+    and eax, 1
+    add ebx, eax
+    shr edx, 1
+    jmp 2b
+3:  inc r8
+    jmp 1b
+.Lcc_done:
+    test ebx, ebx
+    jz .Lcc_one
+    mov eax, ebx
+    jmp .Lcc_ret
+.Lcc_one:
+    mov eax, 1
+.Lcc_ret:
+    add rsp, 136
+    pop rbx
+    ret

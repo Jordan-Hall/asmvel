@@ -12,7 +12,7 @@
 .weak __stop_asmvel_reset
 .weak av_h2_serve_conn
 
-.equ MAX_WORKERS,   64
+.equ MAX_WORKERS,   256
 .equ MAX_CONNS,     1024
 .equ CONN_SIZE,     48                # fd(8), peer_ip(4), reqs_left(4), last_active(8), carry_l(8), carry_p(8), pad(8)
 .equ CARRY_CAP,     4096
@@ -336,8 +336,26 @@ av_serve:
     call av_env_int
 11: mov r13, rax                      # port
     cstr rdi, "SERVER_WORKERS"
-    mov esi, 4
-    call av_env_int
+    call av_env
+    test rdx, rdx
+    jz .Lw_auto
+    push rax
+    push rdx
+    mov rdi, rax
+    mov rsi, rdx
+    cstr rdx, "auto"
+    call av_streq_cstr
+    pop rdx
+    pop rdi
+    test eax, eax
+    jnz .Lw_auto
+    mov rsi, rdx
+    call av_atoi
+    test edx, edx
+    jnz .Lw_clamp
+.Lw_auto:
+    call av_cpu_count                 # auto-scale to full server CPU core count!
+.Lw_clamp:
     cmp rax, 1
     jge 12f
     mov eax, 1
@@ -1001,6 +1019,11 @@ peer_str:
     ret
 
 # Set peer IPv4 address for non-epoll servers (e.g. native TLS)
+.globl av_server_workers
+av_server_workers:
+    mov rax, [rip + num_workers]
+    ret
+
 .globl av_set_peer_ip
 av_set_peer_ip:
     mov [rip + peer_ip], edi

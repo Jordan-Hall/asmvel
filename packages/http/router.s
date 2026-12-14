@@ -9,6 +9,8 @@
 .weak __stop_asmvel_routes
 .weak __start_asmvel_global_mw
 .weak __stop_asmvel_global_mw
+.weak av_otel_start_request_trace
+.weak av_otel_end_request_trace
 
 .bss
 .balign 16
@@ -353,8 +355,16 @@ av_dispatch_request:
     jmp 7f
 6:  lea rdi, [rip + route_fallback]
     call pipe_push
-7:  call av_next
-    pop r13
+7:  lea rax, [rip + av_otel_start_request_trace]
+    test rax, rax
+    jz 70f
+    call rax
+70: call av_next
+    lea rax, [rip + av_otel_end_request_trace]
+    test rax, rax
+    jz 71f
+    call rax
+71: pop r13
     pop r12
     pop rbx
     ret

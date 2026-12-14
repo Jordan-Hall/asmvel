@@ -699,26 +699,25 @@ $ make test-specs                    # runs official upstream submodules (318+ v
     title: 'GPU Compute & All-CPU Targets',
     lead: 'Accelerate math on NVIDIA CUDA, AMD ROCm/HIP, Intel Level Zero, and FMA3/AVX2/AVX-512 SIMD — and deploy across 10 CPU/OS targets.',
     html: `
-      <h2 id="gpu-compute">NVIDIA CUDA, AMD ROCm/HIP &amp; CPU SIMD</h2>
-      <p>Inspect your CPU brand, SIMD instruction sets, and run a live GPU self-test with <code>anvil gpu:info</code>:</p>
+      <h2 id="gpu-compute">Auto CPU &amp; GPU Scaling (Full Server Spec)</h2>
+      <p>By default, Asmvel automatically scales to <strong>100% of your server&rsquo;s hardware</strong>: <code>SERVER_WORKERS=auto</code> / <code>APP_WORKERS=auto</code> detects all available logical CPU cores (Linux x86-64/ARM64, macOS Apple Silicon) while respecting container CPU masks, and <code>GPU_BACKEND=auto</code> probes NVIDIA CUDA PTX, AMD ROCm/HIP, Intel Level Zero, Vulkan, OpenCL, and AVX-512F/FMA3/AVX2/SSE2 SIMD:</p>
       <div class="code-window">
         <div class="code-tabs"><div class="code-tab-list"><button class="code-tab active" type="button">Terminal</button></div></div>
         <pre class="code-body">$ anvil gpu:info
   CPU Model      : 13th Gen Intel(R) Core(TM) i7-13850HX
+  CPU Cores Auto : 28 logical cores (SERVER_WORKERS=auto)
   Active Backend : cuda
   GPU Device     : NVIDIA RTX 2000 Ada Generation Laptop GPU
   CPU SIMD Caps  : SSE2 AES-NI AVX2 FMA3 SHA-NI
   CUDA PTX Test  : PASS (av_vec_add_f32 executed on NVIDIA GPU)</pre>
       </div>
       <div class="code-window">
-        <div class="code-tabs"><div class="code-tab-list"><button class="code-tab active" type="button">Calling SIMD, CUDA PTX &amp; AMD ROCm/HIP</button></div></div>
-        <pre class="code-body"># Automatic FMA3 / AVX2 (256-bit) / SSE2 on AMD &amp; Intel CPUs:
-call av_gpu_vec_add_f32
+        <div class="code-tabs"><div class="code-tab-list"><button class="code-tab active" type="button">Auto GPU + SIMD Compute Dispatch</button></div></div>
+        <pre class="code-body"># Auto-dispatches to physical GPU VRAM when available (n &gt;= 256), else AVX-512/FMA3/AVX2/SSE2:
+gpu_auto_vec_add r12, r13, r14, 4096
 
-# Execute directly on NVIDIA GPU VRAM (PTX 6.5):
+# Or target NVIDIA CUDA PTX / AMD ROCm HSACO explicitly:
 call av_gpu_cuda_vec_add_f32
-
-# Execute directly on AMD GPU (ROCm/HIP HSACO):
 call av_gpu_rocm_launch_hsaco</pre>
       </div>
 
@@ -761,6 +760,41 @@ $ anvil ai:diagnose --send           # send to OpenAI, Anthropic, or Ollama</pre
         <div class="code-tabs"><div class="code-tab-list"><button class="code-tab active" type="button">Install Skills</button></div></div>
         <pre class="code-body">$ anvil skill:list
 $ anvil skill:install .agents/skills</pre>
+      </div>`
+  },
+  {
+    group: 'Hardware, AI & Testing',
+    slug: 'telemetry-otel',
+    title: 'OpenTelemetry & Prometheus',
+    lead: 'Standards-compliant W3C Trace Context (traceparent), OTLP/HTTP JSON traces/metrics/logs over HTTP & TLS 1.3, and built-in Prometheus /metrics in pure assembly.',
+    html: `
+      <h2 id="otel-setup">Zero-Config W3C Trace Context &amp; Prometheus /metrics</h2>
+      <p>Add <code>telemetry</code> to <code>asmvel.packages</code>. Every HTTP request automatically parses incoming W3C <code>traceparent</code> headers (rejecting all-zero IDs per W3C spec), generates cryptographic 128-bit trace IDs and 64-bit span IDs, propagates <code>traceparent</code> on responses, records latency histograms, and exposes <code>GET /metrics</code>:</p>
+      <div class="code-window">
+        <div class="code-tabs"><div class="code-tab-list"><button class="code-tab active" type="button">Terminal</button></div></div>
+        <pre class="code-body">$ anvil package:add telemetry
+$ anvil otel:status
+$ curl -i http://127.0.0.1:8000/metrics
+# TYPE asmvel_http_requests_total counter
+# TYPE asmvel_http_request_duration_ms histogram
+# TYPE asmvel_cpu_cores gauge</pre>
+      </div>
+
+      <h2 id="otel-spans">Custom Spans, Counters &amp; OTLP/HTTP Export</h2>
+      <p>Set <code>OTEL_EXPORTER_OTLP_ENDPOINT</code> (e.g. OpenTelemetry Collector, Jaeger, Grafana Tempo, Honeycomb, Datadog, or Axiom) to stream OTLP/HTTP JSON v1.3 traces, metrics, and trace-correlated logs:</p>
+      <div class="code-window">
+        <div class="code-tabs"><div class="code-tab-list"><button class="code-tab active" type="button">OrderController_store &amp; .env</button></div></div>
+        <pre class="code-body">controller_fn OrderController_store
+    otel_span_begin "orders.charge_card"
+    otel_counter_inc
+    otel_log "INFO", "Order charged cleanly"
+    otel_span_end
+    respond_status 201
+end_fn
+
+# .env (optional — local spans &amp; /metrics work with zero config)
+# OTEL_SERVICE_NAME=orders-api
+# OTEL_EXPORTER_OTLP_ENDPOINT=http://127.0.0.1:4318</pre>
       </div>`
   }
 ];

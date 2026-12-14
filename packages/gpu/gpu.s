@@ -409,8 +409,8 @@ gpu_probe_opencl:
     pop rbx
     ret
 
-### Initialize GPU subsystem and auto-detect best hardware backend.
-# Returns rax = backend ID (1=cuda, 2=rocm, 3=vulkan, 4=opencl, 0=cpu-simd)
+### Initialize GPU subsystem and auto-detect best hardware backend (GPU_BACKEND=auto|cuda|rocm|cpu).
+# Returns rax = backend ID (1=cuda, 2=rocm, 3=level-zero, 4=vulkan, 5=opencl, 0=cpu-simd)
 .globl av_gpu_init
 av_gpu_init:
     cmp qword ptr [rip + gpu_inited], 0
@@ -419,6 +419,18 @@ av_gpu_init:
     mov qword ptr [rip + gpu_inited], 1
     mov qword ptr [rip + gpu_backend], GPU_BACKEND_CPU_SIMD
     mov qword ptr [rip + gpu_dev_count], 0
+    # Respect explicit GPU_BACKEND=cpu|simd override; default is "auto" (full hardware spec!)
+    cstr rdi, "GPU_BACKEND"
+    call av_env
+    test rdx, rdx
+    jz .Lgi_probe_all
+    mov rdi, rax
+    mov rsi, rdx
+    cstr rdx, "cpu"
+    call av_streq_cstr
+    test eax, eax
+    jnz 8f
+.Lgi_probe_all:
     call gpu_probe_cuda
     test eax, eax
     jnz 8f
@@ -434,6 +446,47 @@ av_gpu_init:
     call gpu_probe_opencl
 8:  add rsp, 8
 9:  mov rax, [rip + gpu_backend]
+    ret
+
+### Auto-dispatched vector addition: uses physical GPU VRAM when available (n >= 256)
+### and automatically falls back to fastest CPU SIMD (AVX2/FMA3/SSE2) otherwise.
+### rdi = dst, rsi = a, rdx = b, rcx = count -> eax = 0
+.globl av_gpu_auto_vec_add_f32
+av_gpu_auto_vec_add_f32:
+    push rbx
+    push r12
+    push r13
+    push r14
+    sub rsp, 8
+    mov rbx, rdi
+    mov r12, rsi
+    mov r13, rdx
+    mov r14, rcx
+    call av_gpu_init
+    cmp rax, GPU_BACKEND_CUDA
+    jne .Lgav_simd
+    cmp r14, 256
+    jb .Lgav_simd
+    mov rdi, rbx
+    mov rsi, r12
+    mov rdx, r13
+    mov rcx, r14
+    call av_gpu_cuda_vec_add_f32
+    test eax, eax
+    jz .Lgav_done
+.Lgav_simd:
+    mov rdi, rbx
+    mov rsi, r12
+    mov rdx, r13
+    mov rcx, r14
+    call av_gpu_vec_add_f32
+    xor eax, eax
+.Lgav_done:
+    add rsp, 8
+    pop r14
+    pop r13
+    pop r12
+    pop rbx
     ret
 
 ### Return active GPU backend name as C string ("cuda", "rocm", "level-zero", "vulkan", "opencl", "cpu-simd").
@@ -1062,6 +1115,13 @@ cmd_gpu_info:
     call av_print_cstr
     call av_cpu_brand_string
     mov rdi, rax
+    call av_print_cstr
+    cstr rdi, "\n  CPU Cores Auto : "
+    call av_print_cstr
+    call av_cpu_count
+    mov rdi, rax
+    call av_print_int
+    cstr rdi, " logical cores (SERVER_WORKERS=auto)"
     call av_print_cstr
     cstr rdi, "\n  Active Backend : "
     call av_print_cstr

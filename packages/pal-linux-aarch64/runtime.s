@@ -174,18 +174,29 @@ main:
     ble 1f
     mov w21, w0
 1:
-    // Determine workers (APP_WORKERS env or default 1)
-    mov w23, #1
+    // Determine workers (APP_WORKERS=N or auto-detect full ARM64 server CPU cores!)
+    mov x0, #84                       // _SC_NPROCESSORS_ONLN on Linux
+    bl sysconf
+    cmp x0, #1
+    bge 18f
+    mov x0, #1
+18: cmp x0, #64
+    ble 19f
+    mov x0, #64
+19: mov w23, w0
     adrp x0, s_env_workers
     add x0, x0, :lo12:s_env_workers
     bl getenv
     cbz x0, 2f
+    ldrb w1, [x0]
+    cmp w1, #'a'                      // "auto" -> keep detected full core count
+    beq 2f
     bl atoi
     cmp w0, #1
     blt 2f
-    cmp w0, #16
+    cmp w0, #64
     ble 21f
-    mov w0, #16
+    mov w0, #64
 21: mov w23, w0
 2:
     // socket(AF_INET=2, SOCK_STREAM=1, 0)

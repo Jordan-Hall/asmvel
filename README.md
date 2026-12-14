@@ -152,13 +152,17 @@ controller_fn UploadController_store
 end_fn
 ```
 
-### 4. NVIDIA CUDA PTX, AMD ROCm/HIP &amp; CPU SIMD
+### 4. Auto CPU &amp; GPU Scaling + OpenTelemetry (OTel v1.3)
+
+`SERVER_WORKERS=auto` / `APP_WORKERS=auto` automatically scales worker pools to 100% of available server CPU cores (Linux x86-64/ARM64, macOS Apple Silicon), `GPU_BACKEND=auto` picks the fastest GPU/SIMD compute backend, and `asmvel/telemetry` adds **W3C Trace Context (`traceparent`)**, **OTLP/HTTP JSON (`/v1/traces`, `/v1/metrics`, `/v1/logs`)**, and **Prometheus `/metrics`**:
 
 ```asm
 action_fn compute_embeddings
-    call av_gpu_vec_add_f32              # auto-dispatches AVX-512F / FMA3 / AVX2 / SSE2
-    call av_gpu_cuda_vec_add_f32         # native NVIDIA GPU VRAM PTX 6.5 kernel launch
-    call av_gpu_rocm_launch_hsaco        # native AMD ROCm/HIP HSACO kernel launch
+    gpu_auto_vec_add r12, r13, r14, 4096 # auto GPU VRAM (CUDA/ROCm) or AVX-512/FMA3/AVX2/SSE2
+    otel_span_begin "embeddings.batch"
+    otel_counter_inc
+    otel_log "INFO", "Batch complete"
+    otel_span_end
 end_fn
 ```
 
@@ -235,7 +239,7 @@ anvil package:lock               # deterministic anvil.lock pinned to commit SHA
 anvil doc surreal                # view self-generated docs.rs API docs in terminal
 ```
 
-- **23 Core Framework Packages:** `pal`, `core`, `crypto`, `tls`, `http`, `database`, `surreal`, `redis`, `view`, `auth`, `validation`, `cache`, `queue`, `events`, `mail`, `lang`, `rpc`, `storage`, `inertia`, `gpu`, `ai`, `testing`, `console`.
+- **24 Core Framework Packages:** `pal`, `core`, `crypto`, `tls`, `http`, `database`, `surreal`, `redis`, `view`, `auth`, `validation`, `cache`, `queue`, `events`, `mail`, `lang`, `rpc`, `storage`, `inertia`, `telemetry`, `gpu`, `ai`, `testing`, `console`.
 - **14 Target PAL Packages:** `pal-linux-x86_64`, `pal-linux-aarch64`, `pal-linux-riscv64`, `pal-linux-armhf`, `pal-linux-ppc64le`, `pal-linux-s390x`, `pal-macos-arm64`, `pal-macos-x86_64`, `pal-windows-x86_64`, `pal-wasm32`, `pal-embedded`, `pal-cortex-m`, `pal-riscv32`, `pal-avr`.
 - **Submit Your Own Package:** Add an entry to [`docs/registry/community.json`](docs/registry/community.json) and open a PR using the [Package Submission PR Template](.github/PULL_REQUEST_TEMPLATE/submit_package.md) — CI validates the schema automatically and publishes your package on **https://jordan-hall.github.io/asmvel/packages/**.
 

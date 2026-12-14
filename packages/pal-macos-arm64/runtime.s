@@ -156,17 +156,29 @@ _main:
     ble 1f
     mov w21, w0
 1:
-    mov w23, #1
+    // Auto-detect full Apple Silicon CPU core count via _sysconf(_SC_NPROCESSORS_ONLN=58)
+    mov x0, #58
+    bl _sysconf
+    cmp x0, #1
+    bge 18f
+    mov x0, #1
+18: cmp x0, #64
+    ble 19f
+    mov x0, #64
+19: mov w23, w0
     adrp x0, s_env_workers@PAGE
     add x0, x0, s_env_workers@PAGEOFF
     bl _getenv
     cbz x0, 2f
+    ldrb w1, [x0]
+    cmp w1, #'a'                      // "auto" -> keep detected Apple Silicon core count
+    beq 2f
     bl _atoi
     cmp w0, #1
     blt 2f
-    cmp w0, #16
+    cmp w0, #64
     ble 21f
-    mov w0, #16
+    mov w0, #64
 21: mov w23, w0
 2:
     bl _av_pal_socket_tcp

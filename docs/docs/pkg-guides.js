@@ -730,5 +730,28 @@ surreal_vector_search "docs", "embedding", "[0.1,0.9,0.2]", 5, "cosine"
 surreal_fts           "docs", "body", "assembly"
 surreal_live          "orders"</pre>
       </div>`
+  },
+  telemetry: {
+    group: 'Tooling, GPU & AI Packages',
+    title: 'asmvel/telemetry — OpenTelemetry (OTel v1.3) & Prometheus',
+    lead: 'Pure-assembly W3C Trace Context (traceparent), OTLP/HTTP JSON traces/metrics/logs over TCP & TLS 1.3, custom spans, and built-in GET /metrics Prometheus exposition.',
+    html: `
+      <h2 id="otel-quick">Quick Start: Spans, OTLP &amp; Prometheus</h2>
+      <div class="code-window">
+        <div class="code-tabs"><div class="code-tab-list"><button class="code-tab active" type="button">Controller + .env</button></div></div>
+        <pre class="code-body">.include "asmvel.inc"
+
+controller_fn BillingController_charge
+    otel_span_begin "billing.stripe"
+    otel_counter_inc
+    otel_log "INFO", "Invoice settled"
+    otel_span_end
+    respond_status 200
+end_fn
+
+# .env:
+# OTEL_SERVICE_NAME=billing-api
+# OTEL_EXPORTER_OTLP_ENDPOINT=https://otlp.example.com</pre>
+      </div>`
   }
 };

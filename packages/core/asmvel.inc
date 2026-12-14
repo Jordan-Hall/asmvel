@@ -1338,4 +1338,36 @@
     call av_surreal_use_conn
 .endm
 
+# OpenTelemetry (OTel v1.3) & Auto GPU/CPU DSL Macros (packages/telemetry, packages/gpu)
+.macro otel_span_begin name
+    cstr rdi, "\name"
+    call av_otel_span_begin
+.endm
+
+.macro otel_span_end
+    call av_otel_span_end
+.endm
+
+.macro otel_counter_inc delta=1
+    mov edi, \delta
+    call av_otel_counter_inc
+.endm
+
+.macro otel_log severity, message
+    cstr rdi, "\severity"
+    cstr rsi, "\message"
+    call av_otel_build_otlp_logs_json
+    cstr rdi, "/v1/logs"
+    mov rsi, rax
+    call av_otel_export_otlp
+.endm
+
+.macro gpu_auto_vec_add dst, a, b, count
+    mov rdi, \dst
+    mov rsi, \a
+    mov rdx, \b
+    mov rcx, \count
+    call av_gpu_auto_vec_add_f32
+.endm
+
 

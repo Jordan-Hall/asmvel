@@ -1,0 +1,43 @@
+{
+  "name": "telemetry",
+  "version": "0.6.0",
+  "category": "Core & PAL",
+  "description": "OpenTelemetry standards package: W3C Trace Context (traceparent), OTLP/HTTP JSON traces/metrics/logs exporter (HTTP & TLS 1.3), spans, latency histograms, and Prometheus/OpenMetrics /metrics endpoint.",
+  "readme": "# `asmvel/telemetry` — Pure-Assembly OpenTelemetry (OTel) Standards Package\n\nStandards-compliant observability for Asmvel in **100% pure x86-64 assembly** — zero C, zero Go, zero external agents required.\n\n## Supported Standards\n\n- **W3C Trace Context (`traceparent` v00):** Automatically parses incoming `traceparent` headers on every HTTP request (validating hex & rejecting all-zero IDs per W3C spec), generates cryptographic 128-bit `trace_id` + 64-bit `span_id`, and propagates `traceparent` on responses.\n- **OTLP/HTTP JSON v1.3 (`POST /v1/traces`, `/v1/metrics`, `/v1/logs`):** Native pure-assembly exporter over TCP + OpenSSL 3.5 TLS 1.3 to any OpenTelemetry Collector, Jaeger, Grafana Tempo, Honeycomb, Datadog, or Axiom endpoint (`OTEL_EXPORTER_OTLP_ENDPOINT`, `OTEL_SERVICE_NAME`, `OTEL_EXPORTER_OTLP_HEADERS`).\n- **Prometheus / OpenMetrics (`/metrics`):** Built-in `GET /metrics` exposition reporting `asmvel_http_requests_total`, `asmvel_http_errors_total`, `asmvel_http_request_duration_ms_bucket` histograms, `asmvel_cpu_cores` (auto-detected), `asmvel_server_workers`, and custom counters.\n\n## Quick Start\n\nAdd `telemetry` to `asmvel.packages`:\n\n```ini\npackages = pal core crypto http telemetry console\n```\n\nConfigure in `.env` (optional — Prometheus `/metrics` and W3C `traceparent` work immediately with zero config):\n\n```dotenv\nOTEL_SERVICE_NAME=my-asmvel-api\nOTEL_EXPORTER_OTLP_ENDPOINT=http://127.0.0.1:4318\n```\n\nUse custom spans, counters, and trace-correlated OTLP logs in any controller:\n\n```asm\n.include \"asmvel.inc\"\n\ncontroller_fn OrderController_store\n    otel_span_begin \"orders.charge_card\"\n    # ... business logic ...\n    otel_counter_inc\n    otel_log \"INFO\", \"Order charged successfully\"\n    otel_span_end\n\n    respond_status 201\n    respond_json\n    json_obj\n        json_field_lit \"status\", \"ok\"\n    json_end\nend_fn\n```\n\nInspect live telemetry status in the terminal:\n\n```sh\nanvil otel:status\ncurl http://127.0.0.1:8000/metrics\n```\n",
+  "depends": ["pal", "core", "crypto", "http"],
+  "libs": [],
+  "files": ["otel.s", "tests/TelemetryTest.s"],
+  "lines": 967,
+  "symbol_count": 12,
+  "macro_count": 0,
+  "command_count": 1,
+  "path": "packages/telemetry",
+  "docs_url": "registry/docs/telemetry.json",
+  "install": "anvil package:add telemetry",
+  "symbols": [
+    {"name": "av_otel_parse_traceparent", "doc": "Parse and validate a W3C Trace Context `traceparent` header (v00). Format: `00-<32 lowercase hex>-<16 lowercase hex>-<2 hex>` (55 bytes; rejects all-zero IDs). rdi = ptr, rsi = len -> eax = 1 valid (populated otel_trace_id/parent_id/flags), 0 invalid.", "file": "packages/telemetry/otel.s", "line": 167},
+    {"name": "av_otel_start_request_trace", "doc": "Start an OpenTelemetry HTTP server request trace (called automatically by router weak hook). Parses incoming W3C `traceparent` or generates fresh 128-bit trace_id + 64-bit span_id, and sets outgoing `traceparent` response header.", "file": "packages/telemetry/otel.s", "line": 238},
+    {"name": "av_otel_end_request_trace", "doc": "End current HTTP request trace: records duration histogram, counters, completed span, and exports via OTLP/HTTP when OTEL_EXPORTER_OTLP_ENDPOINT is configured.", "file": "packages/telemetry/otel.s", "line": 278},
+    {"name": "av_otel_get_traceparent", "doc": "Return active W3C traceparent string (rax = ptr, rdx = 55).", "file": "packages/telemetry/otel.s", "line": 363},
+    {"name": "av_otel_span_begin", "doc": "Begin a custom named OpenTelemetry child span (rdi = name C-string).", "file": "packages/telemetry/otel.s", "line": 383},
+    {"name": "av_otel_span_end", "doc": "End the active custom span and append it to the OpenTelemetry span ring buffer.", "file": "packages/telemetry/otel.s", "line": 404},
+    {"name": "av_otel_counter_inc", "doc": "Increment custom OpenTelemetry application counter by rdi (default 1 when rdi==0).", "file": "packages/telemetry/otel.s", "line": 444},
+    {"name": "av_otel_build_otlp_traces_json", "doc": "Build spec-compliant OTLP/HTTP JSON v1.3 Traces envelope (resourceSpans/scopeSpans/spans). Returns (rax = json ptr, rdx = len).", "file": "packages/telemetry/otel.s", "line": 455},
+    {"name": "av_otel_build_otlp_metrics_json", "doc": "Build spec-compliant OTLP/HTTP JSON v1.3 Metrics envelope (resourceMetrics). Returns (rax = json ptr, rdx = len).", "file": "packages/telemetry/otel.s", "line": 532},
+    {"name": "av_otel_build_otlp_logs_json", "doc": "Build spec-compliant OTLP/HTTP JSON v1.3 Logs envelope correlated with active traceId & spanId. rdi = severity C-str (\"INFO\"|\"WARN\"|\"ERROR\"), rsi = body C-str -> (rax = json ptr, rdx = len).", "file": "packages/telemetry/otel.s", "line": 560},
+    {"name": "av_otel_export_otlp", "doc": "Export OTLP/HTTP JSON payload to OTEL_EXPORTER_OTLP_ENDPOINT + signal path (e.g. \"/v1/traces\", \"/v1/metrics\", \"/v1/logs\") over native TCP or OpenSSL 3.5 TLS 1.3. rdi = signal_path_cstr, rsi = json_p, rdx = json_l -> rax = 0 ok / -1 err.", "file": "packages/telemetry/otel.s", "line": 610},
+    {"name": "av_otel_prometheus_render", "doc": "Render Prometheus / OpenMetrics exposition text -> (rax = ptr, rdx = len).", "file": "packages/telemetry/otel.s", "line": 767}
+  ],
+  "macros": [
+
+  ],
+  "commands": [
+    {"name": "otel:status", "handler": "cmd_otel_status", "desc": "Show OpenTelemetry (W3C Trace Context, OTLP & Prometheus) status", "file": "packages/telemetry/otel.s", "line": 22}
+  ],
+  "routes": [
+
+  ],
+  "middlewares": [
+
+  ]
+}
