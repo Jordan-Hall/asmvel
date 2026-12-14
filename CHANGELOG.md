@@ -2,6 +2,28 @@
 
 All notable changes to **Asmvel** are documented in this file using [Conventional Commits v1.0.0](https://www.conventionalcommits.org/en/v1.0.0/) and [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [0.7.0](https://github.com/Jordan-Hall/asmvel/compare/v0.6.0...v0.7.0) (2026-12-14)
+
+
+### Features
+
+* **anvil:** add pure-assembly static memory, leak & ABI checker (anvil check) ([8fd1fb0](https://github.com/Jordan-Hall/asmvel/commit/8fd1fb014e58a5de242fe45b51e8d8d6a2272daa))
+* **ide:** add hardware arena guards, anvil check --json/MEM006/ABI002 & LSP/IDE plugins ([f2a41bc](https://github.com/Jordan-Hall/asmvel/commit/f2a41bc5db99b0b123f8452be8b8d53483e8d493))
+* **surreal:** full SurrealDB v3/v4 CBOR v2 & live CI benchmark stats on all pages ([03b2643](https://github.com/Jordan-Hall/asmvel/commit/03b2643a24bc22ae34749743c4f9a4b84d411211))
+* **telemetry:** add OpenTelemetry OTLP/W3C/Prometheus & auto CPU/GPU scaling ([991e0b3](https://github.com/Jordan-Hall/asmvel/commit/991e0b37fa90dbbaf44af38a69aaf701c6fd17eb))
+
+
+### Bug Fixes
+
+* **benchmarks:** seed exact chirper migrations, chmod k6 out dir & rebase before push ([fcf8dc4](https://github.com/Jordan-Hall/asmvel/commit/fcf8dc4c4af170ccb84992a90d86cb84482dfdc1))
+* **safety:** harden 40 strcpy calls, http3 FD close, http-arena pool & strict CI audit ([fed0517](https://github.com/Jordan-Hall/asmvel/commit/fed0517ee0f77306b57cfb52152a66ecaf5dda67))
+
+
+### CI/CD & Benchmarks
+
+* **ide:** package downloadable VS Code VSIX, Neovim & Zed IDE plugins in CI & releases ([b2ca48b](https://github.com/Jordan-Hall/asmvel/commit/b2ca48b8792a11bedd70a7682806dbaf8e5efd38))
+* **release:** add release-please, multi-framework release benchmarks & overhaul README ([760377d](https://github.com/Jordan-Hall/asmvel/commit/760377dc3aee8af43dc2fb2c152d53a226cebcb0))
+
 ## [0.6.0] - 2026-12-14
 
 ### Added
