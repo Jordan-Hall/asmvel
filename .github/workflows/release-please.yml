@@ -86,7 +86,7 @@ jobs:
       - name: Run Multi-Framework Docker + MySQL 8.4 + k6 Benchmarks
         env:
           BENCH_DURATION: '30s'
-          BENCH_FRAMEWORKS: 'asmvel-edge,asmvel-native,laravel-go,beego-go,laravel-rust,rocket'
+          BENCH_FRAMEWORKS: 'asmvel-edge,asmvel-native,laravel-go,beego-go,laravel-rust,rocket,laravel-php,django-drf,rails'
         run: |
           NEXT_VER=$(cat VERSION 2>/dev/null | tr -d '[:space:]' || echo 'next')
           export BENCH_TAG="v${NEXT_VER#v}"

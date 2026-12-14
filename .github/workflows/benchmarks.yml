@@ -16,7 +16,7 @@ on:
       frameworks:
         description: Comma-separated frameworks to run
         required: false
-        default: 'asmvel-edge,asmvel-native,laravel-go,beego-go,laravel-rust,rocket'
+        default: 'asmvel-edge,asmvel-native,laravel-go,beego-go,laravel-rust,rocket,laravel-php,django-drf,rails'
 
 permissions:
   contents: write

@@ -15,7 +15,7 @@ TAG="${BENCH_TAG:-$(cat "$ROOT/VERSION" 2>/dev/null || echo 'dev')}"
 DURATION="${BENCH_DURATION:-45s}"
 START_RPS="${BENCH_START_RPS:-100}"
 END_RPS="${BENCH_END_RPS:-5000}"
-FRAMEWORKS="${BENCH_FRAMEWORKS:-asmvel-edge,asmvel-native,laravel-go,beego-go,laravel-rust,rocket}"
+FRAMEWORKS="${BENCH_FRAMEWORKS:-asmvel-edge,asmvel-native,laravel-go,beego-go,laravel-rust,rocket,laravel-php,django-drf,rails}"
 
 mkdir -p "$OUT_DIR"
 chmod 777 "$OUT_DIR"
@@ -288,6 +288,88 @@ DF
         echo "  [skip] rocket build skipped on this runner"
       fi
       ;;
+
+    laravel-php)
+      if docker build -q -t chirper-laravel-php:bench -f - "$ROOT/benchmarks/chirper/implementations/laravel-php" <<'DF' >/dev/null 2>&1; then
+FROM dunglas/frankenphp:php8.4
+RUN install-php-extensions pdo_mysql pcntl
+COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
+WORKDIR /app
+COPY . .
+RUN composer install --no-dev --optimize-autoloader --no-interaction --no-scripts \
+    && mkdir -p storage/framework/cache storage/framework/sessions storage/framework/views bootstrap/cache \
+    && chmod -R 777 storage bootstrap/cache
+EXPOSE 8000
+ENTRYPOINT ["php", "artisan", "octane:frankenphp", "--host=0.0.0.0", "--port=8000", "--workers=4"]
+DF
+        docker run -d --name bench-app --network "$NET" --cpus=1 --memory=4g \
+          -e APP_ENV=production -e APP_DEBUG=false \
+          -e APP_KEY="base64:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=" \
+          -e DB_CONNECTION=mysql -e DB_HOST=bench-mysql -e DB_PORT=3306 \
+          -e DB_DATABASE=chirper -e DB_USERNAME=root -e DB_PASSWORD=benchpass \
+          -e SESSION_DRIVER=array -e CACHE_STORE=array -e OCTANE_WORKERS=4 \
+          chirper-laravel-php:bench >/dev/null
+        start_nginx
+        if wait_ready "http://bench-nginx:8080"; then
+          run_k6_chirper "laravel-php" "http://bench-nginx:8080"
+          echo "0.0|0" > "$OUT_DIR/meta-laravel-php.txt"
+        fi
+      else
+        echo "  [skip] laravel-php build skipped on this runner"
+      fi
+      ;;
+
+    django-drf)
+      if docker build -q -t chirper-django:bench -f - "$ROOT/benchmarks/chirper/implementations/django-drf" <<'DF' >/dev/null 2>&1; then
+FROM python:3.13-slim
+RUN apt-get update && apt-get install -y --no-install-recommends default-libmysqlclient-dev gcc pkg-config \
+    && rm -rf /var/lib/apt/lists/*
+WORKDIR /app
+COPY . .
+RUN pip install --no-cache-dir "Django>=5.2,<5.3" "djangorestframework>=3.16,<3.17" "dj-database-url>=3,<4" "gunicorn>=23,<24" "mysqlclient>=2.2,<3" "python-dotenv>=1,<2"
+EXPOSE 8000
+ENTRYPOINT ["gunicorn", "-c", "gunicorn.conf.py", "-w", "4", "-b", "0.0.0.0:8000", "config.wsgi:application"]
+DF
+        docker run -d --name bench-app --network "$NET" --cpus=1 --memory=4g \
+          -e SECRET_KEY="bench-django-secret" -e DEBUG=false -e ALLOWED_HOSTS="*" \
+          -e DATABASE_URL="mysql://root:benchpass@bench-mysql:3306/chirper" \
+          chirper-django:bench >/dev/null
+        start_nginx
+        if wait_ready "http://bench-nginx:8080"; then
+          run_k6_chirper "django-drf" "http://bench-nginx:8080"
+          echo "0.0|0" > "$OUT_DIR/meta-django-drf.txt"
+        fi
+      else
+        echo "  [skip] django-drf build skipped on this runner"
+      fi
+      ;;
+
+    rails)
+      if docker build -q -t chirper-rails:bench -f - "$ROOT/benchmarks/chirper/implementations/rails" <<'DF' >/dev/null 2>&1; then
+FROM ruby:3.4-slim
+RUN apt-get update && apt-get install -y --no-install-recommends default-libmysqlclient-dev build-essential \
+    && rm -rf /var/lib/apt/lists/*
+WORKDIR /app
+COPY . .
+RUN sed -i '/^ruby /d' Gemfile && rm -f Gemfile.lock && bundle install --jobs 4
+EXPOSE 8000
+ENTRYPOINT ["bundle", "exec", "puma", "-p", "8000", "-w", "2", "-t", "5:5"]
+DF
+        docker run -d --name bench-app --network "$NET" --cpus=1 --memory=4g \
+          -e RAILS_ENV=production \
+          -e SECRET_KEY_BASE="benchsecretkeybase0123456789abcdef0123456789abcdef0123456789abcdef" \
+          -e DATABASE_URL="mysql2://root:benchpass@bench-mysql:3306/chirper" \
+          -e RAILS_MAX_THREADS=5 \
+          chirper-rails:bench >/dev/null
+        start_nginx
+        if wait_ready "http://bench-nginx:8080"; then
+          run_k6_chirper "rails" "http://bench-nginx:8080"
+          echo "0.0|0" > "$OUT_DIR/meta-rails.txt"
+        fi
+      else
+        echo "  [skip] rails build skipped on this runner"
+      fi
+      ;;
   esac
 done
 
@@ -434,6 +516,9 @@ LABEL_MAP = {
     "rocket":       ("Rocket 0.5 (Rust)",           "is-rust"),
     "laravel-go":   ("Laravel Go 0.1.1",            "is-go"),
     "beego-go":     ("Beego 2 (Go)",                "is-go"),
+    "rails":        ("Rails 8.1 (Ruby)",            "is-dyn"),
+    "django-drf":   ("Django 5.2 (Python)",         "is-dyn"),
+    "laravel-php":  ("Laravel PHP 13 (Octane)",     "is-dyn"),
 }
 
 new_rows = []

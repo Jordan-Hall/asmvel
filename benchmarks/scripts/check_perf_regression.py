@@ -39,6 +39,9 @@ LABEL_MAP = {
     "rocket": "Rocket 0.5 (Rust)",
     "laravel-go": "Laravel Go 0.1.1",
     "beego-go": "Beego 2 (Go)",
+    "rails": "Rails 8.1 (Ruby)",
+    "django-drf": "Django 5.2 (Python)",
+    "laravel-php": "Laravel PHP 13 (Octane)",
 }
 
 ARENA_PROFILES = [
