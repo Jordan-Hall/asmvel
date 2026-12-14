@@ -1022,6 +1022,30 @@ if (heroStage && heroBg && !prefersReduced && window.matchMedia('(pointer: fine)
 }
 
 renderHomeBench('rps');
+fetch('benchmarks/results.json').then(r => r.ok ? r.json() : null).then(j => {
+  if (!j || !Array.isArray(j.chirper_local) || !j.chirper_local.length) return;
+  const rows = j.chirper_local;
+  const baseGo = (rows.find(x => x.id === 'laravel-go') || rows[rows.length - 1]).peak_rps || 1;
+  BENCH_DATA.rps.max = Math.ceil(Math.max(...rows.map(x => x.peak_rps)) * 1.05);
+  BENCH_DATA.rps.rows = rows.map(x => ({
+    name: x.name,
+    sub: `${x.p50_ms} ms p50 · ${x.peak_ram_mib} MiB RAM`,
+    val: x.peak_rps,
+    fmt: `${x.peak_rps.toLocaleString()} RPS (${(x.peak_rps / baseGo).toFixed(2)}x)`,
+    cls: x.cls
+  }));
+  const ramRows = [...rows].sort((a, b) => a.peak_ram_mib - b.peak_ram_mib);
+  BENCH_DATA.ram.max = Math.ceil(Math.max(...ramRows.map(x => x.peak_ram_mib)) * 1.08);
+  BENCH_DATA.ram.rows = ramRows.map(x => ({
+    name: x.name, sub: `at ${x.peak_rps.toLocaleString()} RPS peak`, val: x.peak_ram_mib, fmt: `${x.peak_ram_mib} MiB`, cls: x.cls
+  }));
+  const p95Rows = [...rows].sort((a, b) => a.p95_ms - b.p95_ms);
+  BENCH_DATA.p95.max = Math.ceil(Math.max(...p95Rows.map(x => x.p95_ms)) * 1.05);
+  BENCH_DATA.p95.rows = p95Rows.map(x => ({
+    name: x.name, sub: `at ${x.peak_rps.toLocaleString()} RPS`, val: x.p95_ms, fmt: `${x.p95_ms.toLocaleString()} ms`, cls: x.cls
+  }));
+  renderHomeBench('rps');
+}).catch(() => {});
 setHw('cpu');
 playTermLines(WB_META.api.lines, false);
 if (!prefersReduced) {

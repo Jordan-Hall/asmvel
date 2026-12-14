@@ -1,13 +1,51 @@
+<div align="center">
+
 # Asmvel
 
-An independent, full-stack web framework (`v0.2.0`) written in **100% pure assembly** — **zero C, zero Python** across the entire framework runtime and CLI toolchain. Built around modular Git-backed packages (`20 packages`, ~39.5k lines, each with its own `README.md` and self-generated API docs via `anvil doc`), a native **`anvil`** CLI (`47 KiB` pure x86-64 assembly + pure-assembly CLIs for ARM64, RISC-V 64, macOS, and Windows), a SIMD SSE2 core, **RFC 9110–9114 HTTP/1.1 + HTTP/2 (`h2`/`h2c`) + HTTP/3 over OpenSSL 3.5 QUIC**, **TLS 1.3-only Post-Quantum Hybrid (`X25519MLKEM768`)**, **`zstd` / `br` / `gzip`** content negotiation, **RFC 9457** Problem Details, **RFC 9530** `Repr-Digest`, pure-assembly multi-database drivers (SQLite, MySQL 8.4, PostgreSQL, Redis), **multi-disk storage + native AWS SigV4 S3/R2 client**, **AOT machine-code templates + Inertia.js v1/v2**, JSON-RPC 2.0, HTTP/2 gRPC, **AI-first diagnostics**, and **4 installable Agent Skills**.
+**Build at bare metal. Ship like a framework.**
 
-**Docs, Benchmarks & Live Package Registry:** https://jordan-hall.github.io/asmvel/
+A full-stack web framework written in **100% pure assembly** — **zero C, zero Python** across the runtime and CLI toolchain.  
+Expressive DSL macros, **4 databases (SQLite, MySQL 8.4, PostgreSQL, SurrealDB v2)** with zero `.env` lock-in, **HTTP/1.1 + HTTP/2 + HTTP/3 QUIC**, **NVIDIA CUDA & AMD ROCm**, **14 installable CPU/MCU/Wasm target packages**, and a **109 KiB** dead-stripped native binary.
 
-## Install (`anvil` CLI — No Git Clone Required)
+[![Cross-Platform CI](https://github.com/Jordan-Hall/asmvel/actions/workflows/ci.yml/badge.svg)](https://github.com/Jordan-Hall/asmvel/actions/workflows/ci.yml)
+[![Release Please](https://github.com/Jordan-Hall/asmvel/actions/workflows/release-please.yml/badge.svg)](https://github.com/Jordan-Hall/asmvel/actions/workflows/release-please.yml)
+[![Release Benchmarks](https://github.com/Jordan-Hall/asmvel/actions/workflows/benchmarks.yml/badge.svg)](https://github.com/Jordan-Hall/asmvel/actions/workflows/benchmarks.yml)
+[![Conventional Commits](https://github.com/Jordan-Hall/asmvel/actions/workflows/commitlint.yml/badge.svg)](https://www.conventionalcommits.org/en/v1.0.0/)
+[![GitHub Pages](https://github.com/Jordan-Hall/asmvel/actions/workflows/pages.yml/badge.svg)](https://jordan-hall.github.io/asmvel/)
+[![Release](https://img.shields.io/github/v/release/Jordan-Hall/asmvel?color=ff3b2f)](https://github.com/Jordan-Hall/asmvel/releases)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+
+[Website](https://jordan-hall.github.io/asmvel/) &middot;
+[Documentation](https://jordan-hall.github.io/asmvel/docs/) &middot;
+[Wasm Playground](https://jordan-hall.github.io/asmvel/playground/) &middot;
+[10-Lesson Course](https://jordan-hall.github.io/asmvel/learn/) &middot;
+[Benchmarks](https://jordan-hall.github.io/asmvel/benchmarks/) &middot;
+[Package Registry](https://jordan-hall.github.io/asmvel/packages/) &middot;
+[AI &amp; Skills](https://jordan-hall.github.io/asmvel/skills/)
+
+</div>
+
+---
+
+## Why Asmvel?
+
+| Metric | Asmvel (`v0.6.0`) | What It Means |
+| :--- | :--- | :--- |
+| **Zero-Fail MySQL 8.4 API** | **8,328.8 RPS** *(1 vCPU / 4 GiB)* | **2.25×** Laravel Rust · **4.08×** Laravel Go on identical hardware |
+| **Official HttpArena** | **78,415 RPS** `baseline11` / **57,502 RPS** `json` | **95 / 95** official `./scripts/validate.sh` & **24 / 24** `validate-json.py` |
+| **Stripped Native Binary** | **109 KiB** Chirper / **244 KiB** Full 23-Pkg Demo | **295×** smaller than Rust release builds; **0.10 s** clean build |
+| **Peak Resident Memory** | **4.86 MiB** HttpArena / **11.8–16.8 MiB** MySQL ramp | Per-request bump arena — zero garbage collector, zero pauses |
+| **Hardware Targets** | **14 `pal-<target>` packages** + **7 GPU/SIMD backends** | Linux x86-64/ARM64/RISC-V/Power/s390x, macOS, Windows, Wasm32 & 8-bit Arduino |
+| **Standards Verification** | **52 / 52 native asm tests** + **318 / 318 RFC 8259** | Upstream Git submodules for JSONTestSuite, Argon2 & HPACK |
+
+---
+
+## Install &amp; 30-Second Quick Start
+
+Install the standalone pure-assembly `anvil` CLI — no Git clone required:
 
 ```sh
-# Linux (x86-64, ARM64, RISC-V) & macOS (Apple Silicon, Intel)
+# Linux (x86-64, ARM64, RISC-V 64) & macOS (Apple Silicon, Intel)
 curl -fsSL https://jordan-hall.github.io/asmvel/install.sh | sh
 
 # Windows (PowerShell)
@@ -17,99 +55,222 @@ irm https://jordan-hall.github.io/asmvel/install.ps1 | iex
 curl -fsSL https://jordan-hall.github.io/asmvel/install.sh | sh -s -- --target=embedded
 ```
 
-## Quick Start
+Scaffold a full project with routes, a controller, and passing pure-assembly unit tests, then start the live hot-reload server:
 
 ```sh
-# Build native pure-assembly anvil CLI and demo app from source
-make
+anvil doctor                     # verify as, ld, SQLite, OpenSSL & cross-compilers
+anvil new my-saas                # scaffolds asmvel.packages, routes/, controllers/ & tests/
+cd my-saas
+anvil test:unit                  # 21 passed, 0 failed in 0 ms
+anvil dev                        # watches .s & .av.html files and hot-reloads on :8000
+```
 
+Or build from source and run the full 23-package demo app:
+
+```sh
+git clone --recurse-submodules https://github.com/Jordan-Hall/asmvel.git
+cd asmvel && make
 cd examples/demo && cp .env.example .env
-../../anvil key:generate         # writes APP_KEY=base64:... into .env
-../../anvil view:cache           # compiles templates AOT into x86-64 machine code (native)
-../../anvil migrate --seed       # demo login: test@example.com / password
-../../anvil storage:link         # public/storage -> storage/app/public
-../../anvil serve                # HTTP/1.1 + HTTP/2 (h2c) on :8000 (prefork + epoll)
-../../anvil serve:tls            # TLS 1.3 PQ + HTTP/2 (h2) + co-hosted HTTP/3 (QUIC) on :8443
-../../anvil serve:h3             # standalone HTTP/3 over QUIC (RFC 9114 + QPACK RFC 9204)
-../../anvil ai:diagnose --json   # secret-scrubbed AI diagnostic bundle (--send uses native TLS 1.3)
-../../anvil doc core             # view package README & self-generated API documentation
-../../anvil skill:install        # installs all 4 official Asmvel Agent Skills
-../../anvil test                 # runs all 303 end-to-end & official spec checks
+../../anvil key:generate && ../../anvil migrate --seed && ../../anvil serve
 ```
 
-## Direct GitHub Packages & Self-Documenting Code
+---
 
-Install any third-party assembly package directly from GitHub with optional tag pinning:
+## Expressive Assembly DSL
+
+You never call `malloc`/`free` in controllers — every request runs in a fast bump arena that resets in one instruction when the response finishes.
+
+### 1. JSON API + Declarative Validation
+
+```asm
+.include "asmvel.inc"
+
+route "POST", "/api/users", UserController_store, "users.store"
+
+controller_fn UserController_store
+    validate "name:required|string|max:100;email:required|email"
+    test eax, eax
+    jz .Ldone
+
+    json_input "name"                    # reads JSON, form-urlencoded, multipart, or query
+    mov r12, rax
+    mov r13, rdx
+
+    respond_status 201
+    respond_json
+    json_obj
+        json_field_str "created", r12, r13
+        json_field_lit "runtime", "Asmvel"
+    json_end
+.Ldone:
+end_fn
+```
+
+### 2. All 4 Databases + Multi-Tenant SaaS (Zero `.env` Lock-In)
+
+Switch between **SQLite** (WAL, nested savepoints, CTEs, JSON1, FTS5), **MySQL 8.4** (pure-asm wire v10, FULLTEXT), **PostgreSQL** (SCRAM-SHA-256, JSONB, `pgvector`), and **SurrealDB v2** (Document, Graph `RELATE`, HNSW Vector KNN, BM25 FTS, Live Queries) dynamically at runtime — no single `.env` limitation:
+
+```asm
+# Register up to 32 simultaneous SQL databases at runtime (no .env required!)
+db_register "primary",   "pgsql",  "postgres://app:secret@pg-primary:5432/saas"
+db_register "replica",   "mysql",  "mysql://reader:secret@my-read1:3306/analytics"
+db_register "tenant_42", "sqlite", "storage/tenants/42.sqlite"
+
+controller_fn TenantAnalytics_show
+    db_use "tenant_42"                   # O(1) cached sqlite3* handle swap
+    respond_json
+    db_raw_json "WITH s AS (SELECT id, json_extract(meta,'$.plan') AS plan FROM orgs) SELECT * FROM s"
+end_fn
+
+# Native SurrealDB v2 multi-cluster SDK (Document, Graph, Vector HNSW, BM25, Live)
+surreal_register "eu_graph", "https://eu.surreal.cloud:443", "acme_eu", "prod", "eyJ..."
+surreal_use_conn "eu_graph"
+surreal_relate        "person:alice", "follows", "person:bob", "{\"since\":2026}"
+surreal_vector_search "docs", "embedding", "[0.1,0.9,0.2]", 5, "cosine"
+surreal_fts           "articles", "body", "assembly"
+```
+
+### 3. Multi-File Uploads &amp; Dynamic Multi-Disk S3 / Cloudflare R2
+
+```asm
+# Register isolated local, memory, AWS S3 & Cloudflare R2 disks per tenant (no .env!)
+storage_register_disk "invoices",  "local", "storage/tenants/acme/invoices"
+storage_register_disk "tenant_r2", "s3",    "acme-media-bucket"
+
+controller_fn UploadController_store
+    file_count "attachments"             # loop over multiple files in one multipart request
+    mov r12, rax
+    xor r13d, r13d
+.Lnext:
+    cmp r13, r12
+    jae .Ldone
+    file_at "attachments", r13           # rax = PART_* (PART_DATA, PART_FILENAME, PART_CTYPE)
+    inc r13
+    jmp .Lnext
+.Ldone:
+    respond_status 201
+end_fn
+```
+
+### 4. NVIDIA CUDA PTX, AMD ROCm/HIP &amp; CPU SIMD
+
+```asm
+action_fn compute_embeddings
+    call av_gpu_vec_add_f32              # auto-dispatches AVX-512F / FMA3 / AVX2 / SSE2
+    call av_gpu_cuda_vec_add_f32         # native NVIDIA GPU VRAM PTX 6.5 kernel launch
+    call av_gpu_rocm_launch_hsaco        # native AMD ROCm/HIP HSACO kernel launch
+end_fn
+```
+
+### 5. Native Pure-Assembly Unit &amp; In-Process HTTP Tests
+
+```asm
+test_case "Feature/Users", "POST /api/users creates record", test_store
+test_fn test_store
+    test_header "Authorization", "Bearer demo-token"
+    test_post_json "/api/users", "{\"name\":\"Alice\"}"
+    assert_status 201
+    assert_ctype "application/json"
+    assert_json_has "created"
+    assert_body_contains "Alice"
+end_fn
+```
+
+---
+
+## Public Multi-Framework Benchmarks (CI-Automated on Every Release)
+
+Every release automatically triggers [`.github/workflows/benchmarks.yml`](.github/workflows/benchmarks.yml) (`benchmarks/scripts/run_ci_benchmarks.sh`) to run **Asmvel** head-to-head against the reference Chirper implementations in [`benchmarks/chirper/implementations/`](benchmarks/chirper/implementations/) (`laravel-rust`, `laravel-go`, `rocket`, `beego-go`, `laravel-php`, `rails`, `django-drf`) on identical `--cpus=1 --memory=4g` Docker containers with `mysql:8.4` and `grafana/k6`, publishing fresh machine-readable results to [`docs/benchmarks/results.json`](docs/benchmarks/results.json) (consumed live by the website).
+
+See [benchmarks/README.md](benchmarks/README.md) and **https://jordan-hall.github.io/asmvel/benchmarks/** for full tables, methodology, and side-by-side source code for all 8 frameworks.
+
+### 1. Chirper MySQL 8.4 Ramp (`1 vCPU / 4 GiB`, Same-Host Docker, 0 HTTP Failures)
+
+| Framework | Peak Zero-Fail RPS | vs Go | p50 | p95 | Peak RAM | Clean Build | Stripped Binary |
+| :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| **Asmvel (edge gzip)** | **8,328.8 RPS** | **4.08×** | **2.16 ms** | **8.92 ms** | **16.8 MiB** | **0.10 s** | **109 KiB** |
+| **Asmvel (native gzip, no proxy)** | **5,016.6+ RPS** | **2.46×** | **3.15 ms** | **29.28 ms** | **11.8 MiB** | **0.10 s** | **109 KiB** |
+| **Laravel Rust 0.1.0** | 3,706.2 RPS | 1.82× | 2.17 ms | 18.75 ms | 161.9 MiB | 92.2 s | 32.1 MiB |
+| **Laravel Go 0.1.1** | 2,040.2 RPS | 1.00× | 637.32 ms | 1,563.79 ms | 171.7 MiB | 10.3 s | 31.7 MiB |
+
+### 2. Realistic Full-Stack &amp; Official HttpArena (`1 vCPU / 4 GiB`, 100% Checks Passed)
+
+| Suite | Workload | Throughput | p50 / p95 | Peak RAM | Binary |
+| :--- | :--- | ---: | ---: | ---: | ---: |
+| **Realistic Full-Stack** | REST CRUD (`GET/POST/PUT/DELETE`) + 4 KiB Uploads + JSON-RPC 2.0 | **5,887.5 RPS** | 0.94 / 3.50 ms | **11.6 MiB** | **150 KiB** |
+| **Realistic HTTP/2 gRPC** | Native `h2c` + HPACK + Protobuf v3 (`MySQL JOIN`) | **7,823.8 RPS** | 0.23 / 0.51 ms | **35.3 MiB** | **150 KiB** |
+| **Official HttpArena** | `baseline11` (**95/95** `./scripts/validate.sh`) | **78,415 RPS** | 0.30 / 1.35 ms | **4.86 MiB** | **126 KiB** |
+| **Official HttpArena** | `json` (RFC 8259 DOM + `k` reorder, **24/24** `validate-json.py`) | **57,502 RPS** | 0.38 / 1.98 ms | **4.86 MiB** | **126 KiB** |
+
+---
+
+## 14 Installable Target Packages (`pal-<target>`) &amp; Small Profiles
+
+Every build links **only** its active target package via `anvil build --target=<t> [--profile=tiny|embedded]` so binaries stay tiny across servers, desktops, browsers, and 8-bit microcontrollers:
+
+| Capability Tier | Target Packages | What Ships &amp; CI Verification |
+| :--- | :--- | :--- |
+| **Full 23-Pkg Production Server** | `pal-linux-x86_64` | Full framework: HTTP/1.1–3 QUIC, PQ TLS 1.3 (`X25519MLKEM768`), 4 DBs, Multi-Tenant DB/S3/R2, Inertia v2, CUDA/ROCm (**52/52 native tests + 318/318 JSONTestSuite**) |
+| **Production Multi-Route Servers** | `pal-linux-aarch64`, `pal-macos-arm64`, `pal-windows-x86_64` | `SO_REUSEPORT`, prefork `APP_WORKERS`, JSON CRUD (`/api/items` `GET/POST/PUT/DELETE`), Bearer Auth (`/api/secure` `401/200`), CORS, RFC 9457 `404`, `/up`, `/metrics` — **live-tested in CI** |
+| **Keep-Alive Microservices + PAL** | `pal-linux-riscv64`, `pal-linux-armhf`, `pal-linux-ppc64le`, `pal-linux-s390x`, `pal-macos-x86_64` | Native HTTP/1.1 Keep-Alive servers + OS PALs — **live-tested in CI** (QEMU & `macos-latest`) |
+| **Edge WebAssembly &amp; 8/32-Bit MCUs** | `pal-wasm32`, `pal-embedded`, `pal-cortex-m`, `pal-riscv32`, `pal-avr` | **853 B** pure `.wat` Wasm32, **7.6 KiB** `AV_TINY=1` / **59.5 KiB** `AV_EMBEDDED=1` static SRAM, **442 B** Cortex-M0+, **437 B** RV32IMAC, **428 B** Arduino Uno Flash (**32 B** SRAM!) |
+
+---
+
+## Standalone x86-64 → WebAssembly Playground &amp; 10-Lesson Course
+
+- **Standalone x86-64 → WebAssembly 1.0 Sandbox** ([`docs/playground/`](docs/playground/) · **https://jordan-hall.github.io/asmvel/playground/**): Write arbitrary Intel-syntax x86-64 Linux assembly with real Linux syscalls (`SYS_read`, `SYS_write`, `SYS_open`, `SYS_brk`, `SYS_getpid`, `SYS_uname`, `SYS_clock_gettime`, `SYS_getrandom`, `SYS_exit`) and compile it directly into a verified `.wasm` 1.0 binary in your browser. Includes zero-dependency [`asm2wasm.js`](docs/playground/asm2wasm.js), `.wasm` download, single-file offline `.html` export, and shareable URLs.
+- **Interactive 10-Lesson Assembly Course** ([`docs/learn/`](docs/learn/) · **https://jordan-hall.github.io/asmvel/learn/**): Visual 64-bit register inspector, sub-register bit slices, virtual Linux kernel shell, 64 KiB RAM hex dump, live HTTP route tester, and 6 auto-graded challenges.
+
+---
+
+## Modular Packages (37 Official + Community PR Registry)
+
+Declare only the packages your app needs in `asmvel.packages`, or install directly from GitHub:
 
 ```sh
-anvil package:install github.com/owner/repo@v0.2.0
+anvil package:add surreal
+anvil package:install github.com/owner/repo@v0.6.0
+anvil package:lock               # deterministic anvil.lock pinned to commit SHA
+anvil doc surreal                # view self-generated docs.rs API docs in terminal
 ```
 
-Or declare it straight in `asmvel.packages` — `anvil build` auto-fetches into `.asmvel/pkg/` and resolves transitive dependencies and shared libraries:
+- **23 Core Framework Packages:** `pal`, `core`, `crypto`, `tls`, `http`, `database`, `surreal`, `redis`, `view`, `auth`, `validation`, `cache`, `queue`, `events`, `mail`, `lang`, `rpc`, `storage`, `inertia`, `gpu`, `ai`, `testing`, `console`.
+- **14 Target PAL Packages:** `pal-linux-x86_64`, `pal-linux-aarch64`, `pal-linux-riscv64`, `pal-linux-armhf`, `pal-linux-ppc64le`, `pal-linux-s390x`, `pal-macos-arm64`, `pal-macos-x86_64`, `pal-windows-x86_64`, `pal-wasm32`, `pal-embedded`, `pal-cortex-m`, `pal-riscv32`, `pal-avr`.
+- **Submit Your Own Package:** Add an entry to [`docs/registry/community.json`](docs/registry/community.json) and open a PR using the [Package Submission PR Template](.github/PULL_REQUEST_TEMPLATE/submit_package.md) — CI validates the schema automatically and publishes your package on **https://jordan-hall.github.io/asmvel/packages/**.
 
-```ini
-packages = pal core http database github.com/owner/repo@v0.2.0
+---
+
+## AI-First Diagnostics &amp; Coding Agent Skills
+
+```sh
+anvil ai:diagnose                # secret-scrubbed system, route & crash diagnostic report
+anvil ai:diagnose --json         # structured JSON for coding agents
+anvil ai:diagnose --send         # stream scrubbed diagnostics to OpenAI, Anthropic, or Ollama
+anvil skill:install .agents/skills  # install all 4 official Asmvel skills for Claude/Codex/Cursor
 ```
 
-Write `###` doc-comments above `.globl` symbols or `.macro` definitions and add a `README.md` in your package, then run `anvil doc` (native pure x86-64 assembly) to rebuild the `docs.rs`-style registry JSON index.
+---
 
-## Repository Layout
+## Official Upstream Standards Suites (`tests/specs/`)
 
-```
-packages/               20 modular pure-assembly packages (each with package.conf + README.md)
-  pal/                    cross-platform PAL (linux-x86_64/aarch64/riscv64, macos-arm64/x86_64, windows-x86_64, embedded)
-  core/                   SIMD SSE2 strings/search/JSON, arena, env, fs, TCP, RSA-OAEP, asmvel.inc ergonomic DSL
-  crypto/                 SHA-256 (SHA-NI), AES-256-CBC/HMAC (AES-NI), Argon2id, bcrypt, PBKDF2
-  tls/                    TLS 1.3-only PQ (X25519MLKEM768) HTTPS (serve:tls), HTTP/3 QUIC+QPACK (serve:h3), SMTPS/STARTTLS
-  http/                   RFC 9110–9113 HTTP/1.1 & HTTP/2 (h2/h2c), HPACK, zstd/br/gzip, RFC 9457/9530/8297, epoll server
-  database/               SQLite, pure-asm MySQL 8.4 & PostgreSQL (SCRAM-SHA-256), Asmvel ORM, migrations
-  redis/                  pure-asm Redis RESP2 client
-  view/                   Asmvel Templates + AOT compiled view runtime
-  auth/                   sessions (DB/Redis), CSRF, auth flows, remember-me, authorization gates
-  validation/             37 declarative validation rules + custom rules + localization
-  cache/                  database & Redis cache store, RateLimiter, ThrottleRequests
-  queue/                  database & Redis job queues, retries, failed jobs, scheduler
-  events/                 sync and queued (ShouldQueue) event dispatcher
-  mail/                   MIME email builder + log / SMTP / SMTPS / STARTTLS transport
-  lang/                   JSON and nested namespace localization (__(), locale middleware)
-  rpc/                    JSON-RPC 2.0, Protobuf v3 wire codec, HTTP/2 (h2c) gRPC server
-  storage/                multi-disk storage (public/local/s3/memory) + native AWS SigV4 S3 / Cloudflare R2 / MinIO client
-  inertia/                official Inertia.js v1/v2 server protocol (data-page, X-Inertia, 409, 303, partial reloads)
-  ai/                     AI-first core: pure-assembly scrubbed `ai:diagnose --json --send` & localhost `/_ai/context`
-  console/                application CLI entry point and built-in console commands
-tools/
-  anvil/                  100% pure-assembly CLI: x86-64 (build, packages, AOT viewc, doc/registry) + targets/{linux-aarch64,linux-riscv64,macos-arm64,macos-x86_64,windows-x86_64}/anvil.s
-skills/                   4 installable AI coding agent skills (`asmvel`, `asmvel-debug`, `asmvel-packages`, `asmvel-rpc`)
-examples/demo/            full-stack web & API demo app + 303 end-to-end & official spec tests
-benchmarks/
-  chirper/                Asmvel + 7 external framework comparison apps under `implementations/` (Rust, Go, PHP, Rocket, Beego, Django, Rails)
-  realistic/              full-stack CRUD (GET/POST/PUT/DELETE) + 4 KiB uploads + JSON-RPC 2.0 + HTTP/2 gRPC
-  http-arena/             full HttpArena implementation (official `./scripts/validate.sh asmvel`: 95 passed, 0 failed)
-  scripts/                public k6 workloads, 10s-window scorer, nginx edge config
-docs/                     Multi-page website (GitHub Pages & Cloudflare Pages ready), live `registry/index.json` + `registry/docs/*.json`, `install.sh`, `install.ps1`
-.github/workflows/        Multi-OS/ISA CI (`ci.yml`), Release binaries (`release.yml`), GitHub Pages (`pages.yml`)
-```
+Run `make test-specs` to verify every upstream standards submodule locally:
 
-## Public Benchmarks (`benchmarks/`)
+- [`nst/JSONTestSuite`](tests/specs/submodules/JSONTestSuite) — **318 / 318** RFC 8259 vectors (`95/95 y_*`, `188/188 n_*`, `35/35 i_*`)
+- [`P-H-C/phc-winner-argon2`](tests/specs/submodules/argon2) — **3 / 3** RFC 9106 Argon2d / Argon2i / Argon2id KATs
+- [`http2jp/hpack-test-case`](tests/specs/submodules/hpack-test-case) — RFC 7541 HPACK + Huffman wire decoding live over HTTP/2 (`h2c`)
+- **OpenBSD bcrypt** vectors, **NIST FIPS 180-4** SHA-256, **IETF RFC 4231** HMAC-SHA256, **RFC 9110–9114**, **RFC 9457** Problem Details, and **Inertia.js v2** wire checks.
 
-See [benchmarks/README.md](benchmarks/README.md) and https://jordan-hall.github.io/asmvel/benchmarks/ for full tables, methodology, and side-by-side source code for all 8 Chirper frameworks.
+---
 
-| Benchmark (1 vCPU / 4 GiB, k6, Zero Cheating) | Asmvel Result | Footprint / Validation |
-| --- | ---: | --- |
-| **Chirper 2026** (MySQL 8.4, edge gzip) | **8,328.8 RPS** *(2.25× Rust, 4.08× Go)* | **109 KiB** binary · **16.8 MiB** RAM · **0.10 s** clean build |
-| **Chirper 2026** (MySQL 8.4, native gzip) | **5,016.6+ RPS** *(78% CPU)* | **109 KiB** binary · **11.8 MiB** RAM · **1.88 ms** steady p50 |
-| **Realistic Full-Stack** (CRUD + 4 KiB Uploads + JSON-RPC) | **5,887.5 RPS** *(0.94 ms p50)* | **150 KiB** binary · **11.6 MiB** RAM · 100% checks |
-| **Realistic HTTP/2 gRPC** (MySQL `JOIN` + Protobuf) | **7,823.8 RPS** *(0.23 ms p50)* | **150 KiB** binary · **35.3 MiB** RAM · 100% checks |
-| **Official HttpArena** (`./scripts/validate.sh asmvel`) | **78,415 RPS** `baseline11` / **57,502 RPS** `json` | **95/95 pass** (`validate-json.py` **24/24**, TLS 1.3, PostgreSQL) |
+## Automated Releases &amp; Contributing
 
-## Cross-Platform PAL, Embedded & Multi-OS CI/CD
+Asmvel uses **[Conventional Commits v1.0.0](https://www.conventionalcommits.org/en/v1.0.0/)** (enforced by [`commitlint.yml`](.github/workflows/commitlint.yml) and `tools/hooks/commit-msg`) paired with **[Release Please](.github/workflows/release-please.yml)**:
 
-| Target | ABI / Format | I/O Engine | Status |
-| --- | --- | --- | --- |
-| `linux-x86_64` | ELF64 / SysV | `epoll` + `sendfile` + Linux syscalls | Full 20-package runtime (**303/303 tests**) + pure-asm `anvil` |
-| `linux-aarch64` | ELF64 / AAPCS64 | `epoll` + `sendfile` + `svc #0` | Pure-ARM64 HTTP runtime + `anvil` verified LIVE in CI (QEMU) |
-| `linux-riscv64` | ELF64 / LP64D | `epoll` + `sendfile` + `ecall` | Pure-RISC-V HTTP runtime + `anvil` verified LIVE in CI (QEMU) |
-| `macos-arm64` | Mach-O / AAPCS64 | `kqueue` + `libSystem` | Pure-ARM64 HTTP runtime + `anvil` verified LIVE on `macos-latest` |
-| `macos-x86_64` | Mach-O / SysV | `kqueue` + `libSystem` | Pure-x86-64 HTTP runtime + `anvil` verified on `macos-latest` |
-| `windows-x86_64` | PE-COFF / Win64 | `WSAPoll` + Winsock2 + Win32 + BCrypt | Pure-Win64 HTTP runtime + `anvil.exe` verified LIVE on `windows-latest` |
-| `embedded` | Freestanding | lwIP / Zephyr / FreeRTOS weak HAL | Pure freestanding HTTP runtime + **59.5 KiB** SRAM (`AV_EMBEDDED=1`) |
+1. Merging `feat(...)`, `fix(...)`, or `perf(...)` commits into `master` automatically opens/updates a Release Please PR bumping [`VERSION`](VERSION) and [`CHANGELOG.md`](CHANGELOG.md).
+2. Merging the Release Please PR publishes a GitHub Release, which automatically triggers:
+   - [`release.yml`](.github/workflows/release.yml) — builds and attaches native `anvil` binaries for all 6 desktop/server platforms + `SHA256SUMS.txt`.
+   - [`benchmarks.yml`](.github/workflows/benchmarks.yml) — runs the multi-framework Docker + MySQL 8.4 + `k6` benchmark suite and updates [`docs/benchmarks/results.json`](docs/benchmarks/results.json).
+   - [`pages.yml`](.github/workflows/pages.yml) — deploys the updated docs, registry, playground, and benchmark charts to GitHub Pages.
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) and [CHANGELOG.md](CHANGELOG.md). Licensed under the **MIT License**.

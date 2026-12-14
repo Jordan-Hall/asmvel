@@ -1,14 +1,16 @@
 name: Release Multi-Platform Anvil Binaries
 
 on:
+  release:
+    types: [published]
   push:
     tags: ['v*']
   workflow_dispatch:
     inputs:
       tag:
-        description: Release tag (e.g. v0.2.0)
+        description: Release tag (e.g. v0.6.0)
         required: true
-        default: v0.2.0
+        default: v0.6.0
 
 permissions:
   contents: write
@@ -90,7 +92,7 @@ jobs:
       - name: Generate SHA256SUMS & Publish GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: ${{ inputs.tag || github.ref_name }}
+          TAG: ${{ inputs.tag || github.event.release.tag_name || github.ref_name }}
           REPO: ${{ github.repository }}
         run: |
           cd artifacts

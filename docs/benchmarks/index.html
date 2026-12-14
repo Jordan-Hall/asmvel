@@ -608,6 +608,20 @@ drawBars('chartArena', [
   { name: 'json-comp (50 + gzip)', sub: '2.19 ms p50 · dynamic totals', val: 5853, label: '5,853 RPS', cls: 'is-asmvel' },
   { name: 'static (12 KiB disk + gz)', sub: '2.45 ms p50 · live disk read', val: 4230, label: '4,230 RPS', cls: 'is-asmvel' }
 ]);
+
+// Live-hydrate charts from CI-generated results.json when updated by Release Benchmarks workflow
+fetch('results.json').then(r => r.ok ? r.json() : null).then(j => {
+  if (!j || !Array.isArray(j.chirper_local) || !j.chirper_local.length) return;
+  const rows = j.chirper_local;
+  const baseGo = (rows.find(x => x.id === 'laravel-go') || rows[rows.length - 1]).peak_rps || 1;
+  drawBars('chartPeakLocal', rows.map(x => ({
+    name: x.name,
+    sub: `${x.p50_ms} ms p50 · ${x.peak_ram_mib} MiB RAM`,
+    val: x.peak_rps,
+    label: `${x.peak_rps.toLocaleString()} RPS (${(x.peak_rps / baseGo).toFixed(2)}x)`,
+    cls: x.cls
+  })));
+}).catch(() => {});
 </script>
 </body>
 </html>

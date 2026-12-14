@@ -1,0 +1,76 @@
+name: Release Benchmarks (Multi-Framework)
+
+on:
+  release:
+    types: [published]
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag or label
+        required: false
+        default: ''
+      duration:
+        description: k6 ramp duration per framework (e.g. 30s, 60s, 90s)
+        required: false
+        default: '45s'
+      frameworks:
+        description: Comma-separated frameworks to run
+        required: false
+        default: 'asmvel-edge,asmvel-native,laravel-go,beego-go,laravel-rust,rocket'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-benchmarks
+  cancel-in-progress: false
+
+jobs:
+  benchmark:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: master
+
+      - name: Run Multi-Framework Docker + MySQL 8.4 + k6 Benchmarks
+        env:
+          BENCH_TAG: ${{ inputs.tag || github.event.release.tag_name || github.ref_name }}
+          BENCH_DURATION: ${{ inputs.duration || '45s' }}
+          BENCH_FRAMEWORKS: ${{ inputs.frameworks || 'asmvel-edge,asmvel-native,laravel-go,beego-go,laravel-rust,rocket' }}
+        run: |
+          chmod +x benchmarks/scripts/run_ci_benchmarks.sh
+          ./benchmarks/scripts/run_ci_benchmarks.sh
+
+      - name: Upload Raw k6 & Benchmark Artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: benchmark-results-${{ inputs.tag || github.event.release.tag_name || github.ref_name }}
+          path: |
+            docs/benchmarks/results.json
+            bench-artifacts/score-*.json
+            bench-artifacts/k6-*.log
+
+      - name: Attach results.json to GitHub Release (when triggered by release/tag)
+        if: github.event_name == 'release' || startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag || github.event.release.tag_name || github.ref_name }}
+        run: |
+          cp docs/benchmarks/results.json "benchmarks-results-${TAG}.json"
+          gh release upload "$TAG" "benchmarks-results-${TAG}.json" --clobber || true
+
+      - name: Commit Updated docs/benchmarks/results.json to master
+        env:
+          TAG: ${{ inputs.tag || github.event.release.tag_name || github.ref_name }}
+        run: |
+          if ! git diff --quiet docs/benchmarks/results.json; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add docs/benchmarks/results.json
+            git commit -m "perf(benchmarks): update CI benchmark results for ${TAG}"
+            git push origin master || true
+          fi
