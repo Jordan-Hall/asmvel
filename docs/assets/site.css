@@ -36,33 +36,33 @@
 }
 
 html[data-theme="dark"] {
-  --bg: #000000;
-  --bg-canvas: #050505;
-  --bg-subtle: #0d0d0d;
-  --bg-elev: #161616;
-  --bg-card: #0a0a0a;
-  --bg-code: #070707;
-  --fg: #ededed;
-  --fg-muted: #a1a1a1;
-  --fg-faint: #707070;
-  --border: #1f1f1f;
-  --border-strong: #333333;
-  --hairline: rgba(255, 255, 255, 0.11);
-  --crosshair: #525252;
-  --ink-btn-bg: #ededed;
-  --ink-btn-fg: #000000;
+  --bg: #09090b;
+  --bg-canvas: #0d0d11;
+  --bg-subtle: #131318;
+  --bg-elev: #1b1b22;
+  --bg-card: #101014;
+  --bg-code: #08080b;
+  --fg: #fafafa;
+  --fg-muted: #a1a1aa;
+  --fg-faint: #71717a;
+  --border: rgba(255, 255, 255, 0.09);
+  --border-strong: rgba(255, 255, 255, 0.18);
+  --hairline: rgba(255, 255, 255, 0.09);
+  --crosshair: #52525b;
+  --ink-btn-bg: #fafafa;
+  --ink-btn-fg: #09090b;
   --shadow-sm: 0 0 0 1px var(--hairline);
-  --shadow-md: 0 0 0 1px var(--hairline), 0 16px 40px -14px rgba(0, 0, 0, 0.8);
-  --shadow-lg: 0 0 0 1px var(--hairline), 0 28px 72px -18px rgba(0, 0, 0, 0.92);
+  --shadow-md: 0 0 0 1px var(--hairline), 0 18px 44px -16px rgba(0, 0, 0, 0.78);
+  --shadow-lg: 0 0 0 1px var(--hairline), 0 28px 72px -18px rgba(0, 0, 0, 0.9);
   --red: #ff3b2f;
   --red-hi: #ff5d52;
   --red-hover: #ff564b;
-  --red-soft: rgba(255, 59, 47, 0.12);
+  --red-soft: rgba(255, 59, 47, 0.13);
   --red-border: rgba(255, 59, 47, 0.34);
   --green: #4ade80;
-  --green-soft: rgba(74, 222, 128, 0.1);
+  --green-soft: rgba(74, 222, 128, 0.11);
   --amber: #fbbf24;
-  --blue: #3291ff;
+  --blue: #38bdf8;
 }
 
 *, *::before, *::after { box-sizing: border-box; }
@@ -90,37 +90,35 @@ p code, li code, td code {
   color: var(--fg);
 }
 
-/* ===== Vercel Blueprint Grid & Crosshair Architectural Spine ===== */
-.grid-bg {
-  background-color: var(--bg);
-  background-image:
-    linear-gradient(to right, var(--hairline) 1px, transparent 1px),
-    linear-gradient(to bottom, var(--hairline) 1px, transparent 1px);
-  background-size: 64px 64px;
-  background-position: top center;
-}
-.spine {
-  max-width: 1200px;
-  margin: 0 auto;
-  border-left: 1px solid var(--border);
-  border-right: 1px solid var(--border);
+/* ===== Unified Subpage Brand Hero Banner (Matches Hero & OG Card 1:1) ===== */
+.brand-banner {
   position: relative;
+  overflow: hidden;
+  border-bottom: 1px solid var(--border);
+  background: var(--bg);
 }
-.crosshair {
-  position: relative;
-}
-.crosshair::before,
-.crosshair::after {
-  content: "+";
+.brand-banner::before {
+  content: "";
   position: absolute;
-  font: 400 13px/1 var(--mono);
-  color: var(--crosshair);
+  inset: 0;
+  background-image: url("hero-silicon.jpg");
+  background-size: cover;
+  background-position: right center;
+  opacity: 0.24;
   pointer-events: none;
-  z-index: 3;
-  user-select: none;
+  -webkit-mask-image: linear-gradient(to left, rgba(0,0,0,0.95) 0%, rgba(0,0,0,0.35) 50%, transparent 82%);
+  mask-image: linear-gradient(to left, rgba(0,0,0,0.95) 0%, rgba(0,0,0,0.35) 50%, transparent 82%);
 }
-.crosshair::before { top: -7px; left: -5px; }
-.crosshair::after { top: -7px; right: -5px; }
+html:not([data-theme="dark"]) .brand-banner::before {
+  opacity: 0.12;
+  filter: invert(0.92) contrast(1.08);
+}
+.brand-banner > * { position: relative; z-index: 1; }
+
+/* ===== Clean Solid Canvas (Zero Graph-Paper Grid Lines) ===== */
+.grid-bg {
+  background: var(--bg);
+}
 
 /* ===== Razor-Sharp Sticky Navigation ===== */
 .topbar {

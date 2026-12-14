@@ -1,7 +1,7 @@
 // Shared theme toggle, syntax highlighter, copy buttons, Cmd+K search palette, tabs & installer
 (function () {
   const saved = localStorage.getItem('asmvel-theme');
-  if (saved) document.documentElement.setAttribute('data-theme', saved);
+  document.documentElement.setAttribute('data-theme', saved || 'dark');
 
   const DOC_INDEX = [
     { title: 'Installation & Quickstart', desc: 'Install pure-assembly anvil on Linux, macOS, Windows, or Embedded', slug: 'installation', tag: 'Docs' },

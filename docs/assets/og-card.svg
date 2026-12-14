@@ -1,77 +1,57 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 630" width="1200" height="630">
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 1200 630" width="1200" height="630">
   <defs>
-    <radialGradient id="glow" cx="50%" cy="0%" r="72%">
-      <stop offset="0%" stop-color="#ff2d20" stop-opacity="0.28"/>
-      <stop offset="55%" stop-color="#ff2d20" stop-opacity="0.06"/>
-      <stop offset="100%" stop-color="#000000" stop-opacity="0"/>
-    </radialGradient>
-    <pattern id="grid" width="60" height="60" patternUnits="userSpaceOnUse">
-      <path d="M 60 0 L 0 0 0 60" fill="none" stroke="#ffffff" stroke-opacity="0.07" stroke-width="1"/>
-    </pattern>
-    <linearGradient id="isoTop" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0%" stop-color="#ff2d20" stop-opacity="0.34"/>
-      <stop offset="100%" stop-color="#ff2d20" stop-opacity="0.06"/>
+    <linearGradient id="leftFade" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#09090b" stop-opacity="0.96"/>
+      <stop offset="46%" stop-color="#09090b" stop-opacity="0.78"/>
+      <stop offset="72%" stop-color="#09090b" stop-opacity="0.15"/>
+      <stop offset="100%" stop-color="#09090b" stop-opacity="0.05"/>
+    </linearGradient>
+    <linearGradient id="botFade" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#09090b" stop-opacity="0"/>
+      <stop offset="68%" stop-color="#09090b" stop-opacity="0.2"/>
+      <stop offset="100%" stop-color="#09090b" stop-opacity="0.95"/>
     </linearGradient>
   </defs>
 
-  <!-- Obsidian Canvas + Blueprint Grid + Subtle Red Aura -->
-  <rect width="1200" height="630" fill="#000000"/>
-  <rect width="1200" height="630" fill="url(#grid)"/>
-  <rect width="1200" height="630" fill="url(#glow)"/>
+  <!-- Studio 3D Hardware Render Backdrop -->
+  <rect width="1200" height="630" fill="#09090b"/>
+  <image href="hero-silicon.jpg" x="140" y="-15" width="1120" height="630" preserveAspectRatio="xMidYMid slice"/>
+  <rect width="1200" height="630" fill="url(#leftFade)"/>
+  <rect width="1200" height="630" fill="url(#botFade)"/>
 
-  <!-- Inner Architectural Spine Frame -->
-  <rect x="60" y="50" width="1080" height="530" fill="none" stroke="#262626" stroke-width="1.2"/>
-  <line x1="60" y1="450" x2="1140" y2="450" stroke="#262626" stroke-width="1.2"/>
-  <!-- Precision CAD Crosshairs -->
-  <g fill="#737373" font-family="DejaVu Sans Mono, monospace" font-size="18">
-    <text x="54" y="56">+</text><text x="1134" y="56">+</text>
-    <text x="54" y="456">+</text><text x="1134" y="456">+</text>
-    <text x="54" y="586">+</text><text x="1134" y="586">+</text>
-  </g>
+  <!-- Precision Subtle Hairline Frame -->
+  <rect x="44" y="40" width="1112" height="550" rx="12" fill="none" stroke="#ffffff" stroke-opacity="0.12" stroke-width="1"/>
+  <line x1="44" y1="476" x2="1156" y2="476" stroke="#ffffff" stroke-opacity="0.12" stroke-width="1"/>
 
-  <!-- Brand Lockup -->
-  <rect x="108" y="96" width="38" height="38" rx="8" fill="#ff2d20"/>
-  <path d="M115 109h24l-4.2 7.8h-12l-3 5.4h18.6v4.2h-22.8v-4.2l3-5.4-3.6-7.8z" fill="#ffffff"/>
-  <text x="160" y="123" fill="#ffffff" font-family="DejaVu Sans, sans-serif" font-size="26" font-weight="700">Asmvel</text>
-  <rect x="268" y="102" width="76" height="26" rx="13" fill="#121212" stroke="#2e2e2e" stroke-width="1"/>
-  <text x="306" y="119" text-anchor="middle" fill="#a3a3a3" font-family="DejaVu Sans Mono, monospace" font-size="13">v0.4.0</text>
+  <!-- Brand Mark + Wordmark -->
+  <rect x="84" y="80" width="38" height="38" rx="9" fill="#ff2d20"/>
+  <path d="M91 93h24l-4.2 7.8h-12l-3 5.4h18.6v4.2h-22.8v-4.2l3-5.4-3.6-7.8z" fill="#ffffff"/>
+  <text x="136" y="107" fill="#ffffff" font-family="DejaVu Sans, sans-serif" font-size="26" font-weight="700">Asmvel</text>
+  <rect x="246" y="86" width="76" height="26" rx="13" fill="#18181b" stroke="#3f3f46" stroke-width="1"/>
+  <text x="284" y="103" text-anchor="middle" fill="#d4d4d8" font-family="DejaVu Sans Mono, monospace" font-size="13">v0.4.0</text>
 
-  <!-- Hero Display Copy (Zero Overlap) -->
-  <text x="108" y="216" fill="#ffffff" font-family="DejaVu Sans, sans-serif" font-size="50" font-weight="700">Build at bare metal.</text>
-  <text x="108" y="274" fill="#8c8c8c" font-family="DejaVu Sans, sans-serif" font-size="46" font-weight="700">Ship like a framework.</text>
-  <text x="108" y="334" fill="#a3a3a3" font-family="DejaVu Sans, sans-serif" font-size="21">Pure-assembly web framework for 10 CPUs</text>
-  <text x="108" y="364" fill="#a3a3a3" font-family="DejaVu Sans, sans-serif" font-size="21">and NVIDIA CUDA / AMD ROCm GPUs.</text>
-  <text x="108" y="406" fill="#737373" font-family="DejaVu Sans Mono, monospace" font-size="14">Zero C · Zero Python · HTTP/3 QUIC · SQLite / MySQL / PgSQL</text>
+  <!-- Crisp Editorial Headline -->
+  <text x="84" y="218" fill="#ffffff" font-family="DejaVu Sans, sans-serif" font-size="58" font-weight="700">Build at bare metal.</text>
+  <text x="84" y="284" fill="#a1a1aa" font-family="DejaVu Sans, sans-serif" font-size="52" font-weight="700">Ship like a framework.</text>
 
-  <!-- Right-Side Isometric Architecture Graphic -->
-  <g transform="translate(758, 120)">
-    <polygon points="168,12 320,56 168,100 16,56" fill="url(#isoTop)" stroke="#ff3b2f" stroke-width="1.6"/>
-    <text x="168" y="54" text-anchor="middle" fill="#ffffff" font-family="DejaVu Sans Mono, monospace" font-size="12.5" font-weight="700">HTTP/3 QUIC · TLS 1.3</text>
-    <text x="168" y="72" text-anchor="middle" fill="#ffb3ad" font-family="DejaVu Sans Mono, monospace" font-size="10.5">78,415 RPS · RFC 9110–9114</text>
+  <text x="84" y="346" fill="#d4d4d8" font-family="DejaVu Sans, sans-serif" font-size="22">Pure-assembly web framework for 10 CPUs</text>
+  <text x="84" y="378" fill="#d4d4d8" font-family="DejaVu Sans, sans-serif" font-size="22">and NVIDIA CUDA / AMD ROCm GPUs.</text>
+  <text x="84" y="424" fill="#a1a1aa" font-family="DejaVu Sans Mono, monospace" font-size="14.5">Zero C · Zero Python · Zero GC · HTTP/3 QUIC · 22 Packages</text>
 
-    <polygon points="168,84 320,128 168,172 16,128" fill="#121212" stroke="#404040" stroke-width="1.3"/>
-    <text x="168" y="126" text-anchor="middle" fill="#ededed" font-family="DejaVu Sans Mono, monospace" font-size="12.5" font-weight="700">ASMVEL DSL · ORM</text>
-    <text x="168" y="144" text-anchor="middle" fill="#888888" font-family="DejaVu Sans Mono, monospace" font-size="10.5">22 packages · 109 KiB ELF</text>
+  <!-- Bottom 4-Column Telemetry Bar -->
+  <line x1="322" y1="476" x2="322" y2="590" stroke="#ffffff" stroke-opacity="0.1" stroke-width="1"/>
+  <line x1="600" y1="476" x2="600" y2="590" stroke="#ffffff" stroke-opacity="0.1" stroke-width="1"/>
+  <line x1="878" y1="476" x2="878" y2="590" stroke="#ffffff" stroke-opacity="0.1" stroke-width="1"/>
 
-    <polygon points="168,156 320,200 168,244 16,200" fill="#0d0d0d" stroke="#525252" stroke-width="1.3"/>
-    <text x="168" y="198" text-anchor="middle" fill="#ededed" font-family="DejaVu Sans Mono, monospace" font-size="12.5" font-weight="700">10 CPUs · CUDA &amp; ROCm</text>
-    <text x="168" y="216" text-anchor="middle" fill="#888888" font-family="DejaVu Sans Mono, monospace" font-size="10.5">AVX-512 / FMA3 / ARM64 / s390x</text>
-  </g>
+  <text x="84"  y="528" fill="#ff453a" font-family="DejaVu Sans Mono, monospace" font-size="28" font-weight="700">78,415 RPS</text>
+  <text x="84"  y="558" fill="#a1a1aa" font-family="DejaVu Sans, sans-serif" font-size="14.5">HttpArena 95/95</text>
 
-  <!-- Bottom 4-Column Verified Telemetry Strip -->
-  <line x1="330" y1="450" x2="330" y2="580" stroke="#262626" stroke-width="1.2"/>
-  <line x1="600" y1="450" x2="600" y2="580" stroke="#262626" stroke-width="1.2"/>
-  <line x1="870" y1="450" x2="870" y2="580" stroke="#262626" stroke-width="1.2"/>
+  <text x="356" y="528" fill="#ffffff" font-family="DejaVu Sans Mono, monospace" font-size="28" font-weight="700">109 KiB</text>
+  <text x="356" y="558" fill="#a1a1aa" font-family="DejaVu Sans, sans-serif" font-size="14.5">Dead-Stripped Binary</text>
 
-  <text x="96"  y="506" fill="#ff3b2f" font-family="DejaVu Sans Mono, monospace" font-size="30" font-weight="700">78,415</text>
-  <text x="96"  y="538" fill="#a3a3a3" font-family="DejaVu Sans, sans-serif" font-size="15">HttpArena RPS (95/95)</text>
+  <text x="634" y="528" fill="#ffffff" font-family="DejaVu Sans Mono, monospace" font-size="28" font-weight="700">10 · 7</text>
+  <text x="634" y="558" fill="#a1a1aa" font-family="DejaVu Sans, sans-serif" font-size="14.5">CPUs &amp; GPU Backends</text>
 
-  <text x="366" y="506" fill="#ffffff" font-family="DejaVu Sans Mono, monospace" font-size="30" font-weight="700">109 KiB</text>
-  <text x="366" y="538" fill="#a3a3a3" font-family="DejaVu Sans, sans-serif" font-size="15">Dead-Stripped Binary</text>
-
-  <text x="636" y="506" fill="#ffffff" font-family="DejaVu Sans Mono, monospace" font-size="30" font-weight="700">10 · 7</text>
-  <text x="636" y="538" fill="#a3a3a3" font-family="DejaVu Sans, sans-serif" font-size="15">CPUs &amp; GPU Backends</text>
-
-  <text x="906" y="506" fill="#4ade80" font-family="DejaVu Sans Mono, monospace" font-size="30" font-weight="700">318/318</text>
-  <text x="906" y="538" fill="#a3a3a3" font-family="DejaVu Sans, sans-serif" font-size="15">Upstream RFC 8259 Suite</text>
+  <text x="912" y="528" fill="#4ade80" font-family="DejaVu Sans Mono, monospace" font-size="28" font-weight="700">318 / 318</text>
+  <text x="912" y="558" fill="#a1a1aa" font-family="DejaVu Sans, sans-serif" font-size="14.5">Upstream RFC 8259</text>
 </svg>
