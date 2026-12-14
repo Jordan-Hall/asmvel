@@ -55,9 +55,9 @@ for i in $(seq 1 60); do
   sleep 1
 done
 
-# Seed exact official Chirper schema & 10 authors / 200 chirps from migrations
-docker exec -i bench-mysql mysql -uroot -pbenchpass chirper < "$ROOT/benchmarks/chirper/database/migrations/2026_11_17_000000_create_chirper_tables.sql"
-docker exec -i bench-mysql mysql -uroot -pbenchpass chirper < "$ROOT/benchmarks/chirper/database/migrations/2026_11_17_000001_seed_chirper_data.sql"
+# Seed exact official Chirper schema & 10 authors / 200 chirps from migrations (up-section only)
+sed '/^-- @down/,$d' "$ROOT/benchmarks/chirper/database/migrations/2026_11_17_000000_create_chirper_tables.sql" | docker exec -i bench-mysql mysql -uroot -pbenchpass chirper
+sed '/^-- @down/,$d' "$ROOT/benchmarks/chirper/database/migrations/2026_11_17_000001_seed_chirper_data.sql" | docker exec -i bench-mysql mysql -uroot -pbenchpass chirper
 echo "  Seeded MySQL 8.4 from official chirper migrations."
 
 # Helper: sample peak RAM (MiB) & CPU (%) of bench-app while k6 runs
