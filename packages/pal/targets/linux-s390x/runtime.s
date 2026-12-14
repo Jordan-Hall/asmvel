@@ -5,14 +5,21 @@
 .section .note.GNU-stack,"",@progbits
 
 .section .rodata
+.balign 2
 s_banner:
     .asciz "Asmvel v0.3.0 runtime (linux-s390x pure assembly, keep-alive) listening on http://127.0.0.1:18080\n"
+.balign 2
 s_env_port:   .asciz "PORT"
+.balign 2
 s_conn_close: .asciz "Connection: close"
+.balign 2
 p_up:         .asciz "GET /up "
+.balign 2
 p_health:     .asciz "GET /api/health "
+.balign 2
 p_metrics:    .asciz "GET /metrics "
 
+.balign 2
 resp_up:
     .ascii "HTTP/1.1 200 OK\r\n"
     .ascii "Content-Type: application/json\r\n"
@@ -22,6 +29,7 @@ resp_up:
     .ascii "{\"status\":\"ok\",\"target\":\"linux-s390x\",\"v\":3}\n"
 .equ resp_up_len, . - resp_up
 
+.balign 2
 resp_health:
     .ascii "HTTP/1.1 200 OK\r\n"
     .ascii "Content-Type: application/json\r\n"
@@ -31,6 +39,7 @@ resp_health:
     .ascii "{\"ok\":true,\"runtime\":\"pure-asm\",\"arch\":\"s390x\",\"os\":\"lnx\"}"
 .equ resp_health_len, . - resp_health
 
+.balign 2
 resp_metrics:
     .ascii "HTTP/1.1 200 OK\r\n"
     .ascii "Content-Type: text/plain; version=0.0.4\r\n"
@@ -40,6 +49,7 @@ resp_metrics:
     .ascii "asmvel_up 1\nasmvel_keepalive_enabled 1\n"
 .equ resp_metrics_len, . - resp_metrics
 
+.balign 2
 resp_404:
     .ascii "HTTP/1.1 404 Not Found\r\n"
     .ascii "Content-Type: application/problem+json\r\n"
