@@ -7,8 +7,8 @@
   "depends": ["core"],
   "libs": ["ssl", "crypto"],
   "files": ["http3.s", "tests/TlsTest.s", "tls.s"],
-  "lines": 1770,
-  "symbol_count": 9,
+  "lines": 2023,
+  "symbol_count": 14,
   "macro_count": 0,
   "command_count": 2,
   "path": "packages/tls",
@@ -16,21 +16,26 @@
   "install": "anvil package:add tls",
   "symbols": [
     {"name": "av_h3_port", "doc": "", "file": "packages/tls/http3.s", "line": 25},
-    {"name": "av_h3_start_background", "doc": "Called by serve:tls to co-host HTTP/3 over UDP on the same TLS_PORT (sets av_h3_port for Alt-Svc)", "file": "packages/tls/http3.s", "line": 997},
-    {"name": "av_serve_h3", "doc": "", "file": "packages/tls/http3.s", "line": 1026},
-    {"name": "av_active_ssl", "doc": "", "file": "packages/tls/tls.s", "line": 27},
-    {"name": "av_tls_read", "doc": "============================================================== TLS I/O === av_tls_read(rdi = ssl, rsi = buf, edx = len) -> eax (bytes read or <=0)", "file": "packages/tls/tls.s", "line": 49},
-    {"name": "av_tls_write_all", "doc": "av_tls_write_all(rdi = ssl, rsi = buf, rdx = len) -> rax = 0 ok, -1 err", "file": "packages/tls/tls.s", "line": 54},
-    {"name": "av_tls_close", "doc": "av_tls_close(rdi = ssl)", "file": "packages/tls/tls.s", "line": 86},
-    {"name": "av_tls_client_wrap", "doc": "============================================================= Client TLS == av_tls_client_wrap(rdi = fd, rsi = sni_host C string or 0, edx = verify (0/1)) -> rax = SSL* or 0 on handshake failure", "file": "packages/tls/tls.s", "line": 101},
-    {"name": "av_serve_tls", "doc": "", "file": "packages/tls/tls.s", "line": 471}
+    {"name": "av_h3_start_background", "doc": "Called by serve:tls to co-host HTTP/3 over UDP on the same TLS_PORT (sets av_h3_port for Alt-Svc)", "file": "packages/tls/http3.s", "line": 1003},
+    {"name": "av_serve_h3", "doc": "", "file": "packages/tls/http3.s", "line": 1032},
+    {"name": "av_active_ssl", "doc": "", "file": "packages/tls/tls.s", "line": 30},
+    {"name": "av_tls_reload_flag", "doc": "", "file": "packages/tls/tls.s", "line": 40},
+    {"name": "av_tls_reload_count", "doc": "", "file": "packages/tls/tls.s", "line": 42},
+    {"name": "av_tls_read", "doc": "============================================================== TLS I/O === av_tls_read(rdi = ssl, rsi = buf, edx = len) -> eax (bytes read or <=0)", "file": "packages/tls/tls.s", "line": 60},
+    {"name": "av_tls_write_all", "doc": "av_tls_write_all(rdi = ssl, rsi = buf, rdx = len) -> rax = 0 ok, -1 err", "file": "packages/tls/tls.s", "line": 65},
+    {"name": "av_tls_close", "doc": "av_tls_close(rdi = ssl)", "file": "packages/tls/tls.s", "line": 97},
+    {"name": "av_tls_client_wrap", "doc": "============================================================= Client TLS == av_tls_client_wrap(rdi = fd, rsi = sni_host C string or 0, edx = verify (0/1)) -> rax = SSL* or 0 on handshake failure", "file": "packages/tls/tls.s", "line": 112},
+    {"name": "av_tls_register_sni", "doc": "Register a virtual-host TLS 1.3 certificate for multi-domain SNI routing. av_tls_register_sni(rdi = host_cstr, rsi = cert_path_cstr, rdx = key_path_cstr) -> rax = 0 ok / -1 err", "file": "packages/tls/tls.s", "line": 353},
+    {"name": "av_tls_sni_count", "doc": "Return the number of registered multi-domain SNI certificates.", "file": "packages/tls/tls.s", "line": 424},
+    {"name": "av_tls_reload_certs", "doc": "Live-reload default TLS certificate and private key into active SSL_CTX (SIGHUP). Returns rax = 0 on reload success, -1 if no active SSL_CTX or invalid cert/key.", "file": "packages/tls/tls.s", "line": 431},
+    {"name": "av_serve_tls", "doc": "", "file": "packages/tls/tls.s", "line": 689}
   ],
   "macros": [
 
   ],
   "commands": [
-    {"name": "serve:h3", "handler": "av_serve_h3", "desc": "Serve HTTP/3 over QUIC natively via OpenSSL 3.5 (TLS_HOST, TLS_PORT)", "file": "packages/tls/http3.s", "line": 1025},
-    {"name": "serve:tls", "handler": "av_serve_tls", "desc": "Serve HTTPS natively via OpenSSL (TLS_HOST, TLS_PORT, TLS_CERT, TLS_KEY)", "file": "packages/tls/tls.s", "line": 470}
+    {"name": "serve:h3", "handler": "av_serve_h3", "desc": "Serve HTTP/3 over QUIC natively via OpenSSL 3.5 (TLS_HOST, TLS_PORT)", "file": "packages/tls/http3.s", "line": 1031},
+    {"name": "serve:tls", "handler": "av_serve_tls", "desc": "Serve HTTPS natively via OpenSSL (TLS_HOST, TLS_PORT, TLS_CERT, TLS_KEY)", "file": "packages/tls/tls.s", "line": 688}
   ],
   "routes": [
 

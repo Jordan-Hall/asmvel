@@ -128,13 +128,13 @@ $ anvil check --json app/            # structured JSON for VS Code / Neovim / Ze
       <h2 id="everyday">Everyday Commands</h2>
       <div class="code-window">
         <div class="code-tabs"><div class="code-tab-list"><button class="code-tab active" type="button">Core Workflow</button></div></div>
-        <pre class="code-body">$ anvil new my-saas                  # scaffold a complete runnable app + unit tests
+        <pre class="code-body">$ anvil new my-saas --starter=api    # starters: api, fullstack, inertia, grpc, surreal
 $ anvil dev                          # watch .s / .av.html files and hot-reload server
-$ anvil check [--strict]             # static memory, stack, leak & ABI checker (.s)
-$ anvil doctor                       # check GNU as, ld, SQLite, OpenSSL &amp; cross-toolchains
-$ anvil build                        # dead-stripped release ELF into build/app
-$ anvil serve                        # start HTTP/1.1 + HTTP/2 (h2c) server
-$ anvil serve:tls                    # start HTTPS + HTTP/2 + HTTP/3 QUIC
+$ anvil check [--strict] [--json]    # static stack, leak, SQLi &amp; ABI checker (MEM001-MEM008)
+$ anvil doctor                       # check GNU as, ld, SQLite, OpenSSL, codecs &amp; lockfile
+$ anvil build [--debug]              # dead-stripped ELF (or --debug with DWARF for gdb/lldb)
+$ anvil serve                        # HTTP/1.1 + h2c (epoll / SERVER_ENGINE=io_uring + sendfile)
+$ anvil serve:tls                    # TLS 1.3 PQ + HTTP/2 + HTTP/3 QUIC (SIGHUP reload + SNI)
 $ anvil test:unit                    # run native pure-assembly unit &amp; HTTP tests
 $ anvil migrate                      # run database migrations
 $ anvil route:list                   # print every registered route
@@ -171,7 +171,7 @@ $ anvil make:command CleanupLogs</pre>
       <div class="code-window">
         <div class="code-tabs"><div class="code-tab-list"><button class="code-tab active" type="button">Package Manager</button></div></div>
         <pre class="code-body">$ anvil package:add surreal          # enable an official package (e.g. surreal, storage, gpu)
-$ anvil package:install github.com/owner/pkg@v0.6.0
+$ anvil package:install github.com/owner/pkg@v1.0.0
 $ anvil package:lock                 # generate reproducible anvil.lock
 $ anvil package:search surreal       # search the hosted registry
 $ anvil doc surreal                  # view package docs right in terminal</pre>
@@ -648,15 +648,18 @@ end_fn</pre>
     title: 'HTTPS, HTTP/3 & gRPC',
     lead: 'Serve Post-Quantum TLS 1.3, HTTP/2, HTTP/3 over QUIC, JSON-RPC 2.0, and HTTP/2 gRPC straight from your app binary.',
     html: `
-      <h2 id="https">One-Command HTTPS + HTTP/2 + HTTP/3</h2>
-      <p>Point <code>.env</code> at your certificate and run <code>anvil serve:tls</code> — no Nginx or Caddy required:</p>
+      <h2 id="https">One-Command HTTPS + HTTP/2 + HTTP/3 + Live SIGHUP Cert Reload &amp; Multi-Domain SNI</h2>
+      <p>Point <code>.env</code> at your certificate and run <code>anvil serve:tls</code> — no Nginx or Caddy required. Send <code>kill -HUP &lt;pid&gt;</code> to rotate TLS certificates with zero downtime, or register per-domain virtual host certificates with <code>av_tls_register_sni</code>. Set <code>SERVER_TIMING=true</code> for W3C <code>Server-Timing</code> headers and <code>SERVER_ENGINE=io_uring</code> to enable Linux <code>io_uring</code> (with automatic <code>epoll</code> fallback):</p>
       <div class="code-window">
         <div class="code-tabs"><div class="code-tab-list"><button class="code-tab active" type="button">.env &amp; Terminal</button></div></div>
         <pre class="code-body">TLS_PORT=8443
 TLS_CERT=storage/tls/cert.pem
 TLS_KEY=storage/tls/key.pem
+SERVER_TIMING=true                   # emit W3C Server-Timing: app;dur=&lt;ms&gt;
+SERVER_ENGINE=io_uring               # optional Linux io_uring with automatic epoll fallback
 
 $ anvil serve:tls                    # serves HTTPS HTTP/1.1 + HTTP/2 + HTTP/3 QUIC
+$ kill -HUP &lt;pid&gt;                    # zero-downtime live certificate reload across all workers
 $ curl -k --http3-only https://127.0.0.1:8443/api/health</pre>
       </div>
 
@@ -697,20 +700,24 @@ end_fn</pre>
       </div>
       <div class="code-window">
         <div class="code-tabs"><div class="code-tab-list"><button class="code-tab active" type="button">Run Tests</button></div></div>
-        <pre class="code-body">$ anvil test:unit                    # fast in-process suite
+        <pre class="code-body">$ anvil test:unit                    # 60+ native pure-assembly unit &amp; feature tests
 $ anvil test:unit --filter=Users     # run matching tests only
-$ make test-specs                    # runs official upstream submodules (318+ vectors)</pre>
+$ make test-abi                      # verify frozen v1.0 public ABI (174 macros, 557 av_* symbols)
+$ make test-specs                    # runs official upstream submodules (318+ vectors)
+$ make test-fuzz                     # 5-wave HTTP/1.1 smuggling, JSON &amp; 1,000-stream fuzz gate</pre>
       </div>
 
-      <h2 id="upstream-submodules">Official Upstream Standards Submodules</h2>
-      <p>Rather than maintaining copied vectors, <code>tests/specs/upstream/</code> pins the actual upstream standards repositories as Git submodules:</p>
+      <h2 id="upstream-submodules">Official Upstream Standards Submodules &amp; Frozen v1.0 ABI</h2>
+      <p>Rather than maintaining copied vectors, <code>tests/specs/upstream/</code> pins the actual upstream standards repositories as Git submodules, paired with our frozen v1.0 SemVer ABI gate (<code>tests/specs/abi-v1.json</code>) and 5-wave security fuzzer:</p>
       <div class="table-wrap">
         <table>
-          <thead><tr><th>Upstream Repository</th><th>Standard</th><th>Result</th></tr></thead>
+          <thead><tr><th>Suite / Repository</th><th>Standard / Gate</th><th>Result</th></tr></thead>
           <tbody>
             <tr><td><code>nst/JSONTestSuite</code></td><td>RFC 8259 JSON Parsing (all 318 files)</td><td><span class="badge ok">318 / 318 PASS</span></td></tr>
             <tr><td><code>P-H-C/phc-winner-argon2</code></td><td>RFC 9106 Argon2d / i / id KATs</td><td><span class="badge ok">3 / 3 PASS</span></td></tr>
             <tr><td><code>http2jp/hpack-test-case</code></td><td>RFC 7541 HPACK + Huffman wire</td><td><span class="badge ok">PASS</span></td></tr>
+            <tr><td><code>tests/specs/fuzz_http.py</code></td><td>15 HTTP/1.1 smuggling vectors + 1,000 TCP fuzz streams + SIGTERM drain</td><td><span class="badge ok">5 / 5 WAVES PASS</span></td></tr>
+            <tr><td><code>tests/specs/check_abi_v1.py</code></td><td>Frozen v1.0 Public ABI (174 macros, 62 constants, 557 <code>av_*</code> symbols)</td><td><span class="badge ok">LOCKED v1.0</span></td></tr>
           </tbody>
         </table>
       </div>`
@@ -790,8 +797,8 @@ $ anvil skill:install .agents/skills</pre>
     title: 'OpenTelemetry & Prometheus',
     lead: 'Standards-compliant W3C Trace Context (traceparent), OTLP/HTTP JSON traces/metrics/logs over HTTP & TLS 1.3, and built-in Prometheus /metrics in pure assembly.',
     html: `
-      <h2 id="otel-setup">Zero-Config W3C Trace Context &amp; Prometheus /metrics</h2>
-      <p>Add <code>telemetry</code> to <code>asmvel.packages</code>. Every HTTP request automatically parses incoming W3C <code>traceparent</code> headers (rejecting all-zero IDs per W3C spec), generates cryptographic 128-bit trace IDs and 64-bit span IDs, propagates <code>traceparent</code> on responses, records latency histograms, and exposes <code>GET /metrics</code>:</p>
+      <h2 id="otel-setup">Zero-Config W3C Trace Context, Auto DB/Surreal Spans &amp; Prometheus /metrics</h2>
+      <p>Add <code>telemetry</code> to <code>asmvel.packages</code>. Every HTTP request automatically parses incoming W3C <code>traceparent</code> headers (rejecting all-zero IDs per W3C spec), generates cryptographic 128-bit trace IDs and 64-bit span IDs, propagates <code>traceparent</code> on responses, automatically records SQL &amp; SurrealDB child spans (zero overhead when <code>telemetry</code> is not linked), records latency histograms, and exposes <code>GET /metrics</code>:</p>
       <div class="code-window">
         <div class="code-tabs"><div class="code-tab-list"><button class="code-tab active" type="button">Terminal</button></div></div>
         <pre class="code-body">$ anvil package:add telemetry
@@ -799,6 +806,8 @@ $ anvil otel:status
 $ curl -i http://127.0.0.1:8000/metrics
 # TYPE asmvel_http_requests_total counter
 # TYPE asmvel_http_request_duration_ms histogram
+# TYPE asmvel_db_queries_total counter
+# TYPE asmvel_surreal_queries_total counter
 # TYPE asmvel_cpu_cores gauge</pre>
       </div>
 

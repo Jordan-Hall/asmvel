@@ -1,6 +1,6 @@
 # Asmvel IDE Plugins & Language Server (`ide/`)
 
-Real-time **inline memory/stack/ABI diagnostics (`anvil check --json`)**, **syntax highlighting**, **hover docs for 823+ macros & symbols**, **autocomplete**, and **go-to-definition** — with **zero external dependencies**.
+Real-time **inline memory/stack/ABI diagnostics (`anvil check --json`)**, **1-click Quick-Fix Code Actions (`MEM002`/`MEM004`/`MEM005`)**, **syntax highlighting**, **hover docs for 851+ macros & symbols**, **autocomplete**, and **go-to-definition** — with **zero external dependencies**.
 
 ## Pre-Built Downloads (GitHub Releases & CI/CD)
 
@@ -58,6 +58,8 @@ node /path/to/asmvel-neovim-lsp/ide/lsp/asmvel-lsp.js
 | `MEM004` | Error | Unbounded C string copy (`strcpy`/`strcat`/`sprintf`/`gets`) |
 | `MEM005` | Warning | Immediate `[rax]` dereference after nullable call without `test rax, rax` |
 | `MEM006` | Error | Stack-pointer escape (`lea rax, [rsp/rbp]` returned — use-after-return) |
+| `MEM007` | Error | Raw `.globl` function pushed register(s) and executed `ret` with zero matching `pop` |
+| `MEM008` | Warning | SQL literal formatted with `%s` (SQL injection risk — bind `?` params via `av_db_bind_str`) |
 | `ABI001` | Warning | Callee-saved register (`rbx`/`r12`) clobbered in raw `.globl` function without `push` |
 | `ABI002` | Error | Misaligned 16-byte stack (`rsp % 16 != 0`) before `call` in DSL function |
 | `DSL001` | Error | Unclosed `controller_fn`/`action_fn`/`test_fn` or `json_obj` block |

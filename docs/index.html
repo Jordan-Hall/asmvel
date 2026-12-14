@@ -333,7 +333,7 @@
     <a class="brand" href="./">
       <span class="brand-mark accent"><svg width="13" height="13" viewBox="0 0 16 16" fill="none"><path d="M2 5h12l-2 4H6l-1.5 3H13v2H3v-2l1.5-3L2 5z" fill="currentColor"/></svg></span>
       <span>Asmvel</span>
-      <span class="brand-ver">v0.6.0</span>
+      <span class="brand-ver">v1.0.0</span>
     </a>
     <nav class="topnav">
       <a class="active" href="./">Overview</a>
@@ -358,9 +358,9 @@
   <div class="hero-beam" aria-hidden="true"></div>
   <div class="wrap">
     <div class="hero-content">
-      <a class="hero-pill" href="https://github.com/Jordan-Hall/asmvel/releases/tag/v0.6.0" target="_blank" rel="noopener">
+      <a class="hero-pill" href="https://github.com/Jordan-Hall/asmvel/releases/tag/v1.0.0" target="_blank" rel="noopener">
         <span class="dot"></span>
-        <span>v0.6.0 &mdash; 4 Prod Server Targets &middot; Multi-Tenant DB/S3/Surreal &middot; Standalone Wasm Playground &rarr;</span>
+        <span>v1.0.0 Production Release &mdash; Frozen ABI &middot; Zero-Copy sendfile &middot; io_uring &middot; Live SIGHUP TLS &rarr;</span>
       </a>
       <h1 class="hero-h1">Build at bare metal.<br><span class="muted">Ship like a framework.</span></h1>
       <p class="hero-lead">
@@ -430,7 +430,7 @@
       <div class="ide-topbar">
         <div style="display:flex;align-items:center;gap:12px">
           <div class="ide-dots"><i></i><i></i><i></i></div>
-          <span id="ideTitle">routes/api.s &mdash; Asmvel v0.6.0</span>
+          <span id="ideTitle">routes/api.s &mdash; Asmvel v1.0.0</span>
         </div>
         <div class="ide-bar-right">
           <span class="ide-status" id="ideStatus"><span class="live-dot"></span><span id="ideStatusTxt">READY</span></span>
@@ -612,7 +612,7 @@ end_fn</pre>
         <div>
           <div class="sec-kicker">Packages &amp; Community Registry</div>
           <h3>37 Official Packages (23 Core + 14 Target PALs) &amp; PR Registry</h3>
-          <p>Install packages straight from <code>github.com/owner/repo@v0.5.0</code>, select your target via <code>anvil build --target=&lt;t&gt;</code>, or submit your own package to the official registry via PR.</p>
+          <p>Install packages straight from <code>github.com/owner/repo@v1.0.0</code>, select your target via <code>anvil build --target=&lt;t&gt;</code>, or submit your own package to the official registry via PR.</p>
         </div>
         <a class="cap-link" href="packages/">Explore Package Registry &rarr;</a>
       </div>
@@ -683,7 +683,7 @@ end_fn</pre>
       <a class="brand" href="./" style="margin-bottom:10px">
         <span class="brand-mark accent"><svg width="13" height="13" viewBox="0 0 16 16" fill="none"><path d="M2 5h12l-2 4H6l-1.5 3H13v2H3v-2l1.5-3L2 5z" fill="currentColor"/></svg></span>
         <span>Asmvel</span>
-        <span class="brand-ver">v0.6.0</span>
+        <span class="brand-ver">v1.0.0</span>
       </a>
       <p style="margin:8px 0 0;max-width:34ch;font-size:13.5px;color:var(--fg-muted)">
         Pure-assembly full-stack web framework engineered for every CPU architecture and modern GPU.
@@ -713,7 +713,7 @@ end_fn</pre>
     </div>
   </div>
   <div class="footer-bottom">
-    <span><strong>Asmvel v0.6.0</strong> &middot; MIT License &middot; Zero C, Zero Python in runtime &amp; toolchain</span>
+    <span><strong>Asmvel v1.0.0</strong> &middot; MIT License &middot; Zero C, Zero Python in runtime &amp; toolchain</span>
     <span>Verified across 14 target packages, 52 native tests &amp; 318 RFC 8259 vectors</span>
   </div>
 </footer>
@@ -734,7 +734,7 @@ function setInstall(key, btn) {
 
 const WB_META = {
   api:  {
-    title: 'routes/api.s — Asmvel v0.6.0',
+    title: 'routes/api.s — Asmvel v1.0.0',
     lines: [
       '$ anvil dev',
       '  AS    routes/api.s (18 ms)',
@@ -748,7 +748,7 @@ const WB_META = {
     left: 'Binary: 109 KiB ELF', right: '0.38 ms p50'
   },
   orm:  {
-    title: 'app/Models/Post.s — Asmvel v0.6.0',
+    title: 'app/Models/Post.s — Asmvel v1.0.0',
     lines: [
       '$ anvil migrate',
       '  OK    Applied 2026_create_posts.sql (4 ms)',
@@ -761,7 +761,7 @@ const WB_META = {
     left: 'SQLite / MySQL / PgSQL / SurrealDB', right: '8,328.8 RPS'
   },
   gpu:  {
-    title: 'packages/gpu/compute.s — Asmvel v0.6.0',
+    title: 'packages/gpu/compute.s — Asmvel v1.0.0',
     lines: [
       '$ anvil gpu:info',
       '  CPU   AMD Ryzen / Intel Core (AVX2 + FMA3 + SHA-NI)',
@@ -772,7 +772,7 @@ const WB_META = {
     left: 'CUDA PTX + AMD ROCm', right: 'FMA3 / AVX-512'
   },
   test: {
-    title: 'tests/Feature/UserTest.s — Asmvel v0.6.0',
+    title: 'tests/Feature/UserTest.s — Asmvel v1.0.0',
     lines: [
       '$ anvil test:unit',
       '  PASS  Package/Database (Multi-Tenant + CTE/JSON1)',

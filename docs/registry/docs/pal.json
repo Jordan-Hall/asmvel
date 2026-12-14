@@ -7,7 +7,7 @@
   "depends": [],
   "libs": [],
   "files": ["pal.inc", "tests/PalTest.s"],
-  "lines": 29,
+  "lines": 54,
   "symbol_count": 0,
   "macro_count": 0,
   "command_count": 0,

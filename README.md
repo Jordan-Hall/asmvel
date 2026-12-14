@@ -29,14 +29,14 @@ Expressive DSL macros, **4 databases (SQLite, MySQL 8.4, PostgreSQL, SurrealDB v
 
 ## Why Asmvel?
 
-| Metric | Asmvel (`v0.6.0`) | What It Means |
+| Metric | Asmvel (`v1.0.0`) | What It Means |
 | :--- | :--- | :--- |
-| **Zero-Fail MySQL 8.4 API** | **8,328.8 RPS** *(1 vCPU / 4 GiB)* | **2.25×** Laravel Rust · **4.08×** Laravel Go on identical hardware |
-| **Official HttpArena** | **78,415 RPS** `baseline11` / **57,502 RPS** `json` | **95 / 95** official `./scripts/validate.sh` & **24 / 24** `validate-json.py` |
-| **Stripped Native Binary** | **109 KiB** Chirper / **244 KiB** Full 23-Pkg Demo | **295×** smaller than Rust release builds; **0.10 s** clean build |
-| **Peak Resident Memory** | **4.86 MiB** HttpArena / **11.8–16.8 MiB** MySQL ramp | Per-request bump arena — zero garbage collector, zero pauses |
-| **Hardware Targets** | **14 `pal-<target>` packages** + **7 GPU/SIMD backends** | Linux x86-64/ARM64/RISC-V/Power/s390x, macOS, Windows, Wasm32 & 8-bit Arduino |
-| **Standards Verification** | **52 / 52 native asm tests** + **318 / 318 RFC 8259** | Upstream Git submodules for JSONTestSuite, Argon2 & HPACK |
+| **Zero-Fail MySQL 8.4 API** | **CI-Automated on Every Release** | Head-to-head Docker + MySQL 8.4 + `k6` vs Rust, Go, PHP, Ruby &amp; Python |
+| **Official HttpArena** | **95 / 95** `validate.sh` &amp; **24 / 24** `validate-json.py` | Zero-copy `SYS_sendfile`, `libdeflate`, O(1) FNV-1a router, SSE2 HTTP parser |
+| **Stripped Native Binary** | **~112 KiB** Chirper / **~250 KiB** Full 24-Pkg Demo | **290×** smaller than Rust release builds; **~0.10 s** clean build |
+| **Peak Resident Memory** | **~5–10 MiB** under peak load | Per-request bump arena with `PROT_NONE` guard page — zero GC pauses |
+| **Hardware Targets** | **14 `pal-<target>` packages (Tier 1/2/3)** + **7 GPU/SIMD backends** | Linux x86-64/ARM64/RISC-V/Power/s390x, macOS, Windows, Wasm32 &amp; 8-bit Arduino |
+| **Standards &amp; Security Gates** | **60 / 60 native asm tests** · **303 / 303 E2E** · **318 / 318 RFC 8259** | Frozen v1.0 ABI (174 macros, 557 `av_*` symbols) + 5-wave HTTP/JSON fuzz gate |
 
 ---
 
@@ -58,11 +58,12 @@ curl -fsSL https://jordan-hall.github.io/asmvel/install.sh | sh -s -- --target=e
 Scaffold a full project with routes, a controller, and passing pure-assembly unit tests, then start the live hot-reload server:
 
 ```sh
-anvil doctor                     # verify as, ld, SQLite, OpenSSL & cross-compilers
-anvil new my-saas                # scaffolds asmvel.packages, routes/, controllers/ & tests/
+anvil doctor                     # verify as, ld, SQLite, OpenSSL, codecs & lockfile
+anvil new my-saas --starter=api  # starters: api, fullstack, inertia, grpc, surreal
 cd my-saas
-anvil check --strict             # static stack, leak, null-deref & ABI checker (best-effort, zero new syntax)
-anvil test:unit                  # 21 passed, 0 failed in 0 ms
+anvil check --strict             # static stack, leak, SQLi & ABI checker (MEM001-MEM008)
+anvil build --debug              # DWARF debug info (-g) + symbols for gdb/lldb
+anvil test:unit                  # 60 passed, 0 failed in <250 ms
 anvil dev                        # watches .s & .av.html files and hot-reloads on :8000
 ```
 
@@ -216,10 +217,9 @@ Every build links **only** its active target package via `anvil build --target=<
 
 | Capability Tier | Target Packages | What Ships &amp; CI Verification |
 | :--- | :--- | :--- |
-| **Full 23-Pkg Production Server** | `pal-linux-x86_64` | Full framework: HTTP/1.1–3 QUIC, PQ TLS 1.3 (`X25519MLKEM768`), 4 DBs, Multi-Tenant DB/S3/R2, Inertia v2, CUDA/ROCm (**52/52 native tests + 318/318 JSONTestSuite**) |
-| **Production Multi-Route Servers** | `pal-linux-aarch64`, `pal-macos-arm64`, `pal-windows-x86_64` | `SO_REUSEPORT`, prefork `APP_WORKERS`, JSON CRUD (`/api/items` `GET/POST/PUT/DELETE`), Bearer Auth (`/api/secure` `401/200`), CORS, RFC 9457 `404`, `/up`, `/metrics` — **live-tested in CI** |
-| **Keep-Alive Microservices + PAL** | `pal-linux-riscv64`, `pal-linux-armhf`, `pal-linux-ppc64le`, `pal-linux-s390x`, `pal-macos-x86_64` | Native HTTP/1.1 Keep-Alive servers + OS PALs — **live-tested in CI** (QEMU & `macos-latest`) |
-| **Edge WebAssembly &amp; 8/32-Bit MCUs** | `pal-wasm32`, `pal-embedded`, `pal-cortex-m`, `pal-riscv32`, `pal-avr` | **853 B** pure `.wat` Wasm32, **7.6 KiB** `AV_TINY=1` / **59.5 KiB** `AV_EMBEDDED=1` static SRAM, **442 B** Cortex-M0+, **437 B** RV32IMAC, **428 B** Arduino Uno Flash (**32 B** SRAM!) |
+| **Tier 1 — Production Linux Servers** | `pal-linux-x86_64`, `pal-linux-aarch64` | Full 24-pkg runtime: HTTP/1.1–3 QUIC, PQ TLS 1.3 (SIGHUP reload + SNI), zero-copy `sendfile`, optional `io_uring`, MySQL/PgSQL prepared caches, 4 DBs, OTLP DB spans, CUDA/ROCm, graceful `SIGTERM` drain |
+| **Tier 2 — Desktop, Edge &amp; RISC-V** | `pal-macos-arm64`, `pal-macos-x86_64`, `pal-windows-x86_64`, `pal-linux-riscv64`, `pal-wasm32` | Production multi-route HTTP/1.1 keep-alive servers (`SO_REUSEPORT`, CRUD, Bearer Auth, CORS, `/metrics`) &amp; 853 B pure `.wat` Wasm32 — **live-tested every CI push** |
+| **Tier 3 — Mainframes, 32-Bit &amp; MCUs** | `pal-linux-armhf`, `pal-linux-ppc64le`, `pal-linux-s390x`, `pal-embedded`, `pal-cortex-m`, `pal-riscv32`, `pal-avr` | Live QEMU Linux targets + **7.6 KiB** `AV_TINY=1` / **59.8 KiB** `AV_EMBEDDED=1` static SRAM, **442 B** Cortex-M0+, **437 B** RV32IMAC, **428 B** Arduino Uno Flash (**32 B** SRAM!) |
 
 ---
 
@@ -236,7 +236,7 @@ Declare only the packages your app needs in `asmvel.packages`, or install direct
 
 ```sh
 anvil package:add surreal
-anvil package:install github.com/owner/repo@v0.6.0
+anvil package:install github.com/owner/repo@v1.0.0
 anvil package:lock               # deterministic anvil.lock pinned to commit SHA
 anvil doc surreal                # view self-generated docs.rs API docs in terminal
 ```
@@ -251,9 +251,9 @@ anvil doc surreal                # view self-generated docs.rs API docs in termi
 
 Asmvel provides **zero-new-syntax** static + runtime memory &amp; ABI defense (honestly framed: raw assembly cannot have a universal formal borrow-checker proof like Rust, so Asmvel combines a strict static verifier with hardware runtime guards to catch real crashes &amp; leaks early):
 
-- **Static Verifier (`anvil check [--strict] [--json]`):** Catches unbalanced stack frames (`MEM001`), raw `malloc` leaks (`MEM002`), unclosed FDs/sockets (`MEM003`), unsafe C copies (`MEM004`), unchecked nullable `[rax]` dereferences (`MEM005`), stack-pointer escapes / use-after-return (`MEM006`), callee-saved register clobbers (`ABI001`), 16-byte stack misalignment before `call` (`ABI002`), and unclosed DSL blocks (`DSL001`).
+- **Static Verifier (`anvil check [--strict] [--json]`):** Catches unbalanced stack frames (`MEM001`), raw `malloc` leaks (`MEM002`), unclosed FDs/sockets (`MEM003`), unsafe C copies (`MEM004`), unchecked nullable `[rax]` dereferences (`MEM005`), stack-pointer escapes / use-after-return (`MEM006`), missing `pop` before `ret` in raw functions (`MEM007`), SQL `%s` injection patterns (`MEM008`), callee-saved register clobbers (`ABI001`), 16-byte stack misalignment before `call` (`ABI002`), and unclosed DSL blocks (`DSL001`).
 - **Hardware Runtime Arena Hardening (`packages/core`):** 4 KiB `mprotect(PROT_NONE)` trailing guard page (`av_mem_harden_init`), overflow-proof `av_alloc`, 64-bit tail canary checked on every reset (`av_arena_verify`), and bounds-checked `av_slice_copy_safe`.
-- **IDE Plugins &amp; Universal LSP ([`ide/`](ide/)):** Download ready-to-install **`asmvel-vscode-<ver>.vsix`** (VS Code / Cursor / Windsurf / VSCodium: `code --install-extension asmvel-vscode-*.vsix`), **`asmvel-neovim-lsp-<ver>.tar.gz`**, and **`asmvel-zed-<ver>.tar.gz`** directly from [GitHub Releases](https://github.com/Jordan-Hall/asmvel/releases/latest) or the CI `ide-plugins` artifact. All plugins bundle offline hover docs + autocomplete for 823+ symbols and live inline `anvil check --json` squiggles.
+- **IDE Plugins &amp; Universal LSP ([`ide/`](ide/)):** Download ready-to-install **`asmvel-vscode-<ver>.vsix`** (VS Code / Cursor / Windsurf / VSCodium: `code --install-extension asmvel-vscode-*.vsix`), **`asmvel-neovim-lsp-<ver>.tar.gz`**, and **`asmvel-zed-<ver>.tar.gz`** directly from [GitHub Releases](https://github.com/Jordan-Hall/asmvel/releases/latest) or the CI `ide-plugins` artifact. All plugins bundle offline hover docs + autocomplete for 851+ symbols, live inline `anvil check --json` squiggles, and 1-click Quick-Fix Code Actions (`MEM002`/`MEM004`/`MEM005`).
 
 ---
 
