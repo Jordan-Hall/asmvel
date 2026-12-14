@@ -13,6 +13,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          submodules: recursive
       - name: Install native build & modern codec deps
         run: |
           sudo apt-get update
@@ -43,6 +45,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          submodules: recursive
       - name: Install ARM64, RISC-V64, ARMv7, PowerPC64LE & s390x cross toolchains + QEMU user runtime
         run: |
           sudo apt-get update
@@ -107,6 +111,8 @@ jobs:
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          submodules: recursive
       - name: Assemble macos-arm64 & macos-x86_64 PAL backends
         run: |
           clang -arch arm64 -c packages/pal/targets/macos-arm64/pal.s -o /tmp/pal-macos-arm64.o
@@ -135,6 +141,8 @@ jobs:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          submodules: recursive
       - name: Build & run LIVE pure-assembly Windows x86-64 HTTP runtime & anvil.exe
         shell: bash
         run: |

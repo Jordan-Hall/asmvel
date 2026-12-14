@@ -1,0 +1,9 @@
+[submodule "tests/specs/upstream/JSONTestSuite"]
+	path = tests/specs/upstream/JSONTestSuite
+	url = https://github.com/nst/JSONTestSuite.git
+[submodule "tests/specs/upstream/phc-winner-argon2"]
+	path = tests/specs/upstream/phc-winner-argon2
+	url = https://github.com/P-H-C/phc-winner-argon2.git
+[submodule "tests/specs/upstream/hpack-test-case"]
+	path = tests/specs/upstream/hpack-test-case
+	url = https://github.com/http2jp/hpack-test-case.git
