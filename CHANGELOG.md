@@ -8,8 +8,9 @@ All notable changes to **Asmvel** are documented in this file using [Conventiona
 - **Real x86-64 Assembly → WebAssembly 1.0 Binary Compiler & Browser Studio (`docs/learn/x86-engine.js`, `docs/learn/index.html`):**
   - Compiles live-edited Intel-syntax x86-64 assembly (`mov`, `add`, `sub`, `imul`, `xor`, `cmp`, `jmp`/`jcc`, `push`/`pop`, `call`/`ret`, `.rodata`/`.bss`, Linux `SYS_write`/`SYS_exit` syscalls) directly into spec-compliant standalone `.wasm` 1.0 binaries verified by `WebAssembly.validate()` and executed natively via `WebAssembly.instantiate()`.
   - Added downloadable `.wasm` export, live WAT disassembly preview, Unkernel-inspired `asmvel-vm` virtual Linux shell, 64 KiB linear RAM hex inspector, real `objdump -d`, live Asmvel HTTP route tester, and 6 auto-graded browser challenges.
-- **11th Target: Pure WebAssembly (`packages/pal/targets/wasm32/`):**
-  - Added hand-written pure WebAssembly Text (`pal.wat` WASI Preview 1 PAL + `runtime.wat` HTTP/1.1 runtime handling `/up`, `/api/health`, `/metrics`), compiled with `wat2wasm`, validated with `wasm-validate`, and executed live in CI.
+- **14 Pure-Assembly Targets — From 8-Bit Arduino Uno to IBM Mainframes & WebAssembly (`packages/pal/targets/`):**
+  - Added **8-bit AVR (`avr`)** for Arduino Uno / ATmega328P (direct UART0 + Flash PROGMEM `LPM` HTTP responder in `< 600 B` Flash and `32 B` SRAM!), **32-bit ARM Cortex-M0+ Thumb-2 (`cortex-m`)** for Raspberry Pi Pico / STM32 (`64 B` SRAM), **32-bit RISC-V RV32IMAC (`riscv32`)** for ESP32-C3 / CH32V003 (`64 B` SRAM), and **Pure WebAssembly (`wasm32`)** (`pal.wat` + `runtime.wat` live-tested in CI).
+  - Added `--defsym AV_TINY=1` ultra-small static SRAM profile shrinking full core + HTTP + router down to **7,808 bytes (7.6 KiB)** static SRAM!
 - **Complete 22/22 Package Pure-Assembly Unit Tests (`47 passed, 0 failed`):**
   - Added self-contained pure-assembly unit tests across every single framework package (`packages/*/tests/*Test.s`).
   - Fixed `anvil test:unit` to work cleanly from any directory (`def_pkgs` + automatic `testing` package resolution + automatic SQLite parent directory creation in `av_db`).

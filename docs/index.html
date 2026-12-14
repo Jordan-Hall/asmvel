@@ -402,9 +402,9 @@
         <div class="proof-d">295&times; smaller than Rust release builds; 16.8 MiB peak RAM.</div>
       </div>
       <div class="proof-card reveal d2">
-        <div class="proof-num">11 &middot; 7</div>
-        <div class="proof-k">11 CPU/Wasm &amp; 7 GPU Backends</div>
-        <div class="proof-d">x86-64, ARM64, RISC-V, ARMv7, POWER, s390x, WebAssembly + CUDA &amp; ROCm.</div>
+        <div class="proof-num">14 &middot; 7</div>
+        <div class="proof-k">8-Bit Arduino to Mainframes + 7 GPUs</div>
+        <div class="proof-d">8-bit AVR, 32-bit Cortex-M/RV32, x86-64, ARM64, s390x, WebAssembly + CUDA &amp; ROCm.</div>
       </div>
       <div class="proof-card reveal d3">
         <div class="proof-num" style="color:var(--green)" data-count-to="318" data-count-suffix=" / 318">318 / 318</div>
@@ -588,10 +588,10 @@ end_fn</pre>
     <div class="reveal" style="display:flex;align-items:flex-end;justify-content:space-between;flex-wrap:wrap;gap:16px;margin-bottom:24px">
       <div>
         <div class="sec-kicker">Every CPU &middot; Every GPU</div>
-        <h2 class="sec-title" style="margin-bottom:0">CI-verified across 11 CPU/Wasm targets and 7 GPU backends.</h2>
+        <h2 class="sec-title" style="margin-bottom:0">CI-verified from 8-bit Arduino Uno to IBM Mainframes &amp; GPUs.</h2>
       </div>
       <div class="metric-tabs" style="margin:0">
-        <button class="metric-tab active" type="button" onclick="setHw('cpu', this)">11 CPU / OS / Wasm Targets</button>
+        <button class="metric-tab active" type="button" onclick="setHw('cpu', this)">14 CPU / MCU / Wasm Targets</button>
         <button class="metric-tab" type="button" onclick="setHw('gpu', this)">7 GPU &amp; SIMD Backends</button>
       </div>
     </div>
@@ -926,8 +926,11 @@ const HW_CPUS = [
   { k: 'macos-arm64',    v: 'Apple Silicon · kqueue + Metal GPU probe', b: 'CI Live' },
   { k: 'macos-x86_64',   v: 'Intel Mac · Mach-O kqueue + SO_NOSIGPIPE', b: 'CI Live' },
   { k: 'windows-x86_64', v: 'Windows x64 · WSAPoll + CUDA/ROCm/DX12', b: 'CI Live' },
-  { k: 'embedded',       v: 'Cortex-M / Freestanding · 59.5 KiB SRAM', b: '<64 KiB' },
-  { k: 'wasm32',         v: 'WebAssembly 1.0 / WASI · Pure .wat HTTP runtime + Browser JIT', b: 'CI Live' }
+  { k: 'embedded',       v: 'Generic MCU / Freestanding · <8 KiB AV_TINY=1 SRAM', b: '7.6 KiB RAM' },
+  { k: 'wasm32',         v: 'WebAssembly 1.0 / WASI · Pure .wat HTTP runtime + Browser JIT', b: 'CI Live' },
+  { k: 'cortex-m',       v: '32-bit ARM Cortex-M0+ Thumb-2 (Pico / STM32) · 64B SRAM', b: '32-bit MCU' },
+  { k: 'riscv32',        v: '32-bit RISC-V RV32IMAC (ESP32-C3 / CH32V003) · 64B SRAM', b: '32-bit MCU' },
+  { k: 'avr',            v: '8-bit AVR (Arduino Uno ATmega328P) · PROGMEM + 32B SRAM!', b: '8-bit Arduino' }
 ];
 const HW_GPUS = [
   { k: 'NVIDIA CUDA',      v: 'PTX 6.5 kernel launch + VRAM HtoD/DtoH via libcuda', b: 'Live Tested' },

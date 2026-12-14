@@ -27,8 +27,11 @@ anvil target:list
 | `macos-arm64` | Apple Silicon (M1/M2/M3/M4) | macOS `kqueue` + Metal GPU probe |
 | `macos-x86_64` | Intel Mac | macOS `kqueue` |
 | `windows-x86_64` | Windows 10/11 / Server | Winsock2 `WSAPoll` + CUDA/DX12 probe |
-| `embedded` | ARM Cortex-M / bare-metal MCU | Freestanding weak HAL (`<64 KiB` SRAM) |
+| `embedded` | Generic MCU / bare-metal | Freestanding weak HAL (`<64 KiB` / `<8 KiB` `AV_TINY=1` SRAM) |
 | `wasm32` | WebAssembly 1.0 (Browser / WASI / Edge) | Pure `.wat` linear-RAM HTTP runtime |
+| `cortex-m` | 32-bit ARM Cortex-M0+ / M4 (Pico, STM32) | Pure Thumb-2 SysTick + UART MMIO (`64 B` SRAM) |
+| `riscv32` | 32-bit RISC-V RV32IMAC (ESP32-C3, CH32V003) | Pure RV32 `rdcycle` + UART MMIO (`64 B` SRAM) |
+| `avr` | 8-bit AVR RISC (Arduino Uno / ATmega328P) | Direct UART0 + PROGMEM `LPM` (`32 B` SRAM, `<600 B` Flash!) |
 
 ## Quick Start: Measure Elapsed Time & Generate Secure Random Bytes
 

@@ -21,7 +21,17 @@
 .equ AV_ARCH_RISCV64,  3
 .equ AV_ARCH_ARM32,    4
 
-# Memory footprint profile: pass -defsym AV_EMBEDDED=1 for <64 KiB static SRAM
+# Memory footprint profiles:
+#   -defsym AV_TINY=1     -> < 8 KiB static SRAM (ultra-small MCUs / RTOS)
+#   -defsym AV_EMBEDDED=1 -> < 64 KiB static SRAM (Cortex-M4 / ESP32 / Pico)
+#   default               -> high-throughput server profile (8 MiB bump arena)
+.ifdef AV_TINY
+.equ AV_PAL_ARENA_SIZE,  1536
+.equ AV_PAL_OUT_CAP,     1024
+.equ AV_PAL_SB_CAP,      512
+.equ AV_PAL_HDR_CAP,     512
+.equ AV_PAL_BODY_MAX,    1024
+.else
 .ifdef AV_EMBEDDED
 .equ AV_PAL_ARENA_SIZE,  16384
 .equ AV_PAL_OUT_CAP,     8192
@@ -34,4 +44,5 @@
 .equ AV_PAL_SB_CAP,      1024*1024
 .equ AV_PAL_HDR_CAP,     32768
 .equ AV_PAL_BODY_MAX,    67108864
+.endif
 .endif

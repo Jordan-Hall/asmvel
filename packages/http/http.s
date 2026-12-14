@@ -10,25 +10,43 @@
 .weak av_sha256
 .weak av_b64_encode
 
+.ifdef AV_TINY
+.equ HDR_CAP,   512
+.equ URI_MAX,   256
+.equ BODY_MAX,  1024
+.equ MAX_HDRS,  16
+.equ MAX_PARAMS, 4
+.equ RH_CAP,    512
+.equ MAX_PARTS, 4
+.else
 .ifdef AV_EMBEDDED
 .equ HDR_CAP,   2048
 .equ URI_MAX,   1024
 .equ BODY_MAX,  8192
-.else
-.equ HDR_CAP,   32768
-.equ URI_MAX,   8192
-.equ BODY_MAX,  67108864          # hard cap; MAX_BODY_SIZE sets the limit
-.endif
-.equ REQ_CAP,   HDR_CAP + BODY_MAX
 .equ MAX_HDRS,  64
 .equ MAX_PARAMS, 8
 .equ RH_CAP,    8192
 .equ MAX_PARTS, 32
+.else
+.equ HDR_CAP,   32768
+.equ URI_MAX,   8192
+.equ BODY_MAX,  67108864          # hard cap; MAX_BODY_SIZE sets the limit
+.equ MAX_HDRS,  64
+.equ MAX_PARAMS, 8
+.equ RH_CAP,    8192
+.equ MAX_PARTS, 32
+.endif
+.endif
+.equ REQ_CAP,   HDR_CAP + BODY_MAX
 
 .bss
 .balign 16
+.ifdef AV_TINY
+req_buf_emb: .skip REQ_CAP + 16
+.else
 .ifdef AV_EMBEDDED
 req_buf_emb: .skip REQ_CAP + 16
+.endif
 .endif
 req_hdrs:    .skip MAX_HDRS * 32
 req_params:  .skip MAX_PARAMS * 32
@@ -38,10 +56,14 @@ head_buf:    .skip RH_CAP + 512
 
 .data
 .balign 8
+.ifdef AV_TINY
+req_buf_ptr:   .quad req_buf_emb
+.else
 .ifdef AV_EMBEDDED
 req_buf_ptr:   .quad req_buf_emb
 .else
 req_buf_ptr:   .quad 0
+.endif
 .endif
 req_len:       .quad 0
 req_method_p:  .quad 0

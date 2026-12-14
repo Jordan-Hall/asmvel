@@ -3,6 +3,11 @@
 # ============================================================================
 .include "asmvel.inc"
 
+.ifdef AV_TINY
+.equ ARENA_SIZE, 1536
+.equ OUT_CAP,    1024
+.equ SB_CAP,     512
+.else
 .ifdef AV_EMBEDDED
 .equ ARENA_SIZE, 16384
 .equ OUT_CAP,    8192
@@ -11,6 +16,7 @@
 .equ ARENA_SIZE, 8*1024*1024
 .equ OUT_CAP,    2*1024*1024
 .equ SB_CAP,     16384
+.endif
 .endif
 
 .bss
