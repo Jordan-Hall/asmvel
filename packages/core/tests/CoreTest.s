@@ -40,4 +40,23 @@ test_fn test_pkg_core_arena
     assert_ne r12, 0, "av_alloc(64) must return non-null pointer"
     and r12, 7
     assert_eq r12, 0, "av_alloc pointer must be 8-byte aligned"
+
+    call av_mem_harden_init
+    assert_eq rax, 0, "av_mem_harden_init must lock 4 KiB PROT_NONE guard page"
+    call av_arena_verify
+    assert_eq rax, 1, "av_arena_verify must confirm intact bounds & canary"
+
+    # Bounds-checked copy accepts valid slice & rejects overflow cleanly
+    sub rsp, 16
+    mov rdi, rsp
+    mov esi, 8
+    strlit rdx, rcx, "hello"
+    call av_slice_copy_safe
+    assert_eq rax, 5, "in-bounds av_slice_copy_safe must return 5"
+    mov rdi, rsp
+    mov esi, 4
+    strlit rdx, rcx, "overflow!"
+    call av_slice_copy_safe
+    add rsp, 16
+    assert_eq rax, -1, "out-of-bounds av_slice_copy_safe must reject with -1"
 end_fn

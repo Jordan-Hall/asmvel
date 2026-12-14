@@ -25,6 +25,8 @@ chk_errors:     .skip 8
 chk_warns:      .skip 8
 chk_files:      .skip 8
 chk_strict:     .skip 8
+chk_json:       .skip 8
+chk_json_first: .skip 8
 
 .text
 
@@ -107,7 +109,7 @@ afn chk_op_is, 0
 8:  xor eax, eax
     aret
 
-# Helper: print diagnostic
+# Helper: print diagnostic (human or --json for LSP/IDE plugins)
 # rdi = is_err (1=ERROR, 0=WARN), rsi = code, rdx = file, rcx = line_no, r8 = msg
 afn chk_emit, 16
     mov r12, rdi
@@ -116,16 +118,40 @@ afn chk_emit, 16
     mov r15, rcx
     mov rbx, r8
     test r12, r12
-    jz 1f
+    jz 10f
     inc qword ptr [rip + chk_errors]
+    jmp 11f
+10: inc qword ptr [rip + chk_warns]
+11: cmp qword ptr [rip + chk_json], 0
+    jne .Lce_json
+    test r12, r12
+    jz 1f
     lit rdi, "  [ERROR] %s  %s:%ld — %s\n"
     jmp 2f
-1:  inc qword ptr [rip + chk_warns]
-    lit rdi, "  [WARN]  %s  %s:%ld — %s\n"
+1:  lit rdi, "  [WARN]  %s  %s:%ld — %s\n"
 2:  mov rsi, r13
     mov rdx, r14
     mov rcx, r15
     mov r8, rbx
+    xor eax, eax
+    call printf@PLT
+    aret
+.Lce_json:
+    cmp qword ptr [rip + chk_json_first], 0
+    jne 3f
+    lit rdi, ","
+    xor eax, eax
+    call printf@PLT
+3:  mov qword ptr [rip + chk_json_first], 0
+    lit rsi, "warning"
+    test r12, r12
+    jz 4f
+    lit rsi, "error"
+4:  lit rdi, "{\"severity\":\"%s\",\"code\":\"%s\",\"file\":\"%s\",\"line\":%ld,\"message\":\"%s\"}"
+    mov rdx, r13
+    mov rcx, r14
+    mov r8, r15
+    mov r9, rbx
     xor eax, eax
     call printf@PLT
     aret
@@ -138,7 +164,8 @@ afn chk_emit, 16
 #   [72] has_open            [80] has_close          [88] open_line
 #   [96] nullable_pending    [104] nullable_line     [112] in_raw_fn
 #   [120] saved_mask         [128] clobber_warned    [136] path_ptr
-afn check_one_file, 160
+    # [120] saved_mask [128] clobber_warned [136] path_ptr [144] stack_ptr_in_rax
+afn check_one_file, 176
     mov [rsp + 136], rdi
     lit rsi, "r"
     call fopen@PLT
@@ -163,6 +190,7 @@ afn check_one_file, 160
     mov [rsp + 112], rax
     mov [rsp + 120], rax
     mov [rsp + 128], rax
+    mov [rsp + 144], rax
     mov byte ptr [rip + chk_fn_name], 0
 
 .Lcf_loop:
@@ -271,11 +299,20 @@ afn check_one_file, 160
     lit rsi, "DSL001"
     mov rdx, [rsp + 136]
     mov rcx, [rsp + 8]
-    lit r8, "Unclosed `json_obj` block before `end_fn` (missing `json_end`)."
+    lit r8, "Unclosed json_obj block before end_fn (missing json_end)."
     call chk_emit
-2:  mov qword ptr [rsp + 16], 0
+2:  cmp qword ptr [rsp + 144], 0
+    je 21f
+    mov edi, 1                        # ERROR
+    lit rsi, "MEM006"
+    mov rdx, [rsp + 136]
+    mov rcx, [rsp + 8]
+    lit r8, "Stack-pointer escape (use-after-return): lea rax, [rsp/rbp] returned from function; copy into av_alloc arena instead."
+    call chk_emit
+21: mov qword ptr [rsp + 16], 0
     mov qword ptr [rsp + 32], 0
     mov qword ptr [rsp + 40], 0
+    mov qword ptr [rsp + 144], 0
     jmp .Lcf_loop
 
 .Lcf_chk_json:
@@ -391,6 +428,78 @@ afn check_one_file, 160
     jmp .Lcf_loop
 
 .Lcf_chk_danger:
+    # ---- MEM006: Track stack pointer escape into rax (lea rax, [rsp... / [rbp - ...) ----
+    mov rdi, rbx
+    lit rsi, "lea rax, [rsp"
+    mov edx, 13
+    call strncmp@PLT
+    test eax, eax
+    jz .Lcf_set_stkesc
+    mov rdi, rbx
+    lit rsi, "lea rax, [rbp -"
+    mov edx, 15
+    call strncmp@PLT
+    test eax, eax
+    jnz .Lcf_chk_stkesc_ret
+.Lcf_set_stkesc:
+    mov qword ptr [rsp + 144], 1
+    jmp .Lcf_chk_callalign
+.Lcf_chk_stkesc_ret:
+    mov rdi, rbx
+    lit rsi, "ret"
+    call chk_op_is
+    test eax, eax
+    jz 100f
+    cmp qword ptr [rsp + 144], 0
+    je 100f
+    mov edi, 1
+    lit rsi, "MEM006"
+    mov rdx, [rsp + 136]
+    mov rcx, [rsp + 8]
+    lit r8, "Stack-pointer escape (use-after-return): lea rax, [rsp/rbp] returned via ret; copy into av_alloc arena instead."
+    call chk_emit
+    mov qword ptr [rsp + 144], 0
+    jmp .Lcf_chk_callalign
+100: # If rax is cleanly overwritten (mov rax, / xor eax, / call ), clear stack-escape flag
+    mov rdi, rbx
+    lit rsi, "mov rax,"
+    mov edx, 8
+    call strncmp@PLT
+    test eax, eax
+    jz 101f
+    mov rdi, rbx
+    lit rsi, "xor eax,"
+    mov edx, 8
+    call strncmp@PLT
+    test eax, eax
+    jz 101f
+    mov rdi, rbx
+    lit rsi, "call"
+    call chk_op_is
+    test eax, eax
+    jz .Lcf_chk_callalign
+101: mov qword ptr [rsp + 144], 0
+
+.Lcf_chk_callalign:
+    # ---- ABI002: 16-byte stack alignment check before `call` inside DSL functions ----
+    cmp qword ptr [rsp + 16], 0
+    je .Lcf_chk_mem004
+    mov rdi, rbx
+    lit rsi, "call"
+    call chk_op_is
+    test eax, eax
+    jz .Lcf_chk_mem004
+    mov rax, [rsp + 32]
+    and rax, 15
+    jz .Lcf_chk_mem004
+    mov edi, 1
+    lit rsi, "ABI002"
+    mov rdx, [rsp + 136]
+    mov rcx, [rsp + 8]
+    lit r8, "Misaligned stack (rsp % 16 != 0) before call in DSL function — risk of SSE movaps SIGSEGV!"
+    call chk_emit
+
+.Lcf_chk_mem004:
     # ---- MEM004: Unbounded C copy functions (strcpy, strcat, sprintf, gets, vsprintf) ----
     mov rdi, rbx
     lit rsi, "strcpy"
@@ -600,6 +709,8 @@ afn cmd_check, 32
     mov qword ptr [rip + chk_warns], 0
     mov qword ptr [rip + chk_files], 0
     mov qword ptr [rip + chk_strict], 0
+    mov qword ptr [rip + chk_json], 0
+    mov qword ptr [rip + chk_json_first], 1
     mov qword ptr [rip + src_count], 0
     mov qword ptr [rsp + 0], 0        # optional explicit path
 
@@ -613,16 +724,30 @@ afn cmd_check, 32
     lit rsi, "--strict"
     call strcmp@PLT
     test eax, eax
-    jnz 11f
+    jnz 101f
     mov qword ptr [rip + chk_strict], 1
+    jmp 19f
+101: mov rdi, r14
+    lit rsi, "--json"
+    call strcmp@PLT
+    test eax, eax
+    jnz 11f
+    mov qword ptr [rip + chk_json], 1
     jmp 19f
 11: mov [rsp + 0], r14
 19: inc r12
     jmp 1b
 
-2:  lit rdi, "\n  Asmvel Static Memory, Leak & ABI Checker (`anvil check`)\n  Best-effort native assembly analyzer (not a formal borrow checker)\n  ------------------------------------------------------------------\n"
+2:  cmp qword ptr [rip + chk_json], 0
+    je 201f
+    lit rdi, "["
     xor eax, eax
     call printf@PLT
+    jmp 202f
+201: lit rdi, "\n  Asmvel Static Memory, Stack, Leak & ABI Verifier (anvil check)\n  Zero-syntax static verifier + runtime arena guard (not a formal borrow checker)\n  -------------------------------------------------------------------------------\n"
+    xor eax, eax
+    call printf@PLT
+202:
 
     mov rbx, [rsp + 0]
     test rbx, rbx
@@ -673,13 +798,19 @@ afn cmd_check, 32
     jmp 3b
 
 .Lck_summary:
-    lit rdi, "\n  Checked %ld file(s): %ld error(s), %ld warning(s).\n\n"
+    cmp qword ptr [rip + chk_json], 0
+    je 401f
+    lit rdi, "]\n"
+    xor eax, eax
+    call printf@PLT
+    jmp 402f
+401: lit rdi, "\n  Checked %ld file(s): %ld error(s), %ld warning(s).\n\n"
     mov rsi, [rip + chk_files]
     mov rdx, [rip + chk_errors]
     mov rcx, [rip + chk_warns]
     xor eax, eax
     call printf@PLT
-    cmp qword ptr [rip + chk_errors], 0
+402: cmp qword ptr [rip + chk_errors], 0
     jne .Lck_fail
     cmp qword ptr [rip + chk_strict], 0
     je .Lck_ok

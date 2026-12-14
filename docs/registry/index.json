@@ -7,8 +7,8 @@
   "install_windows": "irm https://jordan-hall.github.io/asmvel/install.ps1 | iex",
   "total_packages": 38,
   "total_skills": 4,
-  "total_assembly_lines": 48918,
-  "total_documented_symbols": 820,
+  "total_assembly_lines": 49007,
+  "total_documented_symbols": 823,
   "packages": [
     {
       "name": "ai",
@@ -82,8 +82,8 @@
       "depends": [],
       "libs": [],
       "files": ["asmvel.inc", "core.s", "env.s", "fs.s", "keys.s", "net.s", "tests/CoreTest.s"],
-      "lines": 4093,
-      "symbol_count": 89,
+      "lines": 4182,
+      "symbol_count": 92,
       "macro_count": 162,
       "command_count": 4,
       "path": "packages/core",

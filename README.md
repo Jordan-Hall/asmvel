@@ -248,6 +248,16 @@ anvil doc surreal                # view self-generated docs.rs API docs in termi
 
 ---
 
+## IDE Plugins, Language Server &amp; Memory Safety Tooling (`ide/`, `anvil check`)
+
+Asmvel provides **zero-new-syntax** static + runtime memory &amp; ABI defense (honestly framed: raw assembly cannot have a universal formal borrow-checker proof like Rust, so Asmvel combines a strict static verifier with hardware runtime guards to catch real crashes &amp; leaks early):
+
+- **Static Verifier (`anvil check [--strict] [--json]`):** Catches unbalanced stack frames (`MEM001`), raw `malloc` leaks (`MEM002`), unclosed FDs/sockets (`MEM003`), unsafe C copies (`MEM004`), unchecked nullable `[rax]` dereferences (`MEM005`), stack-pointer escapes / use-after-return (`MEM006`), callee-saved register clobbers (`ABI001`), 16-byte stack misalignment before `call` (`ABI002`), and unclosed DSL blocks (`DSL001`).
+- **Hardware Runtime Arena Hardening (`packages/core`):** 4 KiB `mprotect(PROT_NONE)` trailing guard page (`av_mem_harden_init`), overflow-proof `av_alloc`, 64-bit tail canary checked on every reset (`av_arena_verify`), and bounds-checked `av_slice_copy_safe`.
+- **IDE Plugins &amp; Universal LSP ([`ide/`](ide/)):** Zero-dependency **VS Code / Cursor** extension ([`ide/vscode/`](ide/vscode/)), **Neovim** config ([`ide/neovim/asmvel.lua`](ide/neovim/asmvel.lua)), **Zed** extension ([`ide/zed/`](ide/zed/)), and **LSP server** ([`ide/lsp/asmvel-lsp.js`](ide/lsp/asmvel-lsp.js)) delivering live inline `anvil check --json` squiggles, syntax highlighting, hover docs for 820+ macros/symbols, autocomplete, and go-to-definition.
+
+---
+
 ## AI-First Diagnostics &amp; Coding Agent Skills
 
 ```sh

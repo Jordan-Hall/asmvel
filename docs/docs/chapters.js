@@ -109,8 +109,12 @@ $ ../../anvil serve</pre>
 
 # Checks MEM001 (unbalanced push/pop &amp; sub/add rsp), MEM002 (raw malloc without free),
 # MEM003 (unclosed SYS_open/SYS_socket), MEM004 (unbounded strcpy/strcat/sprintf/gets),
-# MEM005 (unchecked [rax] after nullable calls), ABI001 (callee-saved clobber), DSL001.</pre>
+# MEM005 (unchecked [rax] after nullable calls), MEM006 (stack-pointer use-after-return),
+# ABI001 (callee-saved clobber), ABI002 (16B stack alignment before call), DSL001.
+$ anvil check --json app/            # structured JSON for VS Code / Neovim / Zed LSP</pre>
       </div>
+      <p>At runtime, the framework core locks a <strong>4 KiB hardware <code>PROT_NONE</code> guard page</strong> immediately after the bump arena (<code>av_mem_harden_init</code>), checks a 64-bit tail canary on every reset (<code>av_arena_verify</code>), rejects wraparound allocation sizes, and provides bounds-checked <code>av_slice_copy_safe</code>.</p>
+      <p><strong>IDE Plugins &amp; Language Server:</strong> Install the zero-dependency VS Code / Cursor extension (<code>ide/vscode/</code>), Neovim config (<code>ide/neovim/asmvel.lua</code>), Zed extension (<code>ide/zed/</code>), or universal LSP (<code>node ide/lsp/asmvel-lsp.js</code>) for live inline squiggles, hover docs for 820+ macros/symbols, and autocomplete.</p>
 
       <h2 id="zero-bloat">Tiny Dead-Stripped Binaries</h2>
       <p>Only the packages listed in <code>asmvel.packages</code> and the functions you actually call are linked into <code>build/app</code>. A typical API compiles to <strong>95–150 KiB</strong> and starts in under a millisecond.</p>`

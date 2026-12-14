@@ -1,0 +1,16 @@
+{
+  "$schema": "https://raw.githubusercontent.com/martinring/tmlanguage/master/tmlanguage.json",
+  "name": "Asmvel Assembly",
+  "scopeName": "source.asmvel",
+  "patterns": [
+    { "name": "comment.line.number-sign.asmvel", "match": "#.*$" },
+    { "name": "comment.line.double-slash.asmvel", "match": "//.*$" },
+    { "name": "string.quoted.double.asmvel", "begin": "\"", "end": "\"", "patterns": [{ "name": "constant.character.escape.asmvel", "match": "\\\\." }] },
+    { "name": "keyword.control.dsl.asmvel", "match": "\\b(route|controller_fn|action_fn|test_fn|test_case|end_fn|model|command|validate|respond_json|respond_status|respond_header|json_obj|json_end|json_field_str|json_field_lit|json_field_int|json_field_bool|json_input|param|file_upload|file_count|file_at|db_register|db_use|db_use_dynamic|db_savepoint|db_rollback_to|db_release|db_raw_json|q_for|q_with|q_latest|q_paginate_json|surreal_protocol|surreal_register|surreal_use_conn|surreal_use|surreal_create|surreal_select|surreal_patch|surreal_merge|surreal_relate|surreal_traverse|surreal_vector_search|surreal_fts|surreal_graphql|surreal_api|surreal_ready|surreal_begin|surreal_commit|surreal_cancel|surreal_live|surreal_kill|storage_register_disk|storage_use_disk|storage_write|storage_get|storage_exists|storage_delete|inertia|inertia_lit|otel_span_begin|otel_span_end|otel_counter_inc|otel_log|gpu_auto_vec_add|assert_eq|assert_ne|assert_true|assert_str_eq|assert_contains|assert_status|assert_ctype|assert_json_has|strlit|cstr)\\b" },
+    { "name": "keyword.control.directive.asmvel", "match": "\\.(include|globl|global|weak|section|text|data|rodata|bss|equ|set|ascii|asciz|string|byte|word|long|quad|skip|space|balign|macro|endm|ifdef|ifndef|else|endif)\\b" },
+    { "name": "keyword.operator.mnemonic.asmvel", "match": "\\b(mov|movabs|movzx|movsx|lea|push|pop|add|sub|imul|mul|div|idiv|inc|dec|and|or|xor|not|neg|shl|shr|sar|cmp|test|jmp|je|jz|jne|jnz|jl|jle|jg|jge|jb|jbe|ja|jae|js|jns|call|ret|syscall|svc|nop|rep|movsb|stosb|stosq|vmovups|vaddps|vfmadd231ps|vzeroupper|pxor|pcmpeqb|pmovmskb)\\b" },
+    { "name": "variable.language.register.asmvel", "match": "\\b(r(?:ax|bx|cx|dx|si|di|sp|bp|ip|8|9|10|11|12|13|14|15)|e(?:ax|bx|cx|dx|si|di|sp|bp)|r(?:8|9|10|11|12|13|14|15)[dwb]|[abcd][hlx]|[xy]mm(?:1[0-5]|[0-9])|zmm(?:3[01]|[12]?[0-9])|[xw](?:30|[12]?[0-9])|sp)\\b" },
+    { "name": "entity.name.function.label.asmvel", "match": "^\\s*[A-Za-z_.$][A-Za-z0-9_.$]*:" },
+    { "name": "constant.numeric.asmvel", "match": "\\b(0x[0-9a-fA-F]+|0b[01]+|\\d+)\\b" }
+  ]
+}

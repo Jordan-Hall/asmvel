@@ -1,0 +1,11 @@
+id = "asmvel"
+name = "Asmvel Assembly"
+version = "0.6.0"
+schema_version = 1
+authors = ["Asmvel Contributors"]
+description = "Syntax support and native `anvil check` LSP diagnostics for Asmvel pure-assembly apps."
+repository = "https://github.com/Jordan-Hall/asmvel"
+
+[language_servers.asmvel-lsp]
+name = "Asmvel Language Server"
+languages = ["Asmvel"]

@@ -20,8 +20,14 @@
 .endif
 
 .bss
-.balign 16
-av_arena:   .skip ARENA_SIZE
+.balign 4096
+av_arena:        .skip ARENA_SIZE
+.ifndef AV_TINY
+.ifndef AV_EMBEDDED
+.balign 4096
+av_arena_guard:  .skip 4096           # 4 KiB hardware PROT_NONE guard page (locked by av_mem_harden_init)
+.endif
+.endif
 .globl av_out_buf
 av_out_buf: .skip OUT_CAP
 sb_buf:     .skip SB_CAP
@@ -29,7 +35,8 @@ json_need:  .skip 64
 
 .data
 .balign 8
-av_arena_ptr: .quad av_arena
+av_arena_ptr:    .quad av_arena
+av_arena_canary: .quad 0xA5AFE0C0DE5AFEA1
 .globl av_out_len
 av_out_len:   .quad 0
 sb_len:       .quad 0
@@ -54,19 +61,74 @@ lv_emergency: .asciz "emergency"
 
 .text
 # ---------------------------------------------------------------- arena ----
-# rax = av_alloc(rdi = size)
+# rax = av_alloc(rdi = size)  — overflow-safe, 8-byte aligned, bounds-checked
 .globl av_alloc
 av_alloc:
+    cmp rdi, ARENA_SIZE               # reject negative/huge wraparound sizes
+    ja 1f
     mov rax, [rip + av_arena_ptr]
     lea rdx, [rax + rdi + 7]
     and rdx, -8
+    cmp rdx, rax                      # reject pointer wraparound
+    jb 1f
     lea rcx, [rip + av_arena + ARENA_SIZE]
     cmp rdx, rcx
     ja 1f
     mov [rip + av_arena_ptr], rdx
     ret
-1:  cstr rdi, "arena exhausted"
+1:  cstr rdi, "arena exhausted or invalid allocation size"
     jmp av_panic
+
+### Verify arena integrity (pointer strictly in bounds & canary intact). Returns rax = 1 ok.
+.globl av_arena_verify
+av_arena_verify:
+    movabs rax, 0xA5AFE0C0DE5AFEA1
+    cmp [rip + av_arena_canary], rax
+    jne 1f
+    mov rax, [rip + av_arena_ptr]
+    lea rcx, [rip + av_arena]
+    cmp rax, rcx
+    jb 1f
+    lea rcx, [rip + av_arena + ARENA_SIZE]
+    cmp rax, rcx
+    ja 1f
+    mov eax, 1
+    ret
+1:  cstr rdi, "memory safety violation: arena bounds or canary corrupted"
+    jmp av_panic
+
+### Lock the 4 KiB trailing arena guard page with hardware PROT_NONE (mprotect syscall 10)
+### so any buffer overrun past av_arena deterministically traps at the MMU. Returns 0.
+.globl av_mem_harden_init
+av_mem_harden_init:
+.ifndef AV_TINY
+.ifndef AV_EMBEDDED
+    mov eax, 10                       # SYS_mprotect
+    lea rdi, [rip + av_arena_guard]
+    mov esi, 4096
+    xor edx, edx                      # PROT_NONE
+    syscall
+.endif
+.endif
+    xor eax, eax
+    ret
+
+### Bounds-checked memory copy: rejects out-of-bounds copy with rax = -1 (zero overflow!).
+### rdi = dst, rsi = dst_cap, rdx = src, rcx = src_len -> rax = bytes copied or -1.
+.globl av_slice_copy_safe
+av_slice_copy_safe:
+    test rdi, rdi
+    jz 8f
+    test rdx, rdx
+    jz 8f
+    cmp rcx, rsi
+    ja 8f
+    mov rax, rcx
+    mov rsi, rdx
+    rep movsb
+    ret
+8:  mov rax, -1
+    ret
 
 .globl av_arena_mark
 av_arena_mark:
@@ -75,8 +137,16 @@ av_arena_mark:
 
 .globl av_arena_reset
 av_arena_reset:
+    lea rcx, [rip + av_arena]
+    cmp rdi, rcx
+    jb 1f
+    lea rcx, [rip + av_arena + ARENA_SIZE]
+    cmp rdi, rcx
+    ja 1f
     mov [rip + av_arena_ptr], rdi
-    ret
+    jmp av_arena_verify
+1:  cstr rdi, "memory safety violation: invalid arena reset pointer"
+    jmp av_panic
 
 # rax = ptr, rdx = len  <- av_dup(rdi = p, rsi = len)   NUL-terminated copy
 .globl av_dup

@@ -1,0 +1,40 @@
+{
+  "name": "asmvel",
+  "displayName": "Asmvel — Pure-Assembly Web Framework",
+  "description": "Syntax highlighting, live memory/stack/ABI diagnostics (anvil check), hover docs for 820+ macros/symbols, and autocomplete for Asmvel x86-64/ARM64 assembly.",
+  "version": "0.6.0",
+  "publisher": "asmvel",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Jordan-Hall/asmvel"
+  },
+  "engines": {
+    "vscode": "^1.80.0"
+  },
+  "categories": ["Programming Languages", "Linters", "Snippets"],
+  "activationEvents": ["onLanguage:asmvel"],
+  "main": "./extension.js",
+  "contributes": {
+    "languages": [
+      {
+        "id": "asmvel",
+        "aliases": ["Asmvel Assembly", "asmvel"],
+        "extensions": [".s", ".S", ".inc"],
+        "configuration": "./language-configuration.json"
+      }
+    ],
+    "grammars": [
+      {
+        "language": "asmvel",
+        "scopeName": "source.asmvel",
+        "path": "./syntaxes/asmvel.tmLanguage.json"
+      }
+    ],
+    "commands": [
+      { "command": "asmvel.check", "title": "Asmvel: Run Memory & ABI Check (anvil check)" },
+      { "command": "asmvel.test",  "title": "Asmvel: Run Pure-Assembly Unit Tests (anvil test:unit)" },
+      { "command": "asmvel.build", "title": "Asmvel: Build Release Binary (anvil build)" }
+    ]
+  }
+}
