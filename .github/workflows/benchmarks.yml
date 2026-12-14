@@ -22,6 +22,7 @@ on:
 
 permissions:
   contents: write
+  pull-requests: write
 
 concurrency:
   group: release-benchmarks
@@ -65,6 +66,7 @@ jobs:
 
       - name: Commit Updated Benchmark Results & README Tables to master
         env:
+          GH_TOKEN: ${{ github.token }}
           TAG: ${{ inputs.tag || github.event.release.tag_name || github.ref_name }}
         run: |
           if ! git diff --quiet docs/benchmarks/results.json README.md benchmarks/README.md; then
@@ -73,5 +75,12 @@ jobs:
             git add docs/benchmarks/results.json README.md benchmarks/README.md
             git commit -m "perf(benchmarks): update CI benchmark results for ${TAG}"
             git pull --rebase origin master || true
-            git push origin master || true
+            if ! git push origin master; then
+              BR="perf/benchmarks-${TAG//[^a-zA-Z0-9._-]/-}"
+              git checkout -B "$BR"
+              git push -f origin "$BR"
+              gh pr create --base master --head "$BR" \
+                --title "perf(benchmarks): update CI benchmark results for ${TAG}" \
+                --body "Automated multi-framework CI benchmark update for ${TAG} (updates \`docs/benchmarks/results.json\`, \`README.md\`, and \`benchmarks/README.md\`)." || true
+            fi
           fi
