@@ -1,0 +1,1248 @@
+{
+  "abi_version": "1.0.0",
+  "macros": {
+    "_av_gm1": [],
+    "_av_gm2": [],
+    "_av_gm3": [],
+    "_av_gm4": [],
+    "_av_gm5": [],
+    "_av_gm6": [],
+    "_av_gp1": [],
+    "_av_gp2": [],
+    "_av_gp3": [],
+    "_av_gp4": [],
+    "_av_gp5": [],
+    "_av_gp6": [],
+    "abort_code": [
+      "code"
+    ],
+    "abort_if_zero": [
+      "reg",
+      "code"
+    ],
+    "action": [
+      "name"
+    ],
+    "action_fn": [
+      "name",
+      "locals=0"
+    ],
+    "api_resource": [
+      "path",
+      "ctrl",
+      "name",
+      "mw:vararg"
+    ],
+    "assert_body_contains": [
+      "needle"
+    ],
+    "assert_contains": [
+      "ptr",
+      "len",
+      "needle",
+      "msg=\"assert_contains failed\""
+    ],
+    "assert_ctype": [
+      "needle"
+    ],
+    "assert_eq": [
+      "actual",
+      "expected",
+      "msg=\"assert_eq failed\""
+    ],
+    "assert_header_contains": [
+      "needle"
+    ],
+    "assert_json_has": [
+      "key"
+    ],
+    "assert_ne": [
+      "actual",
+      "not_expected",
+      "msg=\"assert_ne failed\""
+    ],
+    "assert_status": [
+      "code"
+    ],
+    "assert_str_eq": [
+      "ptr",
+      "len",
+      "expected",
+      "msg=\"assert_str_eq failed\""
+    ],
+    "assert_true": [
+      "cond",
+      "msg=\"assert_true failed\""
+    ],
+    "authorize": [
+      "name",
+      "argp",
+      "argl",
+      "denied"
+    ],
+    "belongs_to": [
+      "model",
+      "rel",
+      "target",
+      "fk"
+    ],
+    "bind_slot": [
+      "base",
+      "idx",
+      "preg",
+      "lreg"
+    ],
+    "cache_control": [
+      "value"
+    ],
+    "call_next": [],
+    "command": [
+      "name",
+      "handler",
+      "desc=\"\""
+    ],
+    "compiled_view": [
+      "name",
+      "fn"
+    ],
+    "controller": [
+      "name"
+    ],
+    "controller_fn": [
+      "name",
+      "locals=0"
+    ],
+    "cstr": [
+      "reg",
+      "text"
+    ],
+    "current_group_mw": [],
+    "current_prefix": [],
+    "db_exec": [
+      "sql"
+    ],
+    "db_raw_json": [
+      "sql"
+    ],
+    "db_register": [
+      "name",
+      "driver",
+      "dsn"
+    ],
+    "db_release": [
+      "name"
+    ],
+    "db_rollback_to": [
+      "name"
+    ],
+    "db_run": [
+      "sql",
+      "binds_reg",
+      "count"
+    ],
+    "db_savepoint": [
+      "name"
+    ],
+    "db_use": [
+      "name"
+    ],
+    "db_use_dynamic": [
+      "drv_reg",
+      "dsn_reg"
+    ],
+    "db_value": [
+      "sql",
+      "binds_reg",
+      "count"
+    ],
+    "dispatch_job": [
+      "name"
+    ],
+    "early_hints": [
+      "link_header"
+    ],
+    "end_fn": [],
+    "end_group": [],
+    "event": [
+      "name",
+      "reg_p",
+      "reg_l"
+    ],
+    "file_at": [
+      "field",
+      "idx_reg"
+    ],
+    "file_count": [
+      "field=\"\""
+    ],
+    "file_upload": [
+      "field"
+    ],
+    "flash": [
+      "key",
+      "text"
+    ],
+    "fn_begin": [
+      "name",
+      "locals=0"
+    ],
+    "fn_return": [],
+    "gate": [
+      "name",
+      "fn"
+    ],
+    "global_middleware": [
+      "mw"
+    ],
+    "gpu_auto_vec_add": [
+      "dst",
+      "a",
+      "b",
+      "count"
+    ],
+    "grpc_method": [
+      "full_path",
+      "fn"
+    ],
+    "has_many": [
+      "model",
+      "rel",
+      "target",
+      "fk"
+    ],
+    "if_streq": [
+      "preg",
+      "lreg",
+      "lit",
+      "target"
+    ],
+    "if_strne": [
+      "preg",
+      "lreg",
+      "lit",
+      "target"
+    ],
+    "inertia": [
+      "component",
+      "props_p",
+      "props_l"
+    ],
+    "inertia_lit": [
+      "component",
+      "props_json"
+    ],
+    "input": [
+      "key"
+    ],
+    "job": [
+      "name",
+      "handler"
+    ],
+    "json_arr": [],
+    "json_arr_end": [],
+    "json_end": [],
+    "json_field_bool": [
+      "key",
+      "val"
+    ],
+    "json_field_int": [
+      "key",
+      "vreg"
+    ],
+    "json_field_lit": [
+      "key",
+      "val"
+    ],
+    "json_field_str": [
+      "key",
+      "preg",
+      "lreg"
+    ],
+    "json_input": [
+      "key"
+    ],
+    "json_literal": [
+      "text"
+    ],
+    "json_obj": [],
+    "listen": [
+      "event",
+      "fn"
+    ],
+    "listen_queued": [
+      "event",
+      "job"
+    ],
+    "log_info": [
+      "text"
+    ],
+    "middleware": [
+      "name"
+    ],
+    "middleware_fn": [
+      "name",
+      "locals=0"
+    ],
+    "model": [
+      "name",
+      "table",
+      "fillable=\"\"",
+      "hidden=\"\"",
+      "timestamps=1",
+      "soft_deletes=0",
+      "owner=\"\"",
+      "per_page=15",
+      "rules=\"\"",
+      "sortable=\"\""
+    ],
+    "model_controller": [
+      "ctrl",
+      "mdl"
+    ],
+    "on_request_reset": [
+      "fn"
+    ],
+    "otel_counter_inc": [
+      "delta=1"
+    ],
+    "otel_log": [
+      "severity",
+      "message"
+    ],
+    "otel_span_begin": [
+      "name"
+    ],
+    "otel_span_end": [],
+    "param": [
+      "key"
+    ],
+    "problem_abort": [
+      "code",
+      "message"
+    ],
+    "q_count": [
+      "breg"
+    ],
+    "q_first_json": [
+      "breg"
+    ],
+    "q_get_json": [
+      "breg"
+    ],
+    "q_latest": [
+      "breg"
+    ],
+    "q_limit": [
+      "breg",
+      "n"
+    ],
+    "q_offset": [
+      "breg",
+      "n"
+    ],
+    "q_order_by": [
+      "breg",
+      "col",
+      "desc=0"
+    ],
+    "q_paginate_json": [
+      "breg",
+      "per_page=0"
+    ],
+    "q_view_paginate": [
+      "name",
+      "breg",
+      "per_page=0"
+    ],
+    "q_where": [
+      "breg",
+      "col",
+      "op",
+      "preg",
+      "lreg"
+    ],
+    "q_where_eq": [
+      "breg",
+      "col",
+      "preg",
+      "lreg"
+    ],
+    "q_with": [
+      "breg",
+      "rels"
+    ],
+    "q_with_trashed": [
+      "breg"
+    ],
+    "query": [
+      "mdl"
+    ],
+    "raw_body": [],
+    "redirect_route": [
+      "name"
+    ],
+    "redirect_to": [
+      "path"
+    ],
+    "req_header": [
+      "name"
+    ],
+    "respond_header": [
+      "name",
+      "value"
+    ],
+    "respond_json": [],
+    "respond_status": [
+      "code"
+    ],
+    "respond_text": [
+      "text"
+    ],
+    "route": [
+      "method",
+      "path",
+      "handler",
+      "name",
+      "mw:vararg"
+    ],
+    "route_group": [
+      "prefix",
+      "mw:vararg"
+    ],
+    "rpc_method": [
+      "name",
+      "fn"
+    ],
+    "schedule": [
+      "seconds",
+      "handler",
+      "name"
+    ],
+    "sse_begin": [],
+    "sse_event": [
+      "name",
+      "data_text"
+    ],
+    "storage_delete": [
+      "path_p",
+      "path_l"
+    ],
+    "storage_exists": [
+      "path_p",
+      "path_l"
+    ],
+    "storage_get": [
+      "path_p",
+      "path_l"
+    ],
+    "storage_register_disk": [
+      "name",
+      "driver",
+      "root_or_bucket"
+    ],
+    "storage_use_disk": [
+      "name"
+    ],
+    "storage_write": [
+      "path_p",
+      "path_l",
+      "data_p",
+      "data_l"
+    ],
+    "strlit": [
+      "preg",
+      "lreg",
+      "text"
+    ],
+    "surreal_api": [
+      "method",
+      "endpoint",
+      "body=\"\""
+    ],
+    "surreal_begin": [],
+    "surreal_cancel": [
+      "txn_reg"
+    ],
+    "surreal_commit": [
+      "txn_reg"
+    ],
+    "surreal_connect": [
+      "url"
+    ],
+    "surreal_create": [
+      "thing",
+      "json"
+    ],
+    "surreal_delete": [
+      "thing"
+    ],
+    "surreal_fts": [
+      "table",
+      "col",
+      "term"
+    ],
+    "surreal_graphql": [
+      "query",
+      "vars=\"\""
+    ],
+    "surreal_insert": [
+      "table",
+      "json"
+    ],
+    "surreal_kill": [
+      "uuid_reg"
+    ],
+    "surreal_live": [
+      "table"
+    ],
+    "surreal_merge": [
+      "thing",
+      "json"
+    ],
+    "surreal_patch": [
+      "thing",
+      "patch_json"
+    ],
+    "surreal_protocol": [
+      "ver"
+    ],
+    "surreal_query": [
+      "sql"
+    ],
+    "surreal_ready": [],
+    "surreal_register": [
+      "name",
+      "url",
+      "ns",
+      "db",
+      "token=\"\""
+    ],
+    "surreal_relate": [
+      "in_id",
+      "edge",
+      "out_id",
+      "json=\"\""
+    ],
+    "surreal_select": [
+      "thing"
+    ],
+    "surreal_traverse": [
+      "start_id",
+      "path_expr"
+    ],
+    "surreal_update": [
+      "thing",
+      "json"
+    ],
+    "surreal_upsert": [
+      "thing",
+      "json"
+    ],
+    "surreal_use": [
+      "ns",
+      "db"
+    ],
+    "surreal_use_conn": [
+      "name"
+    ],
+    "surreal_vector_search": [
+      "table",
+      "col",
+      "vec_json",
+      "k",
+      "metric=\"cosine\""
+    ],
+    "test_case": [
+      "suite",
+      "name",
+      "fn_label"
+    ],
+    "test_delete_json": [
+      "path"
+    ],
+    "test_fn": [
+      "name"
+    ],
+    "test_get": [
+      "path"
+    ],
+    "test_get_json": [
+      "path"
+    ],
+    "test_header": [
+      "name",
+      "val"
+    ],
+    "test_patch_json": [
+      "path",
+      "body"
+    ],
+    "test_post_json": [
+      "path",
+      "body"
+    ],
+    "test_put_json": [
+      "path",
+      "body"
+    ],
+    "test_req": [
+      "method",
+      "path",
+      "body=\"\""
+    ],
+    "throttle": [
+      "name",
+      "max",
+      "decay"
+    ],
+    "validate": [
+      "rules",
+      "failed"
+    ],
+    "validation_rule": [
+      "name",
+      "fn"
+    ],
+    "view": [
+      "name"
+    ],
+    "view_collection": [
+      "name",
+      "sql"
+    ],
+    "view_collection_bind": [
+      "name",
+      "sql",
+      "reg_ptr",
+      "reg_len"
+    ],
+    "view_var": [
+      "key",
+      "text"
+    ],
+    "view_with": [
+      "key",
+      "reg_ptr",
+      "reg_len"
+    ]
+  },
+  "constants": {
+    "O_APPEND": "0x400",
+    "O_CREAT": "0x40",
+    "O_DIRECTORY": "0x10000",
+    "O_RDONLY": "0",
+    "O_TRUNC": "0x200",
+    "O_WRONLY": "1",
+    "PART_CTYPE": "32",
+    "PART_DATA": "48",
+    "PART_FILENAME": "16",
+    "PART_NAME": "0",
+    "PART_SIZE": "64",
+    "ROUTE_ACTION": "40",
+    "ROUTE_HANDLER": "16",
+    "ROUTE_METHOD": "0",
+    "ROUTE_MW": "24",
+    "ROUTE_NAME": "32",
+    "ROUTE_PATH": "8",
+    "ROUTE_SIZE": "48",
+    "SQLITE_DONE": "101",
+    "SQLITE_ROW": "100",
+    "SYS_accept": "43",
+    "SYS_accept4": "288",
+    "SYS_access": "21",
+    "SYS_bind": "49",
+    "SYS_clock_gettime": "228",
+    "SYS_close": "3",
+    "SYS_connect": "42",
+    "SYS_epoll_create1": "291",
+    "SYS_epoll_ctl": "233",
+    "SYS_epoll_wait": "232",
+    "SYS_exit": "60",
+    "SYS_exit_group": "231",
+    "SYS_fcntl": "72",
+    "SYS_fork": "57",
+    "SYS_fstat": "5",
+    "SYS_getdents64": "217",
+    "SYS_getpid": "39",
+    "SYS_getrandom": "318",
+    "SYS_kill": "62",
+    "SYS_listen": "50",
+    "SYS_lseek": "8",
+    "SYS_mkdir": "83",
+    "SYS_mmap": "9",
+    "SYS_munmap": "11",
+    "SYS_nanosleep": "35",
+    "SYS_open": "2",
+    "SYS_poll": "7",
+    "SYS_read": "0",
+    "SYS_recvfrom": "45",
+    "SYS_rename": "82",
+    "SYS_rt_sigaction": "13",
+    "SYS_sendfile": "40",
+    "SYS_sendto": "44",
+    "SYS_setsockopt": "54",
+    "SYS_shutdown": "48",
+    "SYS_socket": "41",
+    "SYS_stat": "4",
+    "SYS_symlink": "88",
+    "SYS_unlink": "87",
+    "SYS_wait4": "61",
+    "SYS_write": "1",
+    "SYS_writev": "20"
+  },
+  "symbols": [
+    "av_abort",
+    "av_abort_msg",
+    "av_active_ssl",
+    "av_add_header",
+    "av_add_header_int",
+    "av_ai_build_diagnostic_json",
+    "av_alloc",
+    "av_allows",
+    "av_app_key",
+    "av_append_file",
+    "av_arena_mark",
+    "av_arena_reset",
+    "av_arena_verify",
+    "av_arg",
+    "av_arg_n",
+    "av_argon2",
+    "av_argon2_hash",
+    "av_argon2_params_match",
+    "av_argon2_verify",
+    "av_assert_body_contains",
+    "av_assert_contains",
+    "av_assert_ctype_contains",
+    "av_assert_eq",
+    "av_assert_header_contains",
+    "av_assert_ne",
+    "av_assert_status",
+    "av_assert_str_eq",
+    "av_assert_true",
+    "av_atoi",
+    "av_auth_attempt",
+    "av_auth_forget_remember",
+    "av_auth_id",
+    "av_auth_issue_token",
+    "av_auth_login",
+    "av_auth_logout",
+    "av_auth_remember",
+    "av_auth_user_col",
+    "av_auth_validate",
+    "av_auth_via_remember",
+    "av_authorize",
+    "av_b64_decode",
+    "av_b64_encode",
+    "av_bcrypt_hash",
+    "av_bcrypt_rounds_match",
+    "av_bcrypt_verify",
+    "av_blake2b",
+    "av_body",
+    "av_cache_add",
+    "av_cache_flush",
+    "av_cache_forget",
+    "av_cache_get",
+    "av_cache_has",
+    "av_cache_increment",
+    "av_cache_put",
+    "av_cache_remember",
+    "av_cached_http_date",
+    "av_carry_clear",
+    "av_carry_len",
+    "av_carry_load",
+    "av_carry_save",
+    "av_cbor2_build_rpc",
+    "av_cbor2_validate_v4_tags",
+    "av_cbor2_write_array",
+    "av_cbor2_write_bytes",
+    "av_cbor2_write_datetime_v4",
+    "av_cbor2_write_duration_v4",
+    "av_cbor2_write_head",
+    "av_cbor2_write_int",
+    "av_cbor2_write_map",
+    "av_cbor2_write_tag",
+    "av_cbor2_write_text",
+    "av_cbor2_write_thing_v4",
+    "av_cbor2_write_uint",
+    "av_client_fd",
+    "av_client_ip",
+    "av_compiled_view_count",
+    "av_compress_encode",
+    "av_compress_name",
+    "av_compress_negotiate",
+    "av_content_type",
+    "av_cookie",
+    "av_cpu_brand_string",
+    "av_cpu_count",
+    "av_cpu_simd_caps",
+    "av_csrf_token",
+    "av_current_route",
+    "av_cv_attr",
+    "av_cv_can",
+    "av_cv_csrf",
+    "av_cv_echo",
+    "av_cv_error",
+    "av_cv_extends",
+    "av_cv_include",
+    "av_cv_isset",
+    "av_cv_json",
+    "av_cv_lang",
+    "av_cv_loop_begin",
+    "av_cv_loop_end",
+    "av_cv_loop_next",
+    "av_cv_method",
+    "av_cv_raw",
+    "av_cv_section_expr",
+    "av_cv_section_fn",
+    "av_cv_truthy",
+    "av_cv_yield",
+    "av_db",
+    "av_db_begin",
+    "av_db_commit",
+    "av_db_current",
+    "av_db_driver",
+    "av_db_exec",
+    "av_db_forget",
+    "av_db_json",
+    "av_db_last_error",
+    "av_db_last_id",
+    "av_db_prepare",
+    "av_db_raw_json",
+    "av_db_register",
+    "av_db_release_savepoint",
+    "av_db_rollback",
+    "av_db_rollback_to",
+    "av_db_row_json",
+    "av_db_run",
+    "av_db_savepoint",
+    "av_db_seed",
+    "av_db_swap_state",
+    "av_db_transaction",
+    "av_db_use",
+    "av_db_use_dsn",
+    "av_db_value",
+    "av_decrypt",
+    "av_dispatch",
+    "av_dispatch_on",
+    "av_dispatch_request",
+    "av_dup",
+    "av_early_hints",
+    "av_encrypt",
+    "av_env",
+    "av_env_int",
+    "av_env_load",
+    "av_env_or",
+    "av_envp",
+    "av_eprint_cstr",
+    "av_error_for",
+    "av_event",
+    "av_file",
+    "av_file_at",
+    "av_file_count",
+    "av_file_exists",
+    "av_find",
+    "av_find_ci",
+    "av_flash",
+    "av_fmt_time",
+    "av_gate_count",
+    "av_generate_key",
+    "av_get_status",
+    "av_gpu_auto_vec_add_f32",
+    "av_gpu_backend_name",
+    "av_gpu_cuda_launch_ptx",
+    "av_gpu_cuda_vec_add_f32",
+    "av_gpu_device_count",
+    "av_gpu_device_name",
+    "av_gpu_dot_f32",
+    "av_gpu_init",
+    "av_gpu_rocm_launch_hsaco",
+    "av_gpu_rocm_memcpy_roundtrip",
+    "av_gpu_vec_add_f32",
+    "av_guess_extension",
+    "av_gzip_buf",
+    "av_gzip_compress",
+    "av_gzip_should",
+    "av_h1_active",
+    "av_h2_serve_conn",
+    "av_h3_port",
+    "av_h3_start_background",
+    "av_has_flag",
+    "av_has_valid_signature",
+    "av_hash_password",
+    "av_head_request",
+    "av_header",
+    "av_hex",
+    "av_hmac_hex",
+    "av_hmac_sha256",
+    "av_hpack_decode_block",
+    "av_hpack_extract_path",
+    "av_hpack_int",
+    "av_hpack_put_hdr",
+    "av_hpack_put_int",
+    "av_hpack_str",
+    "av_http10",
+    "av_http_add_req_hdr",
+    "av_http_clear_req_hdrs",
+    "av_http_date",
+    "av_http_reset",
+    "av_http_set_body",
+    "av_http_set_method",
+    "av_http_set_path",
+    "av_huff_decode",
+    "av_inertia_render",
+    "av_input",
+    "av_install_crash_handlers",
+    "av_iouring_available",
+    "av_iouring_close",
+    "av_iouring_enter",
+    "av_iouring_init",
+    "av_is_hex",
+    "av_is_numeric",
+    "av_is_secure",
+    "av_itoa",
+    "av_json_begin_arr",
+    "av_json_begin_obj",
+    "av_json_bool",
+    "av_json_capture_begin",
+    "av_json_capture_end",
+    "av_json_end_arr",
+    "av_json_end_obj",
+    "av_json_get",
+    "av_json_header",
+    "av_json_int",
+    "av_json_key",
+    "av_json_key_n",
+    "av_json_null",
+    "av_json_raw",
+    "av_json_str",
+    "av_jsonrpc_dispatch",
+    "av_keep_alive",
+    "av_kv_find",
+    "av_list_contains",
+    "av_locale",
+    "av_log",
+    "av_mail_send",
+    "av_mail_sent",
+    "av_mail_view",
+    "av_md5",
+    "av_mem_harden_init",
+    "av_memeq",
+    "av_memeq_ct",
+    "av_method",
+    "av_migrate",
+    "av_migrate_fresh",
+    "av_migrate_rollback",
+    "av_migration_files",
+    "av_mkdir_p",
+    "av_model_destroy",
+    "av_model_index",
+    "av_model_query",
+    "av_model_show",
+    "av_model_store",
+    "av_model_update",
+    "av_mw_auth",
+    "av_mw_cors",
+    "av_mw_csrf",
+    "av_mw_guest",
+    "av_mw_inertia",
+    "av_mw_locale",
+    "av_mw_maintenance",
+    "av_mw_session",
+    "av_mw_signed",
+    "av_mw_token",
+    "av_mw_verified",
+    "av_mysql_drop_all",
+    "av_mysql_exec",
+    "av_mysql_forget",
+    "av_mysql_last_id",
+    "av_mysql_prepare",
+    "av_mysql_run",
+    "av_mysql_stmt_cache_hits",
+    "av_mysql_stmt_cache_reset",
+    "av_mysql_stmt_prepare_cached",
+    "av_mysql_use_url",
+    "av_needs_rehash",
+    "av_net_write_all",
+    "av_next",
+    "av_now",
+    "av_now_us",
+    "av_old",
+    "av_option",
+    "av_otel_build_otlp_logs_json",
+    "av_otel_build_otlp_metrics_json",
+    "av_otel_build_otlp_traces_json",
+    "av_otel_counter_inc",
+    "av_otel_end_request_trace",
+    "av_otel_export_otlp",
+    "av_otel_get_traceparent",
+    "av_otel_parse_traceparent",
+    "av_otel_prometheus_render",
+    "av_otel_span_begin",
+    "av_otel_span_end",
+    "av_otel_start_request_trace",
+    "av_out",
+    "av_out_buf",
+    "av_out_char",
+    "av_out_cstr",
+    "av_out_html",
+    "av_out_int",
+    "av_out_json_str",
+    "av_out_len",
+    "av_out_reset",
+    "av_pal_clock_ns",
+    "av_pal_close",
+    "av_pal_mkdir",
+    "av_pal_now",
+    "av_pal_open",
+    "av_pal_poll_create",
+    "av_pal_poll_ctl",
+    "av_pal_poll_wait",
+    "av_pal_random",
+    "av_pal_read",
+    "av_pal_rename",
+    "av_pal_sendfile",
+    "av_pal_socket_tcp",
+    "av_pal_target_name",
+    "av_pal_unlink",
+    "av_pal_write",
+    "av_panic",
+    "av_param",
+    "av_param_set",
+    "av_params_clear",
+    "av_parse_db_url",
+    "av_parse_http_date",
+    "av_path",
+    "av_pb_get_varint",
+    "av_pb_next_field",
+    "av_pb_put_bytes_field",
+    "av_pb_put_varint",
+    "av_pb_put_varint_field",
+    "av_pbkdf2",
+    "av_peer_trusted",
+    "av_pgsql_drop_all",
+    "av_pgsql_exec",
+    "av_pgsql_forget",
+    "av_pgsql_last_id",
+    "av_pgsql_prepare",
+    "av_pgsql_run",
+    "av_pgsql_stmt_cache_hits",
+    "av_pgsql_stmt_cache_reset",
+    "av_pgsql_use_url",
+    "av_previous_url",
+    "av_print",
+    "av_print_cstr",
+    "av_print_int",
+    "av_q_count",
+    "av_q_delete",
+    "av_q_first_json",
+    "av_q_get_json",
+    "av_q_latest",
+    "av_q_limit",
+    "av_q_offset",
+    "av_q_order_by",
+    "av_q_paginate_json",
+    "av_q_stmt",
+    "av_q_update_one",
+    "av_q_value",
+    "av_q_where",
+    "av_q_where_eq",
+    "av_q_with",
+    "av_q_with_trashed",
+    "av_query",
+    "av_query_string",
+    "av_queue_work",
+    "av_random",
+    "av_random_hex",
+    "av_rate_attempts",
+    "av_rate_clear",
+    "av_rate_hit",
+    "av_read_file",
+    "av_reason",
+    "av_redirect",
+    "av_redirect_n",
+    "av_redis_cmd",
+    "av_redis_del",
+    "av_redis_expire",
+    "av_redis_flushdb",
+    "av_redis_forget",
+    "av_redis_get",
+    "av_redis_incrby",
+    "av_redis_key",
+    "av_redis_lpop",
+    "av_redis_rpush",
+    "av_redis_set",
+    "av_redis_ttl",
+    "av_render",
+    "av_req_asterisk",
+    "av_req_hdr_flags",
+    "av_req_start_us",
+    "av_request_keep_alive",
+    "av_request_read",
+    "av_request_reset",
+    "av_resp_ctype_get",
+    "av_resp_hdrs_get",
+    "av_resp_status_get",
+    "av_response_sent",
+    "av_route_list",
+    "av_route_match",
+    "av_route_url",
+    "av_rpc_error",
+    "av_rsa_oaep_encrypt",
+    "av_s3_delete",
+    "av_s3_exists",
+    "av_s3_get",
+    "av_s3_put",
+    "av_s3_url",
+    "av_safe_path",
+    "av_sb_char",
+    "av_sb_cstr",
+    "av_sb_finish",
+    "av_sb_int",
+    "av_sb_json_str",
+    "av_sb_mem",
+    "av_sb_reset",
+    "av_sb_urlencode",
+    "av_schedule_list",
+    "av_schedule_run",
+    "av_schedule_work",
+    "av_send",
+    "av_sendfile_attach",
+    "av_sendfile_fd",
+    "av_sendfile_len",
+    "av_sendfile_open",
+    "av_serve",
+    "av_serve_grpc",
+    "av_serve_h3",
+    "av_serve_static",
+    "av_serve_tls",
+    "av_server_timing_init",
+    "av_server_timing_on",
+    "av_server_timing_set",
+    "av_server_workers",
+    "av_session_forget",
+    "av_session_get",
+    "av_session_invalidate",
+    "av_session_put",
+    "av_session_regenerate",
+    "av_set_locale",
+    "av_set_method",
+    "av_set_peer_ip",
+    "av_sha1",
+    "av_sha256",
+    "av_sha256_hex",
+    "av_sha256_uses_ni",
+    "av_signed_url",
+    "av_slice_copy_safe",
+    "av_starts_with",
+    "av_status",
+    "av_stmt_col_bytes",
+    "av_stmt_col_count",
+    "av_stmt_col_int64",
+    "av_stmt_col_name",
+    "av_stmt_col_text",
+    "av_stmt_col_type",
+    "av_stmt_column",
+    "av_stmt_finalize",
+    "av_stmt_step",
+    "av_storage_active_disk",
+    "av_storage_delete",
+    "av_storage_disk_s3_config",
+    "av_storage_exists",
+    "av_storage_get",
+    "av_storage_put",
+    "av_storage_register_disk",
+    "av_storage_url",
+    "av_storage_use_disk",
+    "av_storage_write",
+    "av_streq",
+    "av_streq_ci",
+    "av_streq_cstr",
+    "av_strlen",
+    "av_surreal_api_call",
+    "av_surreal_api_path",
+    "av_surreal_authenticate",
+    "av_surreal_begin",
+    "av_surreal_cancel",
+    "av_surreal_commit",
+    "av_surreal_connect",
+    "av_surreal_create",
+    "av_surreal_delete",
+    "av_surreal_export",
+    "av_surreal_fts",
+    "av_surreal_fts_sql",
+    "av_surreal_graphql",
+    "av_surreal_graphql_body",
+    "av_surreal_health",
+    "av_surreal_http",
+    "av_surreal_import",
+    "av_surreal_insert",
+    "av_surreal_invalidate",
+    "av_surreal_kill",
+    "av_surreal_let",
+    "av_surreal_live",
+    "av_surreal_merge",
+    "av_surreal_patch",
+    "av_surreal_protocol_version",
+    "av_surreal_query",
+    "av_surreal_ready",
+    "av_surreal_register",
+    "av_surreal_relate",
+    "av_surreal_relate_sql",
+    "av_surreal_rpc",
+    "av_surreal_rpc_build",
+    "av_surreal_rpc_cbor2",
+    "av_surreal_select",
+    "av_surreal_set_protocol",
+    "av_surreal_signin",
+    "av_surreal_signup",
+    "av_surreal_status",
+    "av_surreal_thing",
+    "av_surreal_traverse",
+    "av_surreal_unset",
+    "av_surreal_update",
+    "av_surreal_upsert",
+    "av_surreal_use",
+    "av_surreal_use_conn",
+    "av_surreal_vector_search",
+    "av_surreal_vector_sql",
+    "av_surreal_version",
+    "av_tcp_connect",
+    "av_test_http",
+    "av_test_http_json",
+    "av_test_with_header",
+    "av_throttle",
+    "av_tls_active",
+    "av_tls_client_wrap",
+    "av_tls_close",
+    "av_tls_read",
+    "av_tls_register_sni",
+    "av_tls_reload_certs",
+    "av_tls_reload_count",
+    "av_tls_reload_flag",
+    "av_tls_sni_count",
+    "av_tls_write_all",
+    "av_to_double",
+    "av_trans",
+    "av_trans_find",
+    "av_trim",
+    "av_unlink",
+    "av_url",
+    "av_urldecode",
+    "av_utoa",
+    "av_validate",
+    "av_validation_fail",
+    "av_validation_fail_msg",
+    "av_validation_sub",
+    "av_validation_value",
+    "av_verify_password",
+    "av_view",
+    "av_view_collection",
+    "av_view_collection_binds",
+    "av_view_paginate",
+    "av_view_try",
+    "av_view_with",
+    "av_wants_json",
+    "av_write_all",
+    "av_write_file"
+  ]
+}

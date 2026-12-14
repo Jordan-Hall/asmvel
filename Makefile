@@ -5,7 +5,7 @@ ASFLAGS      := -I tools/anvil --fatal-warnings
 ANVIL_SRCS := $(sort $(wildcard tools/anvil/*.s))
 ANVIL_OBJS := $(patsubst tools/anvil/%.s,build/anvil/%.o,$(ANVIL_SRCS))
 
-.PHONY: all anvil demo chirper realistic http-arena test test-specs clean
+.PHONY: all anvil demo chirper realistic http-arena test test-specs test-fuzz test-abi clean
 
 all: anvil demo
 
@@ -36,6 +36,9 @@ test-specs: anvil demo http-arena
 
 test-fuzz: demo
 	python3 ./tests/specs/fuzz_http.py
+
+test-abi:
+	python3 ./tests/specs/check_abi_v1.py
 
 clean:
 	rm -rf build anvil examples/demo/build benchmarks/chirper/build benchmarks/realistic/build benchmarks/http-arena/build

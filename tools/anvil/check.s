@@ -12,7 +12,11 @@
 #    MEM003 [WARN]  File descriptor / socket open without close in file
 #    MEM004 [ERROR] Unbounded C copy (strcpy/strcat/sprintf/gets/vsprintf)
 #    MEM005 [WARN]  Immediate [rax] deref after nullable call w/o null check
+#    MEM006 [ERROR] Stack-pointer escape (lea rax, [rsp/rbp]) returned from fn
+#    MEM007 [ERROR] Raw .globl fn pushed regs and executed ret with 0 pops
+#    MEM008 [WARN]  SQL query formatted with '%s' (SQL injection risk; bind '?')
 #    ABI001 [WARN]  Callee-saved reg (rbx/r12-r15) written in raw fn w/o push
+#    ABI002 [ERROR] Misaligned stack (rsp % 16 != 0) before call in DSL fn
 #    DSL001 [ERROR] Unclosed controller_fn/action_fn/test_fn or json_obj block
 # ============================================================================
 .include "common.inc"
@@ -165,7 +169,8 @@ afn chk_emit, 16
 #   [96] nullable_pending    [104] nullable_line     [112] in_raw_fn
 #   [120] saved_mask         [128] clobber_warned    [136] path_ptr
     # [120] saved_mask [128] clobber_warned [136] path_ptr [144] stack_ptr_in_rax
-afn check_one_file, 176
+    # [152] raw_pushes [160] raw_pops [168] raw_has_ret [176] raw_has_leave [184] raw_start_line [192] in_text
+afn check_one_file, 208
     mov [rsp + 136], rdi
     lit rsi, "r"
     call fopen@PLT
@@ -191,6 +196,12 @@ afn check_one_file, 176
     mov [rsp + 120], rax
     mov [rsp + 128], rax
     mov [rsp + 144], rax
+    mov [rsp + 152], rax
+    mov [rsp + 160], rax
+    mov [rsp + 168], rax
+    mov [rsp + 176], rax
+    mov [rsp + 184], rax
+    mov qword ptr [rsp + 192], 1      # default in_text = 1 until .data/.bss/.rodata
     mov byte ptr [rip + chk_fn_name], 0
 
 .Lcf_loop:
@@ -266,6 +277,10 @@ afn check_one_file, 176
     jz .Lcf_chk_endfn
     # afn saves callee-saved regs via prologue; track as ABI-safe (no end_fn required, uses aret)
     mov qword ptr [rsp + 112], 0
+    mov qword ptr [rsp + 152], 0
+    mov qword ptr [rsp + 160], 0
+    mov qword ptr [rsp + 168], 0
+    mov qword ptr [rsp + 176], 0
     jmp .Lcf_loop
 .Lcf_dsl_open:
     cmp qword ptr [rsp + 16], 0
@@ -342,27 +357,85 @@ afn check_one_file, 176
     jmp .Lcf_loop
 
 .Lcf_chk_rawfn:
-    # Detect raw `.globl` function start (not inside a DSL function)
+    # Track section switches (.text vs .data/.bss/.rodata) so data .globl vars aren't treated as functions
+    mov rdi, rbx
+    lit rsi, ".text"
+    call chk_op_is
+    test eax, eax
+    jz 31f
+    mov qword ptr [rsp + 192], 1
+    mov qword ptr [rsp + 112], 0
+    jmp .Lcf_loop
+31: mov rdi, rbx
+    lit rsi, ".data"
+    call chk_op_is
+    test eax, eax
+    jnz 32f
+    mov rdi, rbx
+    lit rsi, ".bss"
+    call chk_op_is
+    test eax, eax
+    jnz 32f
+    mov rdi, rbx
+    lit rsi, ".section .rodata"
+    mov edx, 16
+    call strncmp@PLT
+    test eax, eax
+    jnz 33f
+32: mov qword ptr [rsp + 192], 0
+    mov qword ptr [rsp + 112], 0
+    jmp .Lcf_loop
+33: # Detect raw `.globl` function start (only inside .text and not inside a DSL function)
     mov rdi, rbx
     lit rsi, ".globl"
     call chk_op_is
     test eax, eax
     jz .Lcf_chk_stack
+    cmp qword ptr [rsp + 192], 0
+    je .Lcf_loop
+    # Flush MEM007 check for previous raw function before starting a new one
+    cmp qword ptr [rsp + 112], 0
+    je .Lcf_raw_init
+    cmp qword ptr [rsp + 152], 0
+    je .Lcf_raw_init
+    cmp qword ptr [rsp + 160], 0
+    jne .Lcf_raw_init
+    cmp qword ptr [rsp + 168], 0
+    je .Lcf_raw_init
+    cmp qword ptr [rsp + 176], 0
+    jne .Lcf_raw_init
+    mov edi, 1
+    lit rsi, "MEM007"
+    mov rdx, [rsp + 136]
+    mov rcx, [rsp + 184]
+    lit r8, "Raw function pushed register(s) and executed 'ret' with zero matching 'pop' — will corrupt return address!"
+    call chk_emit
+.Lcf_raw_init:
     mov qword ptr [rsp + 112], 1
     mov qword ptr [rsp + 120], 0      # saved callee regs bitmask
     mov qword ptr [rsp + 128], 0      # clobber warned mask
+    mov qword ptr [rsp + 152], 0      # raw_pushes
+    mov qword ptr [rsp + 160], 0      # raw_pops
+    mov qword ptr [rsp + 168], 0      # raw_has_ret
+    mov qword ptr [rsp + 176], 0      # raw_has_leave
+    mov rax, [rsp + 8]
+    mov [rsp + 184], rax              # raw_start_line
     jmp .Lcf_loop
 
 .Lcf_chk_stack:
-    # Track push / pop / sub rsp, N / add rsp, N inside DSL functions
+    # Track push / pop / sub rsp, N / add rsp, N inside DSL & raw functions
     mov rdi, rbx
     lit rsi, "push"
     call chk_op_is
     test eax, eax
     jz .Lcf_chk_pop
     cmp qword ptr [rsp + 16], 0
-    je 1f
+    je 10f
     add qword ptr [rsp + 32], 8
+    jmp 1f
+10: cmp qword ptr [rsp + 112], 0
+    je 1f
+    inc qword ptr [rsp + 152]
 1:  # Record callee-saved register pushes for ABI001
     mov rdi, rbx
     lit rsi, "rbx"
@@ -401,15 +474,28 @@ afn check_one_file, 176
     lit rsi, "pop"
     call chk_op_is
     test eax, eax
-    jz .Lcf_chk_subrsp
+    jz .Lcf_chk_leave
     cmp qword ptr [rsp + 16], 0
-    je .Lcf_loop
+    je 20f
     sub qword ptr [rsp + 32], 8
+    jmp .Lcf_loop
+20: cmp qword ptr [rsp + 112], 0
+    je .Lcf_loop
+    inc qword ptr [rsp + 160]
+    jmp .Lcf_loop
+
+.Lcf_chk_leave:
+    mov rdi, rbx
+    lit rsi, "leave"
+    call chk_op_is
+    test eax, eax
+    jz .Lcf_chk_subrsp
+    mov qword ptr [rsp + 176], 1
     jmp .Lcf_loop
 
 .Lcf_chk_subrsp:
     cmp qword ptr [rsp + 16], 0
-    je .Lcf_chk_danger
+    je .Lcf_chk_addrsp
     mov rdi, rbx
     lit rsi, "sub rsp,"
     mov edx, 8
@@ -429,10 +515,16 @@ afn check_one_file, 176
     call strncmp@PLT
     test eax, eax
     jnz .Lcf_chk_danger
+    cmp qword ptr [rsp + 16], 0
+    je 25f
     lea rdi, [rbx + 8]
     call atoi@PLT
     cdqe
     sub [rsp + 32], rax
+    jmp .Lcf_loop
+25: cmp qword ptr [rsp + 112], 0
+    je .Lcf_loop
+    inc qword ptr [rsp + 160]         # add rsp, N reclaims pushed stack slots
     jmp .Lcf_loop
 
 .Lcf_chk_danger:
@@ -458,7 +550,10 @@ afn check_one_file, 176
     call chk_op_is
     test eax, eax
     jz 100f
-    cmp qword ptr [rsp + 144], 0
+    cmp qword ptr [rsp + 112], 0
+    je 99f
+    mov qword ptr [rsp + 168], 1      # raw_has_ret = 1
+99: cmp qword ptr [rsp + 144], 0
     je 100f
     mov edi, 1
     lit rsi, "MEM006"
@@ -548,6 +643,36 @@ afn check_one_file, 176
     call chk_emit
 
 .Lcf_chk_heap:
+    # ---- MEM008: Raw SQL string formatting with '%s' (SQL injection risk) ----
+    mov rdi, rbx
+    lit rsi, "%s"
+    call strstr@PLT
+    test rax, rax
+    jz .Lcf_chk_malloc
+    mov rdi, rbx
+    lit rsi, "SELECT "
+    call strstr@PLT
+    test rax, rax
+    jnz .Lcf_mem008
+    mov rdi, rbx
+    lit rsi, "INSERT INTO "
+    call strstr@PLT
+    test rax, rax
+    jnz .Lcf_mem008
+    mov rdi, rbx
+    lit rsi, "DELETE FROM "
+    call strstr@PLT
+    test rax, rax
+    jz .Lcf_chk_malloc
+.Lcf_mem008:
+    xor edi, edi                      # WARN
+    lit rsi, "MEM008"
+    mov rdx, [rsp + 136]
+    mov rcx, [rsp + 8]
+    lit r8, "SQL literal formatted with '%s' risks SQL injection; bind parameters with '?' via av_db_bind_str instead."
+    call chk_emit
+
+.Lcf_chk_malloc:
     # ---- MEM002: Raw heap allocation (malloc/calloc/realloc without free) ----
     mov rdi, rbx
     lit rsi, "malloc@PLT"
@@ -682,7 +807,24 @@ afn check_one_file, 176
 .Lcf_eof:
     mov rdi, [rsp + 0]
     call fclose@PLT
-    # End-of-file checks: unclosed DSL function, raw malloc without free, open without close
+    # Flush MEM007 check for final raw function in file
+    cmp qword ptr [rsp + 112], 0
+    je 0f
+    cmp qword ptr [rsp + 152], 0
+    je 0f
+    cmp qword ptr [rsp + 160], 0
+    jne 0f
+    cmp qword ptr [rsp + 168], 0
+    je 0f
+    cmp qword ptr [rsp + 176], 0
+    jne 0f
+    mov edi, 1
+    lit rsi, "MEM007"
+    mov rdx, [rsp + 136]
+    mov rcx, [rsp + 184]
+    lit r8, "Raw function pushed register(s) and executed 'ret' with zero matching 'pop' — will corrupt return address!"
+    call chk_emit
+0:  # End-of-file checks: unclosed DSL function, raw malloc without free, open without close
     cmp qword ptr [rsp + 16], 0
     je 1f
     mov edi, 1

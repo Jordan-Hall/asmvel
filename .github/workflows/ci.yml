@@ -60,6 +60,8 @@ jobs:
           (cd benchmarks/http-arena && ../../anvil check --strict)
           ls -lh anvil examples/demo/build/app benchmarks/chirper/build/app benchmarks/realistic/build/app benchmarks/http-arena/build/app
           size anvil examples/demo/build/app benchmarks/chirper/build/app
+      - name: Verify frozen v1.0 Public ABI & DSL Macro Contract (make test-abi)
+        run: make test-abi
       - name: Run official standards vectors & native pure-assembly test suite (make test-specs)
         run: make test-specs
       - name: Run adversarial HTTP/1.1 smuggling, JSON & 1,000-stream parser fuzz gate (make test-fuzz)

@@ -11,6 +11,7 @@
 
 .equ SSL_FILETYPE_PEM,           1
 .equ SSL_VERIFY_PEER,            1
+.equ SSL_CTRL_SET_TLSEXT_SNI_CB, 53
 .equ SSL_CTRL_SET_TLSEXT_HOST,   55
 .equ SSL_CTRL_SET_GROUPS_LIST,   92
 .equ SSL_CTRL_SET_MIN_PROTO_VER, 123
@@ -18,6 +19,8 @@
 .equ SSL_TLSEXT_ERR_OK,          0
 .equ SSL_TLSEXT_ERR_NOACK,       3
 .equ MAX_TLS_WORKERS,            32
+.equ MAX_TLS_SNI,                16
+.equ SNI_ENTRY_SIZE,             24   # host_cstr(8), ssl_ctx(8), host_len(8)
 
 .weak av_h2_serve_conn
 .weak av_h3_start_background
@@ -32,10 +35,18 @@ tls_one:       .long 1
 tls_tv:        .quad 15, 0
 tls_nworkers:  .quad 4
 tls_stopping:  .quad 0
+tls_cert_p:    .quad 0
+tls_key_p:     .quad 0
+.globl av_tls_reload_flag
+av_tls_reload_flag:  .quad 0
+.globl av_tls_reload_count
+av_tls_reload_count: .quad 0
+tls_sni_n:     .quad 0
 
 .bss
 .balign 8
 tls_wpids:     .skip MAX_TLS_WORKERS * 8
+tls_sni_tbl:   .skip MAX_TLS_SNI * SNI_ENTRY_SIZE
 
 .section .rodata
 def_cert:      .asciz "storage/tls/dev.crt"
@@ -284,6 +295,210 @@ tls_alpn_cb:
 1:  mov eax, SSL_TLSEXT_ERR_OK
     ret
 
+# ========================================= Multi-Domain SNI & SIGHUP Reload ==
+# OpenSSL SNI callback: int tls_sni_cb(SSL *ssl, int *ad, void *arg)
+tls_sni_cb:
+    push rbx
+    push r12
+    push r13
+    push r14
+    sub rsp, 8
+    mov rbx, rdi                      # ssl
+    cmp qword ptr [rip + tls_sni_n], 0
+    je .Lsni_noack
+    xor esi, esi                      # TLSEXT_NAMETYPE_host_name = 0
+    call SSL_get_servername@PLT
+    test rax, rax
+    jz .Lsni_noack
+    mov r12, rax                      # client SNI hostname
+    mov rdi, rax
+    call av_strlen
+    mov r13, rax                      # client SNI len
+    xor r14d, r14d
+.Lsni_loop:
+    cmp r14, [rip + tls_sni_n]
+    jae .Lsni_noack
+    imul rax, r14, SNI_ENTRY_SIZE
+    lea rdx, [rip + tls_sni_tbl]
+    add rdx, rax
+    mov rdi, r12
+    mov rsi, r13
+    mov rcx, [rdx + 16]               # entry host_len
+    mov rdx, [rdx]                    # entry host_cstr
+    call av_streq_ci
+    test eax, eax
+    jnz .Lsni_match
+    inc r14
+    jmp .Lsni_loop
+.Lsni_match:
+    imul rax, r14, SNI_ENTRY_SIZE
+    lea rdx, [rip + tls_sni_tbl]
+    mov rsi, [rdx + rax + 8]          # matched SSL_CTX*
+    mov rdi, rbx
+    call SSL_set_SSL_CTX@PLT
+    mov eax, SSL_TLSEXT_ERR_OK
+    jmp .Lsni_ret
+.Lsni_noack:
+    mov eax, SSL_TLSEXT_ERR_NOACK
+.Lsni_ret:
+    add rsp, 8
+    pop r14
+    pop r13
+    pop r12
+    pop rbx
+    ret
+
+### Register a virtual-host TLS 1.3 certificate for multi-domain SNI routing.
+### av_tls_register_sni(rdi = host_cstr, rsi = cert_path_cstr, rdx = key_path_cstr) -> rax = 0 ok / -1 err
+.globl av_tls_register_sni
+av_tls_register_sni:
+    push rbx
+    push r12
+    push r13
+    push r14
+    sub rsp, 8
+    mov rbx, rdi                      # host
+    mov r12, rsi                      # cert
+    mov r13, rdx                      # key
+    cmp qword ptr [rip + tls_sni_n], MAX_TLS_SNI
+    jae .Lrsni_err
+    call TLS_server_method@PLT
+    mov rdi, rax
+    call SSL_CTX_new@PLT
+    test rax, rax
+    jz .Lrsni_err
+    mov r14, rax                      # new SSL_CTX*
+    mov rdi, r14
+    mov esi, SSL_CTRL_SET_MIN_PROTO_VER
+    mov edx, TLS1_3_VERSION
+    xor ecx, ecx
+    call SSL_CTX_ctrl@PLT
+    mov rdi, r14
+    mov esi, SSL_CTRL_SET_GROUPS_LIST
+    xor edx, edx
+    lea rcx, [rip + pq_groups]
+    call SSL_CTX_ctrl@PLT
+    mov rdi, r14
+    lea rsi, [rip + tls_alpn_cb]
+    xor edx, edx
+    call SSL_CTX_set_alpn_select_cb@PLT
+    mov rdi, r14
+    mov rsi, r12
+    mov edx, SSL_FILETYPE_PEM
+    call SSL_CTX_use_certificate_file@PLT
+    cmp eax, 1
+    jne .Lrsni_free
+    mov rdi, r14
+    mov rsi, r13
+    mov edx, SSL_FILETYPE_PEM
+    call SSL_CTX_use_PrivateKey_file@PLT
+    cmp eax, 1
+    jne .Lrsni_free
+    mov rdi, rbx
+    call av_strlen
+    mov rcx, rax
+    mov rax, [rip + tls_sni_n]
+    imul rdx, rax, SNI_ENTRY_SIZE
+    lea rsi, [rip + tls_sni_tbl]
+    add rsi, rdx
+    mov [rsi], rbx
+    mov [rsi + 8], r14
+    mov [rsi + 16], rcx
+    inc qword ptr [rip + tls_sni_n]
+    xor eax, eax
+    jmp .Lrsni_ret
+.Lrsni_free:
+    mov rdi, r14
+    call SSL_CTX_free@PLT
+.Lrsni_err:
+    mov rax, -1
+.Lrsni_ret:
+    add rsp, 8
+    pop r14
+    pop r13
+    pop r12
+    pop rbx
+    ret
+
+### Return the number of registered multi-domain SNI certificates.
+.globl av_tls_sni_count
+av_tls_sni_count:
+    mov rax, [rip + tls_sni_n]
+    ret
+
+### Live-reload default TLS certificate and private key into active SSL_CTX (SIGHUP).
+### Returns rax = 0 on reload success, -1 if no active SSL_CTX or invalid cert/key.
+.globl av_tls_reload_certs
+av_tls_reload_certs:
+    push rbx
+    push r12
+    sub rsp, 8
+    mov qword ptr [rip + av_tls_reload_flag], 0
+    mov rbx, [rip + tls_ctx]
+    test rbx, rbx
+    jz .Lrl_err
+    mov r12, [rip + tls_cert_p]
+    test r12, r12
+    jnz 1f
+    lea r12, [rip + def_cert]
+1:  mov rdi, rbx
+    mov rsi, r12
+    mov edx, SSL_FILETYPE_PEM
+    call SSL_CTX_use_certificate_file@PLT
+    cmp eax, 1
+    jne .Lrl_err
+    mov r12, [rip + tls_key_p]
+    test r12, r12
+    jnz 2f
+    lea r12, [rip + def_key]
+2:  mov rdi, rbx
+    mov rsi, r12
+    mov edx, SSL_FILETYPE_PEM
+    call SSL_CTX_use_PrivateKey_file@PLT
+    cmp eax, 1
+    jne .Lrl_err
+    inc qword ptr [rip + av_tls_reload_count]
+    cstr rdi, "  INFO  TLS certificates reloaded live via SIGHUP.\n"
+    call av_print_cstr
+    xor eax, eax
+    jmp .Lrl_ret
+.Lrl_err:
+    mov rax, -1
+.Lrl_ret:
+    add rsp, 8
+    pop r12
+    pop rbx
+    ret
+
+# Master SIGHUP handler: propagate SIGHUP to all TLS workers for zero-downtime cert reload
+tls_master_sighup:
+    and rsp, -16
+    push rbx
+    push r12
+    push r13
+    xor rbx, rbx
+    mov r12, [rip + tls_nworkers]
+    lea r13, [rip + tls_wpids]
+1:  cmp rbx, r12
+    jae 2f
+    mov rdi, [r13 + rbx*8]
+    test rdi, rdi
+    jle 11f
+    mov eax, SYS_kill
+    mov esi, 1                        # SIGHUP
+    syscall
+11: inc rbx
+    jmp 1b
+2:  pop r13
+    pop r12
+    pop rbx
+    ret
+
+# Worker SIGHUP handler: async-signal-safe reload flag
+tls_worker_sighup:
+    mov qword ptr [rip + av_tls_reload_flag], 1
+    ret
+
 # ====================================================== Native HTTPS server ==
 tls_stop_handler:
     and rsp, -16
@@ -453,7 +668,10 @@ tls_worker_loop:
     sub rsp, 32
     call av_db_forget
     call av_install_crash_handlers
-1:  mov dword ptr [rsp + 16], 16
+1:  cmp qword ptr [rip + av_tls_reload_flag], 0
+    je 10f
+    call av_tls_reload_certs
+10: mov dword ptr [rsp + 16], 16
     mov eax, SYS_accept4
     mov rdi, [rip + tls_listen_fd]
     mov rsi, rsp
@@ -485,6 +703,8 @@ av_serve_tls:
     lea rsi, [rip + def_key]
     call av_env_or
     mov r15, rax
+    mov [rip + tls_cert_p], r14
+    mov [rip + tls_key_p], r15
     mov rdi, r14
     mov rsi, r15
     call ensure_tls_cert
@@ -507,11 +727,15 @@ av_serve_tls:
     xor edx, edx
     lea rcx, [rip + pq_groups]
     call SSL_CTX_ctrl@PLT
-    # Advertise ALPN h2 + http/1.1
+    # Advertise ALPN h2 + http/1.1 & register multi-domain SNI router callback
     mov rdi, [rip + tls_ctx]
     lea rsi, [rip + tls_alpn_cb]
     xor edx, edx
     call SSL_CTX_set_alpn_select_cb@PLT
+    mov rdi, [rip + tls_ctx]
+    mov esi, SSL_CTRL_SET_TLSEXT_SNI_CB
+    lea rdx, [rip + tls_sni_cb]
+    call SSL_CTX_callback_ctrl@PLT
     mov rdi, [rip + tls_ctx]
     mov rsi, r14
     mov edx, SSL_FILETYPE_PEM
@@ -599,6 +823,9 @@ av_serve_tls:
     mov edi, 2                        # SIGINT
     lea rsi, [rip + tls_stop_handler]
     call tls_set_sig
+    mov edi, 1                        # SIGHUP (zero-downtime cert reload)
+    lea rsi, [rip + tls_master_sighup]
+    call tls_set_sig
     # Banner
     call av_sb_reset
     cstr rdi, "\n   INFO  Asmvel native TLS server running on [https://"
@@ -646,6 +873,9 @@ av_serve_tls:
     call tls_set_sig
     mov edi, 2
     xor esi, esi
+    call tls_set_sig
+    mov edi, 1                        # SIGHUP (live cert reload in worker)
+    lea rsi, [rip + tls_worker_sighup]
     call tls_set_sig
     call tls_worker_loop
     mov eax, SYS_exit_group
