@@ -92,3 +92,21 @@ _av_pal_poll_wait:
     bl _kevent
     ldp x29, x30, [sp], #32
     ret
+
+// _av_pal_gpu_probe() -> x0 = 5 (Apple Metal) if Metal.framework loads, else 0 (NEON SIMD)
+.globl _av_pal_gpu_probe
+_av_pal_gpu_probe:
+    stp x29, x30, [sp, #-16]!
+    adrp x0, Lmetal_path@PAGE
+    add x0, x0, Lmetal_path@PAGEOFF
+    mov w1, #1                        // RTLD_LAZY
+    bl _dlopen
+    cbz x0, 1f
+    mov w0, #5                        // GPU_BACKEND_METAL
+    b 2f
+1:  mov w0, #0
+2:  ldp x29, x30, [sp], #16
+    ret
+
+.section __TEXT,__cstring,cstring_literals
+Lmetal_path: .asciz "/System/Library/Frameworks/Metal.framework/Metal"

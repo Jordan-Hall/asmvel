@@ -1,9 +1,9 @@
 {
   "name": "queue",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "category": "Async & Mail",
   "description": "Database & Redis job queues, retries, failed jobs, task scheduler",
-  "readme": "# `asmvel/queue`\n\nBackground job queue and cron-style task scheduler backed by **database** or **Redis** (`QUEUE_CONNECTION=database|redis`), with exponential retry backoff, dead-letter `failed_jobs`, named queues (`--queue=mail,default`), and graceful worker shutdown.\n\n## Install\n\n```bash\nanvil package:add queue\n```\n\n## CLI Commands\n\n- `anvil queue:work [--once] [--queue=name]` — Process queued jobs.\n- `anvil queue:failed` — List failed jobs.\n- `anvil queue:retry <id|all>` / `anvil queue:forget <id>` / `anvil queue:flush`\n- `anvil schedule:list` / `anvil schedule:run`\n",
+  "readme": "# `asmvel/queue`\n\nOffload slow work — like sending emails, resizing images, or syncing webhooks — to background queue workers and scheduled cron tasks.\n\n## Install\n\n```bash\nanvil package:add queue\n```\n\n## Quick Start: Create & Dispatch a Background Job\n\nScaffold a job with `anvil make:job SendInvoice` or define it in `app/Jobs/SendInvoice.s`:\n\n```asm\n.include \"asmvel.inc\"\n\njob \"send-invoice\", Job_send_invoice\n\naction_fn Job_send_invoice\n    # rdi = payload_ptr, rsi = payload_len\n    log_info \"Processing invoice job in background...\"\n    xor eax, eax                     # return 0 = success, non-zero = retry\nend_fn\n```\n\nDispatch it from any controller so your HTTP response returns immediately:\n\n```asm\ncstr rdi, \"send-invoice\"\nstrlit rsi, rdx, \"{\\\"invoice_id\\\":99}\"\ncall av_job_dispatch\n```\n\n## Run the Background Worker & Manage Failed Jobs\n\n```bash\nanvil queue:work --queue=default,emails\nanvil queue:failed                   # list failed jobs\nanvil queue:retry all                # retry all failed jobs\nanvil schedule:run                   # run due scheduled tasks (from cron)\n```\n",
   "depends": ["core", "database", "redis"],
   "libs": [],
   "files": ["queue.s"],

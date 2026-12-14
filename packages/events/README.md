@@ -1,6 +1,6 @@
 # `asmvel/events`
 
-Compile-time linker-section event bus supporting both synchronous listeners and queued (`ShouldQueue`) background listeners with zero runtime reflection overhead.
+Decouple parts of your app by firing named events (like `user.registered` or `order.paid`) and letting one or more listeners react automatically.
 
 ## Install
 
@@ -8,17 +8,33 @@ Compile-time linker-section event bus supporting both synchronous listeners and 
 anvil package:add events
 ```
 
-## Declaring & Dispatching Events
+## Quick Start: Register a Listener & Fire an Event
+
+Scaffold files with `anvil make:listener SendWelcomeEmail` or write directly:
 
 ```asm
-listener "user.registered", on_user_registered
-queued_listener "user.registered", send_welcome_job
+.include "asmvel.inc"
 
-# Dispatch from any controller:
-cstr rdi, "user.registered"
-mov rsi, payload_ptr
-mov rdx, payload_len
-call av_event_dispatch
+# Attach listener(s) to an event name
+listen "user.registered", SendWelcomeListener
+
+# Listener receives (rdi = payload_ptr, rsi = payload_len)
+action_fn SendWelcomeListener
+    log_info "New user registered!"
+    xor eax, eax
+end_fn
+
+# Anywhere in a controller, dispatch the event:
+controller_fn SignupController_store
+    # ... save user ...
+    cstr rdi, "user.registered"
+    strlit rsi, rdx, "alice@example.com"
+    call av_event_dispatch
+end_fn
 ```
 
-CLI: `anvil event:list`
+List all registered events and listeners:
+
+```bash
+anvil event:list
+```

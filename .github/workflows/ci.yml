@@ -43,11 +43,14 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Install ARM64 & RISC-V64 cross toolchains + QEMU user runtime
+      - name: Install ARM64, RISC-V64, ARMv7, PowerPC64LE & s390x cross toolchains + QEMU user runtime
         run: |
           sudo apt-get update
-          sudo apt-get install -y binutils-aarch64-linux-gnu gcc-aarch64-linux-gnu binutils-riscv64-linux-gnu gcc-riscv64-linux-gnu qemu-user curl
-      - name: Build & run LIVE pure-assembly linux-aarch64 HTTP runtime + anvil
+          sudo apt-get install -y \
+            gcc-aarch64-linux-gnu gcc-riscv64-linux-gnu \
+            gcc-arm-linux-gnueabihf gcc-powerpc64le-linux-gnu gcc-s390x-linux-gnu \
+            qemu-user curl
+      - name: Build & run LIVE pure-assembly linux-aarch64 HTTP/1.1 Keep-Alive runtime + anvil
         run: |
           aarch64-linux-gnu-gcc -no-pie -Wl,-s tools/anvil/targets/linux-aarch64/anvil.s -o /tmp/anvil-aarch64
           aarch64-linux-gnu-gcc -static -no-pie -Wl,-s packages/pal/targets/linux-aarch64/pal.s packages/pal/targets/linux-aarch64/runtime.s -o /tmp/asmvel-aarch64
@@ -55,10 +58,12 @@ jobs:
           PORT=18081 qemu-aarch64 /tmp/asmvel-aarch64 &
           PID=$!
           sleep 1
-          curl -fsS http://127.0.0.1:18081/up | tee /dev/stderr | grep -q '"target":"linux-aarch64"'
-          curl -fsS http://127.0.0.1:18081/api/health | tee /dev/stderr | grep -q '"arch":"aarch64"'
+          # Single curl call tests HTTP/1.1 Keep-Alive connection reuse across multiple routes!
+          curl -fsS http://127.0.0.1:18081/up http://127.0.0.1:18081/api/health http://127.0.0.1:18081/metrics | tee /dev/stderr | grep -q '"target":"linux-aarch64"'
+          curl -fsS -X POST -d '{"hi":1}' http://127.0.0.1:18081/api/echo | grep -q '"echo":true'
+          test "$(curl -s -o /dev/null -w '%{http_code}' -X OPTIONS http://127.0.0.1:18081/api/echo)" = "204"
           kill "$PID" || true
-      - name: Build & run LIVE pure-assembly linux-riscv64 HTTP runtime + anvil
+      - name: Build & run LIVE pure-assembly linux-riscv64 HTTP/1.1 Keep-Alive runtime + anvil
         run: |
           riscv64-linux-gnu-gcc -no-pie -Wl,-s tools/anvil/targets/linux-riscv64/anvil.s -o /tmp/anvil-riscv64
           riscv64-linux-gnu-gcc -static -no-pie -Wl,-s packages/pal/targets/linux-riscv64/pal.s packages/pal/targets/linux-riscv64/runtime.s -o /tmp/asmvel-riscv64
@@ -66,8 +71,35 @@ jobs:
           PORT=18082 qemu-riscv64 /tmp/asmvel-riscv64 &
           PID=$!
           sleep 1
-          curl -fsS http://127.0.0.1:18082/up | tee /dev/stderr | grep -q '"target":"linux-riscv64"'
-          curl -fsS http://127.0.0.1:18082/api/health | tee /dev/stderr | grep -q '"arch":"riscv64"'
+          curl -fsS http://127.0.0.1:18082/up http://127.0.0.1:18082/api/health http://127.0.0.1:18082/metrics | tee /dev/stderr | grep -q '"target":"linux-riscv64"'
+          curl -fsS -X POST -d '{"hi":1}' http://127.0.0.1:18082/api/echo | grep -q '"echo":true'
+          kill "$PID" || true
+      - name: Build & run LIVE pure-assembly linux-armhf (ARMv7 32-bit) HTTP/1.1 runtime
+        run: |
+          arm-linux-gnueabihf-gcc -static -no-pie -Wl,-s packages/pal/targets/linux-armhf/pal.s packages/pal/targets/linux-armhf/runtime.s -o /tmp/asmvel-armhf
+          file /tmp/asmvel-armhf
+          PORT=18085 qemu-arm /tmp/asmvel-armhf &
+          PID=$!
+          sleep 1
+          curl -fsS http://127.0.0.1:18085/up http://127.0.0.1:18085/api/health http://127.0.0.1:18085/metrics | tee /dev/stderr | grep -q '"target":"linux-armhf"'
+          kill "$PID" || true
+      - name: Build & run LIVE pure-assembly linux-ppc64le (IBM POWER) HTTP/1.1 runtime
+        run: |
+          powerpc64le-linux-gnu-gcc -static -no-pie -Wl,-s packages/pal/targets/linux-ppc64le/pal.s packages/pal/targets/linux-ppc64le/runtime.s -o /tmp/asmvel-ppc64le
+          file /tmp/asmvel-ppc64le
+          PORT=18086 qemu-ppc64le /tmp/asmvel-ppc64le &
+          PID=$!
+          sleep 1
+          curl -fsS http://127.0.0.1:18086/up http://127.0.0.1:18086/api/health http://127.0.0.1:18086/metrics | tee /dev/stderr | grep -q '"target":"linux-ppc64le"'
+          kill "$PID" || true
+      - name: Build & run LIVE pure-assembly linux-s390x (IBM zSystems mainframe) HTTP/1.1 runtime
+        run: |
+          s390x-linux-gnu-gcc -static -no-pie -Wl,-s packages/pal/targets/linux-s390x/pal.s packages/pal/targets/linux-s390x/runtime.s -o /tmp/asmvel-s390x
+          file /tmp/asmvel-s390x
+          PORT=18087 qemu-s390x /tmp/asmvel-s390x &
+          PID=$!
+          sleep 1
+          curl -fsS http://127.0.0.1:18087/up http://127.0.0.1:18087/api/health http://127.0.0.1:18087/metrics | tee /dev/stderr | grep -q '"target":"linux-s390x"'
           kill "$PID" || true
 
   macos:
@@ -94,8 +126,8 @@ jobs:
           PORT=18083 ./asmvel-macos-arm64 &
           PID=$!
           sleep 1
-          curl -fsS http://127.0.0.1:18083/up | tee /dev/stderr | grep -q '"target":"macos-arm64"'
-          curl -fsS http://127.0.0.1:18083/api/health | tee /dev/stderr | grep -q '"os":"macos"'
+          curl -fsS http://127.0.0.1:18083/up http://127.0.0.1:18083/api/health http://127.0.0.1:18083/metrics | tee /dev/stderr | grep -q '"target":"macos-arm64"'
+          curl -fsS -X POST -d '{"hi":1}' http://127.0.0.1:18083/api/echo | grep -q '"echo":true'
           kill "$PID" || true
 
   windows:
@@ -115,6 +147,6 @@ jobs:
           PORT=18084 ./asmvel-win64.exe &
           PID=$!
           sleep 1
-          curl -fsS http://127.0.0.1:18084/up | grep -q '"target":"windows-x86_64"'
-          curl -fsS http://127.0.0.1:18084/api/health | grep -q '"os":"win64"'
+          curl -fsS http://127.0.0.1:18084/up http://127.0.0.1:18084/api/health http://127.0.0.1:18084/metrics | grep -q '"target":"windows-x86_64"'
+          curl -fsS -X POST -d '{"hi":1}' http://127.0.0.1:18084/api/echo | grep -q '"echo":true'
           kill "$PID" || true

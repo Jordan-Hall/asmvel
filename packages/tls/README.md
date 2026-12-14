@@ -1,6 +1,6 @@
 # `asmvel/tls`
 
-Native **TLS 1.3 (RFC 8446)** with Post-Quantum hybrid key exchange (`X25519MLKEM768`), **HTTP/2 (`h2` ALPN)**, **HTTP/3 + QPACK over QUICv1 (RFC 9000 / 9114 / 9204)**, and an outbound TLS 1.3 client for HTTPS, S3, AI APIs, and SMTPS/STARTTLS.
+Serve HTTPS with **TLS 1.3**, **Post-Quantum encryption (`X25519MLKEM768`)**, **HTTP/2**, and **HTTP/3 over QUIC** out of the box — no Nginx, Caddy, or reverse proxy required.
 
 ## Install
 
@@ -8,15 +8,38 @@ Native **TLS 1.3 (RFC 8446)** with Post-Quantum hybrid key exchange (`X25519MLKE
 anvil package:add tls
 ```
 
-Requires OpenSSL 3.5+ (`libssl`, `libcrypto`).
+## Quick Start: Run HTTPS + HTTP/2 + HTTP/3 Locally
 
-## Commands & Environment
+1. Generate a local development certificate (or point `.env` at your Let's Encrypt cert):
 
-- `anvil serve:tls` — Co-hosts HTTPS (TLS 1.3 + `h2` ALPN + HTTP/1.1) on TCP and HTTP/3 (QUICv1) on UDP with `Alt-Svc: h3` and HSTS preload.
-- `anvil serve:h3` — Standalone HTTP/3 QUIC server.
-- Env: `TLS_PORT` (`8443`), `TLS_CERT`, `TLS_KEY`, `TLS_ALPN`, `TLS_PQ_GROUPS` (`X25519MLKEM768:X25519`).
+```bash
+mkdir -p storage/tls
+openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 \
+  -keyout storage/tls/key.pem -out storage/tls/cert.pem \
+  -days 365 -nodes -subj "/CN=localhost"
+```
 
-## Outbound TLS Client Symbols
+2. Add to `.env`:
 
-- `av_tls_client_wrap(fd, sni_host, verify_peer)` -> `SSL*`
-- `av_tls_write_all(ssl, buf, len)` / `av_tls_read(ssl, buf, len)` / `av_tls_close(ssl)`
+```env
+TLS_PORT=8443
+TLS_CERT=storage/tls/cert.pem
+TLS_KEY=storage/tls/key.pem
+```
+
+3. Start the server (serves **HTTPS HTTP/1.1 + HTTP/2 + HTTP/3 QUIC** on port `8443` simultaneously):
+
+```bash
+anvil serve:tls
+```
+
+4. Test HTTP/2 and HTTP/3 with `curl`:
+
+```bash
+curl -k --http2 https://127.0.0.1:8443/api/health
+curl -k --http3-only https://127.0.0.1:8443/api/health
+```
+
+## Outbound HTTPS Requests
+
+Packages like `storage` (S3), `mail` (SMTP TLS), and `ai` (`--send`) automatically use `av_tls_client_wrap(fd, host, verify)` to open verified TLS 1.3 connections.

@@ -326,7 +326,7 @@ cmd_test_run:
     call av_arena_mark
     mov [rip + test_arena_mark], rax
 
-    cstr rdi, "\n  Asmvel Pure-Assembly Test Runner (v0.1.0)\n  =========================================\n"
+    cstr rdi, "\n  Asmvel Pure-Assembly Test Runner (v0.3.0)\n  =========================================\n"
     call av_print_cstr
 
     xor eax, eax

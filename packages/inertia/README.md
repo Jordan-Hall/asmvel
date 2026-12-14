@@ -1,6 +1,6 @@
 # `asmvel/inertia`
 
-Full **Inertia.js v1/v2** server protocol in pure assembly: initial HTML5 `data-page` shell, `X-Inertia: true` XHR JSON responses, `Vary: X-Inertia`, `409 Conflict` + `X-Inertia-Location` asset version reloads, `302 -> 303 See Other` redirects for `PUT`/`PATCH`/`DELETE`, and `X-Inertia-Partial-Data` partial prop filtering.
+Build modern React, Vue, or Svelte single-page apps powered by your Asmvel backend — without writing a separate REST API. Implements the Inertia.js v1 & v2 protocol natively.
 
 ## Install
 
@@ -8,8 +8,29 @@ Full **Inertia.js v1/v2** server protocol in pure assembly: initial HTML5 `data-
 anvil package:add inertia
 ```
 
-## Key Symbols
+## Quick Start: Return an Inertia Page
 
-- `av_inertia_version(ver_cstr)` — Configure current frontend asset version hash.
-- `av_inertia_render(component_cstr, props_json_p, props_json_l)` — Automatically negotiates HTML shell vs JSON XHR page object and filters partial reload props.
-- `av_inertia_redirect(url_cstr)` — Emits `303 See Other` on `PUT`/`PATCH`/`DELETE` per Inertia spec.
+One macro handles both first-load HTML pages (with `data-page="..."`) and client-side SPA transitions (`X-Inertia: true` JSON responses) automatically:
+
+```asm
+.include "asmvel.inc"
+
+route "GET", "/dashboard", DashboardController_index, "dashboard"
+
+controller_fn DashboardController_index
+    inertia_lit "Dashboard", "{\"user\":\"Alice\",\"unread\":3}"
+end_fn
+```
+
+## How It Responds Automatically
+
+- **Browser visits `/dashboard`:** Returns a full HTML5 page containing `<div id="app" data-page='{"component":"Dashboard","props":{"user":"Alice","unread":3},...}'></div>`.
+- **SPA clicks a link (`X-Inertia: true` header):** Returns pure JSON (`Content-Type: application/json`, `X-Inertia: true`, `Vary: X-Inertia`) for instant page swaps.
+- **Asset version mismatch:** Automatically returns `409 Conflict` with `X-Inertia-Location` so browsers refresh stale JS bundles cleanly.
+
+## Configuration (`.env`)
+
+| Variable | Default | Description |
+|---|---|---|
+| `INERTIA_VERSION` | `1` | Asset hash for automatic client reloads |
+| `INERTIA_ENTRY` | `/js/app.js` | Frontend bundle script URL |

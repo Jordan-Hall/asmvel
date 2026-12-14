@@ -6,35 +6,67 @@
 //           packages/pal/targets/macos-arm64/runtime.s
 // ============================================================================
 .section __TEXT,__cstring
-s_banner:   .asciz "Asmvel v0.1.0 runtime (macos-arm64 pure assembly) listening on http://127.0.0.1:18080\n"
-s_env_port: .asciz "PORT"
-p_up:       .asciz "GET /up "
-p_health:   .asciz "GET /api/health "
+s_banner:     .asciz "Asmvel v0.3.0 runtime (macos-arm64 pure assembly, keep-alive) listening on http://127.0.0.1:18080\n"
+s_env_port:   .asciz "PORT"
+s_conn_close: .asciz "Connection: close"
+p_up:         .asciz "GET /up "
+p_health:     .asciz "GET /api/health "
+p_metrics:    .asciz "GET /metrics "
+p_echo:       .asciz "POST /api/echo "
+p_options:    .asciz "OPTIONS "
 
 .section __TEXT,__const
 resp_up:
     .ascii "HTTP/1.1 200 OK\r\n"
     .ascii "Content-Type: application/json\r\n"
-    .ascii "Server: Asmvel/0.1.0 (macos-arm64)\r\n"
-    .ascii "Connection: close\r\n"
+    .ascii "Server: Asmvel/0.3.0 (macos-arm64)\r\n"
+    .ascii "Connection: keep-alive\r\n"
     .ascii "Content-Length: 45\r\n\r\n"
-    .ascii "{\"status\":\"ok\",\"target\":\"macos-arm64\",\"v\":1}\n"
+    .ascii "{\"status\":\"ok\",\"target\":\"macos-arm64\",\"v\":3}\n"
 .equ resp_up_len, . - resp_up
 
 resp_health:
     .ascii "HTTP/1.1 200 OK\r\n"
     .ascii "Content-Type: application/json\r\n"
-    .ascii "Server: Asmvel/0.1.0 (macos-arm64)\r\n"
-    .ascii "Connection: close\r\n"
+    .ascii "Server: Asmvel/0.3.0 (macos-arm64)\r\n"
+    .ascii "Connection: keep-alive\r\n"
     .ascii "Content-Length: 60\r\n\r\n"
     .ascii "{\"ok\":true,\"runtime\":\"pure-asm\",\"arch\":\"arm64\",\"os\":\"macos\"}"
 .equ resp_health_len, . - resp_health
 
+resp_metrics:
+    .ascii "HTTP/1.1 200 OK\r\n"
+    .ascii "Content-Type: text/plain; version=0.0.4\r\n"
+    .ascii "Server: Asmvel/0.3.0 (macos-arm64)\r\n"
+    .ascii "Connection: keep-alive\r\n"
+    .ascii "Content-Length: 39\r\n\r\n"
+    .ascii "asmvel_up 1\nasmvel_keepalive_enabled 1\n"
+.equ resp_metrics_len, . - resp_metrics
+
+resp_echo:
+    .ascii "HTTP/1.1 200 OK\r\n"
+    .ascii "Content-Type: application/json\r\n"
+    .ascii "Server: Asmvel/0.3.0 (macos-arm64)\r\n"
+    .ascii "Connection: keep-alive\r\n"
+    .ascii "Content-Length: 61\r\n\r\n"
+    .ascii "{\"ok\":true,\"echo\":true,\"method\":\"POST\",\"runtime\":\"pure-asm\"}\n"
+.equ resp_echo_len, . - resp_echo
+
+resp_cors:
+    .ascii "HTTP/1.1 204 No Content\r\n"
+    .ascii "Access-Control-Allow-Origin: *\r\n"
+    .ascii "Access-Control-Allow-Methods: GET, POST, PUT, DELETE, OPTIONS\r\n"
+    .ascii "Access-Control-Allow-Headers: Content-Type, Authorization\r\n"
+    .ascii "Server: Asmvel/0.3.0 (macos-arm64)\r\n"
+    .ascii "Connection: keep-alive\r\n"
+    .ascii "Content-Length: 0\r\n\r\n"
+.equ resp_cors_len, . - resp_cors
+
 resp_404:
     .ascii "HTTP/1.1 404 Not Found\r\n"
     .ascii "Content-Type: application/problem+json\r\n"
-    .ascii "Server: Asmvel/0.1.0 (macos-arm64)\r\n"
-    .ascii "Connection: close\r\n"
+    .ascii "Server: Asmvel/0.3.0 (macos-arm64)\r\n"
+    .ascii "Connection: keep-alive\r\n"
     .ascii "Content-Length: 44\r\n\r\n"
     .ascii "{\"status\":404,\"title\":\"Not Found\",\"type\":\"\"}"
 .equ resp_404_len, . - resp_404
@@ -126,6 +158,8 @@ _main:
     mov w4, #4
     bl _setsockopt
 
+    // HTTP/1.1 Keep-Alive connection loop
+.Lreq_loop:
     mov w0, w20
     adrp x1, rx_buf@PAGE
     add x1, x1, rx_buf@PAGEOFF
@@ -152,6 +186,30 @@ _main:
     bl _strncmp
     cbz w0, .Lsend_health
 
+    adrp x0, rx_buf@PAGE
+    add x0, x0, rx_buf@PAGEOFF
+    adrp x1, p_metrics@PAGE
+    add x1, x1, p_metrics@PAGEOFF
+    mov x2, #13
+    bl _strncmp
+    cbz w0, .Lsend_metrics
+
+    adrp x0, rx_buf@PAGE
+    add x0, x0, rx_buf@PAGEOFF
+    adrp x1, p_echo@PAGE
+    add x1, x1, p_echo@PAGEOFF
+    mov x2, #15
+    bl _strncmp
+    cbz w0, .Lsend_echo
+
+    adrp x0, rx_buf@PAGE
+    add x0, x0, rx_buf@PAGEOFF
+    adrp x1, p_options@PAGE
+    add x1, x1, p_options@PAGEOFF
+    mov x2, #8
+    bl _strncmp
+    cbz w0, .Lsend_cors
+
     adrp x1, resp_404@PAGE
     add x1, x1, resp_404@PAGEOFF
     mov x2, #resp_404_len
@@ -165,9 +223,32 @@ _main:
     adrp x1, resp_health@PAGE
     add x1, x1, resp_health@PAGEOFF
     mov x2, #resp_health_len
+    b .Lwrite
+.Lsend_metrics:
+    adrp x1, resp_metrics@PAGE
+    add x1, x1, resp_metrics@PAGEOFF
+    mov x2, #resp_metrics_len
+    b .Lwrite
+.Lsend_echo:
+    adrp x1, resp_echo@PAGE
+    add x1, x1, resp_echo@PAGEOFF
+    mov x2, #resp_echo_len
+    b .Lwrite
+.Lsend_cors:
+    adrp x1, resp_cors@PAGE
+    add x1, x1, resp_cors@PAGEOFF
+    mov x2, #resp_cors_len
 .Lwrite:
     mov w0, w20
     bl _av_pal_write
+    cmp x0, #0
+    ble .Lclose
+    adrp x0, rx_buf@PAGE
+    add x0, x0, rx_buf@PAGEOFF
+    adrp x1, s_conn_close@PAGE
+    add x1, x1, s_conn_close@PAGEOFF
+    bl _strstr
+    cbz x0, .Lreq_loop
 .Lclose:
     mov w0, w20
     bl _av_pal_close

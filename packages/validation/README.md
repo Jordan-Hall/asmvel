@@ -1,6 +1,6 @@
 # `asmvel/validation`
 
-Declarative request validation engine with **37 built-in rules**, localized error messages (`lang/*.json`), JSON `422 Unprocessable Content` responses, web redirect-with-errors + old-input flashing, and custom rule registration.
+Validate incoming JSON, form, and multipart requests with familiar pipe-separated rules like `required|email|max:255` and automatic `422` JSON or session flash errors.
 
 ## Install
 
@@ -8,13 +8,35 @@ Declarative request validation engine with **37 built-in rules**, localized erro
 anvil package:add validation
 ```
 
-## Built-in Rules
+## Quick Start: Validate a Request
 
-`required`, `nullable`, `string`, `integer`, `numeric`, `boolean`, `email`, `url`, `alpha`, `alpha_num`, `alpha_dash`, `min`, `max`, `between`, `size`, `in`, `not_in`, `confirmed`, `same`, `different`, `unique`, `exists`, `regex`, `starts_with`, `ends_with`, `date`, `before`, `after`, `ip`, `ipv4`, `uuid`, `json`, `file`, `image`, `mimes`, `gt`, `lt`.
-
-## Usage
+Call `validate` at the top of any controller — if validation fails, Asmvel automatically returns `422 Unprocessable Entity` (for JSON APIs) or redirects back with errors (for web forms):
 
 ```asm
-cstr rdi, "email:required|email|unique:users,email;password:required|string|min:8|confirmed"
-call av_validate
+.include "asmvel.inc"
+
+controller_fn RegisterController_store
+    validate "name:required|string|max:100;email:required|email|unique:users,email;password:required|min:8|confirmed"
+    test eax, eax
+    jz .Ldone                        # error response already sent!
+
+    # Input is valid — read fields safely
+    json_input "email"
+    # ... create user ...
+.Ldone:
+end_fn
 ```
+
+## Supported Rules
+
+| Rule | Example | Meaning |
+|---|---|---|
+| `required` | `title:required` | Field must be present and non-empty |
+| `nullable` | `bio:nullable\|max:500` | Allows empty/missing values |
+| `string` / `integer` / `numeric` / `boolean` | `age:integer\|min:18` | Type check |
+| `email` / `url` | `email:required\|email` | Valid email address or HTTP(S) URL |
+| `min:N` / `max:N` | `password:min:8\|max:72` | Min/max string length or numeric value |
+| `in:a,b,c` | `role:in:user,editor,admin` | Value must match whitelist |
+| `confirmed` | `password:confirmed` | Must match `password_confirmation` |
+| `unique:table,col` / `exists:table,col` | `email:unique:users,email` | Checks live database |
+| `image` | `avatar:image\|max:1024` | Verifies real PNG/JPEG/GIF/WebP magic bytes |

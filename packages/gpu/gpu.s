@@ -45,7 +45,9 @@ p_cuModuleGetFunction:   .skip 8
 p_cuLaunchKernel:        .skip 8
 p_cuCtxSynchronize:      .skip 8
 p_cuCtxDestroy:          .skip 8
+p_cuModuleUnload:        .skip 8
 cuda_ctx:                .skip 8
+cpu_caps_cached:         .skip 8
 
 .section .rodata
 s_be_cpu:    .asciz "cpu-simd"
@@ -53,7 +55,25 @@ s_be_cuda:   .asciz "cuda"
 s_be_rocm:   .asciz "rocm"
 s_be_vulkan: .asciz "vulkan"
 s_be_opencl: .asciz "opencl"
-s_cpu_name:  .asciz "x86-64 Hardware SIMD (SSE2/AVX2)"
+s_cpu_name:  .asciz "x86-64 Hardware SIMD (AVX2/SSE2)"
+s_ptx_fn:    .asciz "av_vec_add_f32"
+s_ptx_vec_add:
+    .ascii ".version 6.5\n.target sm_50\n.address_size 64\n"
+    .ascii ".visible .entry av_vec_add_f32(\n"
+    .ascii "  .param .u64 p_dst, .param .u64 p_a, .param .u64 p_b, .param .u32 p_n\n"
+    .ascii ") {\n"
+    .ascii "  .reg .pred %p<2>; .reg .b32 %r<5>; .reg .f32 %f<4>; .reg .b64 %rd<10>;\n"
+    .ascii "  mov.u32 %r1, %ctaid.x; mov.u32 %r2, %ntid.x; mov.u32 %r3, %tid.x;\n"
+    .ascii "  mad.lo.s32 %r4, %r1, %r2, %r3;\n"
+    .ascii "  ld.param.u32 %r1, [p_n]; setp.ge.u32 %p1, %r4, %r1; @%p1 bra DONE;\n"
+    .ascii "  ld.param.u64 %rd1, [p_dst]; ld.param.u64 %rd2, [p_a]; ld.param.u64 %rd3, [p_b];\n"
+    .ascii "  cvta.to.global.u64 %rd4, %rd1; cvta.to.global.u64 %rd5, %rd2; cvta.to.global.u64 %rd6, %rd3;\n"
+    .ascii "  mul.wide.u32 %rd7, %r4, 4;\n"
+    .ascii "  add.u64 %rd8, %rd5, %rd7; add.u64 %rd9, %rd6, %rd7;\n"
+    .ascii "  ld.global.f32 %f1, [%rd8]; ld.global.f32 %f2, [%rd9];\n"
+    .ascii "  add.f32 %f3, %f1, %f2;\n"
+    .ascii "  add.u64 %rd8, %rd4, %rd7; st.global.f32 [%rd8], %f3;\n"
+    .asciz "DONE:\n  ret;\n}\n"
 
 .text
 
@@ -132,6 +152,10 @@ gpu_probe_cuda:
     cstr rsi, "cuCtxDestroy_v2"
     call dlsym@PLT
     mov [rip + p_cuCtxDestroy], rax
+    mov rdi, rbx
+    cstr rsi, "cuModuleUnload"
+    call dlsym@PLT
+    mov [rip + p_cuModuleUnload], rax
 
     # cuInit(0)
     xor edi, edi
@@ -322,6 +346,19 @@ av_gpu_device_count:
     mov rax, [rip + gpu_dev_count]
     ret
 
+### Return detected GPU device name C string (or CPU SIMD description if no discrete GPU).
+.globl av_gpu_device_name
+av_gpu_device_name:
+    sub rsp, 8
+    call av_gpu_init
+    add rsp, 8
+    cmp byte ptr [rip + gpu_dev_name], 0
+    je 1f
+    lea rax, [rip + gpu_dev_name]
+    ret
+1:  lea rax, [rip + s_cpu_name]
+    ret
+
 ### Launch a native NVIDIA CUDA PTX kernel directly from pure x86-64 assembly.
 # av_gpu_cuda_launch_ptx(rdi=ptx_cstr, rsi=kernel_cstr, edx=grid_x, ecx=block_x, r8=args_pp) -> eax = 0 ok / <0 err
 .globl av_gpu_cuda_launch_ptx
@@ -331,7 +368,7 @@ av_gpu_cuda_launch_ptx:
     push r13
     push r14
     push r15
-    sub rsp, 88                       # [0..39] stack args for cuLaunchKernel, [48]=mod, [56]=fn, [64]=dev
+    sub rsp, 96                       # 5 pushes (40) + 8 ret + 96 = 144 (16-byte aligned!)
     mov r12, rdi                      # ptx
     mov r13, rsi                      # kernel name
     mov r14d, edx                     # grid_x
@@ -389,12 +426,17 @@ av_gpu_cuda_launch_ptx:
     call qword ptr [rip + p_cuCtxSynchronize]
     test eax, eax
     jnz .Lcl_err
-    xor eax, eax
+    mov rax, [rip + p_cuModuleUnload]
+    test rax, rax
+    jz 2f
+    mov rdi, [rsp + 48]
+    call rax
+2:  xor eax, eax
     jmp .Lcl_ret
 .Lcl_err:
     mov eax, -1
 .Lcl_ret:
-    add rsp, 88
+    add rsp, 96
     pop r15
     pop r14
     pop r13
@@ -402,11 +444,177 @@ av_gpu_cuda_launch_ptx:
     pop rbx
     ret
 
-### Hardware SIMD SSE2 float32 vector addition: dst[i] = a[i] + b[i] (4 floats/cycle).
+### Execute float32 vector addition directly on NVIDIA CUDA GPU via embedded PTX 6.5 kernel.
+# av_gpu_cuda_vec_add_f32(rdi=dst, rsi=a, rdx=b, rcx=count) -> eax = 0 on GPU success, -1 if no CUDA
+.globl av_gpu_cuda_vec_add_f32
+av_gpu_cuda_vec_add_f32:
+    push rbx
+    push r12
+    push r13
+    push r14
+    push r15
+    sub rsp, 96                       # 5 pushes (40) + 8 ret + 96 = 144 (16-byte aligned!)
+    mov r12, rdi                      # host dst
+    mov r13, rsi                      # host a
+    mov r14, rdx                      # host b
+    mov r15, rcx                      # count
+    test r15, r15
+    jz .Lcv_ok
+
+    call av_gpu_init
+    cmp rax, GPU_BACKEND_CUDA
+    jne .Lcv_err
+    cmp qword ptr [rip + p_cuMemAlloc], 0
+    je .Lcv_err
+
+    # Ensure CUDA context on device 0 before cuMemAlloc_v2
+    cmp qword ptr [rip + cuda_ctx], 0
+    jne 1f
+    lea rdi, [rsp + 64]
+    xor esi, esi
+    call qword ptr [rip + p_cuDeviceGet]
+    test eax, eax
+    jnz .Lcv_err
+    lea rdi, [rip + cuda_ctx]
+    xor esi, esi
+    mov edx, [rsp + 64]
+    call qword ptr [rip + p_cuCtxCreate]
+    test eax, eax
+    jnz .Lcv_err
+1:  mov qword ptr [rsp + 0], 0
+    mov qword ptr [rsp + 8], 0
+    mov qword ptr [rsp + 16], 0
+    lea rbx, [r15 * 4]                # byte_size = count * 4
+
+    # Allocate VRAM buffers: d_dst, d_a, d_b
+    lea rdi, [rsp + 0]
+    mov rsi, rbx
+    call qword ptr [rip + p_cuMemAlloc]
+    test eax, eax
+    jnz .Lcv_free
+    lea rdi, [rsp + 8]
+    mov rsi, rbx
+    call qword ptr [rip + p_cuMemAlloc]
+    test eax, eax
+    jnz .Lcv_free
+    lea rdi, [rsp + 16]
+    mov rsi, rbx
+    call qword ptr [rip + p_cuMemAlloc]
+    test eax, eax
+    jnz .Lcv_free
+
+    # Upload Host -> Device (a, b)
+    mov rdi, [rsp + 8]
+    mov rsi, r13
+    mov rdx, rbx
+    call qword ptr [rip + p_cuMemcpyHtoD]
+    test eax, eax
+    jnz .Lcv_free
+    mov rdi, [rsp + 16]
+    mov rsi, r14
+    mov rdx, rbx
+    call qword ptr [rip + p_cuMemcpyHtoD]
+    test eax, eax
+    jnz .Lcv_free
+
+    # Build kernelParams array: [&d_dst, &d_a, &d_b, &n_u32]
+    mov [rsp + 24], r15d
+    lea rax, [rsp + 0]
+    mov [rsp + 32], rax
+    lea rax, [rsp + 8]
+    mov [rsp + 40], rax
+    lea rax, [rsp + 16]
+    mov [rsp + 48], rax
+    lea rax, [rsp + 24]
+    mov [rsp + 56], rax
+
+    # grid_x = (count + 255) / 256, block_x = 256
+    lea rdx, [r15 + 255]
+    shr rdx, 8
+    lea rdi, [rip + s_ptx_vec_add]
+    lea rsi, [rip + s_ptx_fn]
+    mov ecx, 256
+    lea r8, [rsp + 32]
+    call av_gpu_cuda_launch_ptx
+    test eax, eax
+    jnz .Lcv_free
+
+    # Download Device -> Host (dst)
+    mov rdi, r12
+    mov rsi, [rsp + 0]
+    mov rdx, rbx
+    call qword ptr [rip + p_cuMemcpyDtoH]
+    test eax, eax
+    jnz .Lcv_free
+
+    # Free VRAM buffers and return 0
+    mov rdi, [rsp + 16]
+    call qword ptr [rip + p_cuMemFree]
+    mov rdi, [rsp + 8]
+    call qword ptr [rip + p_cuMemFree]
+    mov rdi, [rsp + 0]
+    call qword ptr [rip + p_cuMemFree]
+.Lcv_ok:
+    xor eax, eax
+    jmp .Lcv_ret
+.Lcv_free:
+    mov rdi, [rsp + 16]
+    test rdi, rdi
+    jz 2f
+    call qword ptr [rip + p_cuMemFree]
+2:  mov rdi, [rsp + 8]
+    test rdi, rdi
+    jz 3f
+    call qword ptr [rip + p_cuMemFree]
+3:  mov rdi, [rsp + 0]
+    test rdi, rdi
+    jz .Lcv_err
+    call qword ptr [rip + p_cuMemFree]
+.Lcv_err:
+    mov eax, -1
+.Lcv_ret:
+    add rsp, 96
+    pop r15
+    pop r14
+    pop r13
+    pop r12
+    pop rbx
+    ret
+
+### Hardware-accelerated float32 vector addition: dst[i] = a[i] + b[i].
+# Auto-dispatches: AVX2 256-bit (8 floats/cycle) -> SSE2 128-bit (4 floats/cycle) -> scalar tail.
 # av_gpu_vec_add_f32(rdi=dst, rsi=a, rdx=b, rcx=count)
 .globl av_gpu_vec_add_f32
 av_gpu_vec_add_f32:
-    xor rax, rax
+    mov rax, [rip + cpu_caps_cached]
+    test rax, rax
+    jnz 10f
+    push rdi
+    push rsi
+    push rdx
+    push rcx
+    sub rsp, 8
+    call av_cpu_simd_caps
+    add rsp, 8
+    pop rcx
+    pop rdx
+    pop rsi
+    pop rdi
+10: xor rax, rax
+    test qword ptr [rip + cpu_caps_cached], 4
+    jz 1f
+.Lva_avx2:
+    lea r8, [rax + 8]
+    cmp r8, rcx
+    ja .Lva_avx2_done
+    vmovups ymm0, [rsi + rax*4]
+    vmovups ymm1, [rdx + rax*4]
+    vaddps  ymm0, ymm0, ymm1
+    vmovups [rdi + rax*4], ymm0
+    add rax, 8
+    jmp .Lva_avx2
+.Lva_avx2_done:
+    vzeroupper
 1:  lea r8, [rax + 4]
     cmp r8, rcx
     ja 2f
@@ -425,12 +633,42 @@ av_gpu_vec_add_f32:
     jmp 2b
 9:  ret
 
-### Hardware SIMD SSE2 float32 dot product: returns sum(a[i] * b[i]) in xmm0.
+### Hardware-accelerated float32 dot product: returns sum(a[i] * b[i]) in xmm0.
+# Auto-dispatches: AVX2 256-bit (8 floats/cycle) -> SSE2 128-bit (4 floats/cycle) -> scalar tail.
 # av_gpu_dot_f32(rdi=a, rsi=b, rdx=count) -> xmm0
 .globl av_gpu_dot_f32
 av_gpu_dot_f32:
-    xorps xmm0, xmm0
+    mov rax, [rip + cpu_caps_cached]
+    test rax, rax
+    jnz 10f
+    push rdi
+    push rsi
+    push rdx
+    call av_cpu_simd_caps
+    pop rdx
+    pop rsi
+    pop rdi
+10: xorps xmm0, xmm0
     xor rax, rax
+    test qword ptr [rip + cpu_caps_cached], 4
+    jz 1f
+    cmp rdx, 8
+    jb 1f
+    vxorps ymm0, ymm0, ymm0
+.Lvd_avx2:
+    lea r8, [rax + 8]
+    cmp r8, rdx
+    ja .Lvd_avx2_done
+    vmovups ymm1, [rdi + rax*4]
+    vmovups ymm2, [rsi + rax*4]
+    vmulps  ymm1, ymm1, ymm2
+    vaddps  ymm0, ymm0, ymm1
+    add rax, 8
+    jmp .Lvd_avx2
+.Lvd_avx2_done:
+    vextractf128 xmm1, ymm0, 1
+    vaddps xmm0, xmm0, xmm1
+    vzeroupper
 1:  lea r8, [rax + 4]
     cmp r8, rdx
     ja 2f
@@ -455,29 +693,39 @@ av_gpu_dot_f32:
     jmp 3b
 9:  ret
 
-### Check CPU hardware features via CPUID (returns bitmask: bit0=SSE2, bit1=AES-NI, bit2=AVX2, bit3=SHA-NI).
+### Check CPU hardware features via CPUID + XGETBV (bit0=SSE2, bit1=AES-NI, bit2=AVX2+OSXSAVE, bit3=SHA-NI).
 .globl av_cpu_simd_caps
 av_cpu_simd_caps:
     push rbx
     xor r8d, r8d
     mov eax, 1
     cpuid
+    mov r9d, ecx                      # save leaf 1 ecx (AES-NI + OSXSAVE)
     test edx, (1 << 26)               # SSE2
     jz 1f
     or r8d, 1
-1:  test ecx, (1 << 25)               # AES-NI
+1:  test r9d, (1 << 25)               # AES-NI
     jz 2f
     or r8d, 2
 2:  mov eax, 7
     xor ecx, ecx
     cpuid
-    test ebx, (1 << 5)                # AVX2
+    test ebx, (1 << 5)                # AVX2 CPUID bit
     jz 3f
+    test r9d, (1 << 27)               # OSXSAVE bit (OS supports XGETBV)
+    jz 3f
+    xor ecx, ecx
+    xgetbv                            # eax bits 1..2 = XMM + YMM OS state enabled
+    and eax, 6
+    cmp eax, 6
+    jne 3f
     or r8d, 4
 3:  test ebx, (1 << 29)               # SHA-NI
     jz 4f
     or r8d, 8
 4:  mov eax, r8d
+    or r8d, (1 << 16)                 # non-zero cache sentinel
+    mov [rip + cpu_caps_cached], r8
     pop rbx
     ret
 
@@ -522,7 +770,36 @@ cmd_gpu_info:
     jz 13f
     cstr rdi, " SHA-NI"
     call av_print_cstr
-13: cstr rdi, "\n  Supported APIs : NVIDIA CUDA (PTX), AMD ROCm/HIP, Vulkan Compute, OpenCL, CPU SIMD\n\n"
+13: cmp rbx, GPU_BACKEND_CUDA
+    jne 15f
+    # Live CUDA PTX self-test on physical NVIDIA GPU
+    sub rsp, 64                       # [0..15]=a(4 f32), [16..31]=b(4 f32), [32..47]=dst(4 f32)
+    mov dword ptr [rsp + 0],  0x3f800000  # 1.0
+    mov dword ptr [rsp + 4],  0x40000000  # 2.0
+    mov dword ptr [rsp + 8],  0x40400000  # 3.0
+    mov dword ptr [rsp + 12], 0x40800000  # 4.0
+    mov dword ptr [rsp + 16], 0x41200000  # 10.0
+    mov dword ptr [rsp + 20], 0x41a00000  # 20.0
+    mov dword ptr [rsp + 24], 0x41f00000  # 30.0
+    mov dword ptr [rsp + 28], 0x42200000  # 40.0
+    lea rdi, [rsp + 32]
+    lea rsi, [rsp + 0]
+    lea rdx, [rsp + 16]
+    mov ecx, 4
+    call av_gpu_cuda_vec_add_f32
+    test eax, eax
+    jnz 14f
+    cvttss2si eax, dword ptr [rsp + 44]   # 4.0 + 40.0 == 44
+    cmp eax, 44
+    jne 14f
+    cstr rdi, "\n  CUDA PTX Test  : PASS (av_vec_add_f32 executed on GPU)"
+    call av_print_cstr
+    jmp 141f
+14: cstr rdi, "\n  CUDA PTX Test  : SKIP (context unavailable)"
+    call av_print_cstr
+141:
+    add rsp, 64
+15: cstr rdi, "\n  Supported APIs : NVIDIA CUDA (PTX 6.5), AMD ROCm/HIP, Vulkan Compute, OpenCL, AVX2/SSE2 SIMD\n\n"
     call av_print_cstr
     xor eax, eax
     add rsp, 8

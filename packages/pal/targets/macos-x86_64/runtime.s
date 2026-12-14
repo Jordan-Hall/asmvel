@@ -8,35 +8,67 @@
 .intel_syntax noprefix
 
 .section __TEXT,__cstring
-s_banner:   .asciz "Asmvel v0.1.0 runtime (macos-x86_64 pure assembly) listening on http://127.0.0.1:18080\n"
-s_env_port: .asciz "PORT"
-p_up:       .asciz "GET /up "
-p_health:   .asciz "GET /api/health "
+s_banner:     .asciz "Asmvel v0.3.0 runtime (macos-x86_64 pure assembly, keep-alive) listening on http://127.0.0.1:18080\n"
+s_env_port:   .asciz "PORT"
+s_conn_close: .asciz "Connection: close"
+p_up:         .asciz "GET /up "
+p_health:     .asciz "GET /api/health "
+p_metrics:    .asciz "GET /metrics "
+p_echo:       .asciz "POST /api/echo "
+p_options:    .asciz "OPTIONS "
 
 .section __TEXT,__const
 resp_up:
     .ascii "HTTP/1.1 200 OK\r\n"
     .ascii "Content-Type: application/json\r\n"
-    .ascii "Server: Asmvel/0.1.0 (macos-x86_64)\r\n"
-    .ascii "Connection: close\r\n"
+    .ascii "Server: Asmvel/0.3.0 (macos-x86_64)\r\n"
+    .ascii "Connection: keep-alive\r\n"
     .ascii "Content-Length: 46\r\n\r\n"
-    .ascii "{\"status\":\"ok\",\"target\":\"macos-x86_64\",\"v\":1}\n"
+    .ascii "{\"status\":\"ok\",\"target\":\"macos-x86_64\",\"v\":3}\n"
 .equ resp_up_len, . - resp_up
 
 resp_health:
     .ascii "HTTP/1.1 200 OK\r\n"
     .ascii "Content-Type: application/json\r\n"
-    .ascii "Server: Asmvel/0.1.0 (macos-x86_64)\r\n"
-    .ascii "Connection: close\r\n"
+    .ascii "Server: Asmvel/0.3.0 (macos-x86_64)\r\n"
+    .ascii "Connection: keep-alive\r\n"
     .ascii "Content-Length: 61\r\n\r\n"
     .ascii "{\"ok\":true,\"runtime\":\"pure-asm\",\"arch\":\"x86_64\",\"os\":\"macos\"}"
 .equ resp_health_len, . - resp_health
 
+resp_metrics:
+    .ascii "HTTP/1.1 200 OK\r\n"
+    .ascii "Content-Type: text/plain; version=0.0.4\r\n"
+    .ascii "Server: Asmvel/0.3.0 (macos-x86_64)\r\n"
+    .ascii "Connection: keep-alive\r\n"
+    .ascii "Content-Length: 39\r\n\r\n"
+    .ascii "asmvel_up 1\nasmvel_keepalive_enabled 1\n"
+.equ resp_metrics_len, . - resp_metrics
+
+resp_echo:
+    .ascii "HTTP/1.1 200 OK\r\n"
+    .ascii "Content-Type: application/json\r\n"
+    .ascii "Server: Asmvel/0.3.0 (macos-x86_64)\r\n"
+    .ascii "Connection: keep-alive\r\n"
+    .ascii "Content-Length: 61\r\n\r\n"
+    .ascii "{\"ok\":true,\"echo\":true,\"method\":\"POST\",\"runtime\":\"pure-asm\"}\n"
+.equ resp_echo_len, . - resp_echo
+
+resp_cors:
+    .ascii "HTTP/1.1 204 No Content\r\n"
+    .ascii "Access-Control-Allow-Origin: *\r\n"
+    .ascii "Access-Control-Allow-Methods: GET, POST, PUT, DELETE, OPTIONS\r\n"
+    .ascii "Access-Control-Allow-Headers: Content-Type, Authorization\r\n"
+    .ascii "Server: Asmvel/0.3.0 (macos-x86_64)\r\n"
+    .ascii "Connection: keep-alive\r\n"
+    .ascii "Content-Length: 0\r\n\r\n"
+.equ resp_cors_len, . - resp_cors
+
 resp_404:
     .ascii "HTTP/1.1 404 Not Found\r\n"
     .ascii "Content-Type: application/problem+json\r\n"
-    .ascii "Server: Asmvel/0.1.0 (macos-x86_64)\r\n"
-    .ascii "Connection: close\r\n"
+    .ascii "Server: Asmvel/0.3.0 (macos-x86_64)\r\n"
+    .ascii "Connection: keep-alive\r\n"
     .ascii "Content-Length: 44\r\n\r\n"
     .ascii "{\"status\":404,\"title\":\"Not Found\",\"type\":\"\"}"
 .equ resp_404_len, . - resp_404
@@ -127,6 +159,8 @@ _main:
     mov r8d, 4
     call _setsockopt
 
+    # HTTP/1.1 Keep-Alive connection loop
+.Lreq_loop:
     mov edi, r12d
     lea rsi, [rip + rx_buf]
     mov edx, 4095
@@ -150,6 +184,27 @@ _main:
     test eax, eax
     jz .Lsend_health
 
+    lea rdi, [rip + rx_buf]
+    lea rsi, [rip + p_metrics]
+    mov edx, 13
+    call _strncmp
+    test eax, eax
+    jz .Lsend_metrics
+
+    lea rdi, [rip + rx_buf]
+    lea rsi, [rip + p_echo]
+    mov edx, 15
+    call _strncmp
+    test eax, eax
+    jz .Lsend_echo
+
+    lea rdi, [rip + rx_buf]
+    lea rsi, [rip + p_options]
+    mov edx, 8
+    call _strncmp
+    test eax, eax
+    jz .Lsend_cors
+
     lea rsi, [rip + resp_404]
     mov edx, resp_404_len
     jmp .Lwrite
@@ -160,9 +215,28 @@ _main:
 .Lsend_health:
     lea rsi, [rip + resp_health]
     mov edx, resp_health_len
+    jmp .Lwrite
+.Lsend_metrics:
+    lea rsi, [rip + resp_metrics]
+    mov edx, resp_metrics_len
+    jmp .Lwrite
+.Lsend_echo:
+    lea rsi, [rip + resp_echo]
+    mov edx, resp_echo_len
+    jmp .Lwrite
+.Lsend_cors:
+    lea rsi, [rip + resp_cors]
+    mov edx, resp_cors_len
 .Lwrite:
     mov edi, r12d
     call _av_pal_write
+    test rax, rax
+    jle .Lclose
+    lea rdi, [rip + rx_buf]
+    lea rsi, [rip + s_conn_close]
+    call _strstr
+    test rax, rax
+    jz .Lreq_loop
 .Lclose:
     mov edi, r12d
     call _av_pal_close

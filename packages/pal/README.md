@@ -1,27 +1,59 @@
 # `asmvel/pal`
 
-Cross-platform Platform Abstraction Layer (PAL) providing unified assembly primitives across **Linux (x86-64, ARM64, RISC-V 64)**, **macOS (Apple Silicon ARM64, Intel x86-64)**, **Windows (x86-64)**, and **Freestanding Embedded / RTOS (<64 KiB static SRAM)**.
+Platform Abstraction Layer — lets your Asmvel app run natively across **10 CPU & OS targets** (x86-64, ARM64, RISC-V 64, ARMv7 32-bit, IBM POWER, IBM zSystems, macOS, Windows, and bare-metal Embedded `<64 KiB` SRAM).
 
 ## Install
+
+Included automatically in every Asmvel project:
 
 ```bash
 anvil package:add pal
 ```
 
-## Supported Targets (`ASMVEL_TARGET`)
+## See All Supported Platforms
 
-| Target | Format / ABI | I/O & Clock Engine |
+```bash
+anvil target:list
+```
+
+| Target | CPU Architecture | OS / I/O Engine |
 |---|---|---|
-| `linux-x86_64` | ELF64 / SysV | Direct syscalls, `epoll`, `sendfile`, `getrandom`, `CLOCK_MONOTONIC` |
-| `linux-aarch64` | ELF64 / AAPCS64 | `svc #0`, `epoll_pwait`, `sendfile`, `getrandom` |
-| `linux-riscv64` | ELF64 / LP64D | `ecall`, `epoll_pwait`, `sendfile`, `getrandom` |
-| `macos-arm64` | Mach-O / AAPCS64 | `libSystem`, `kqueue`/`kevent`, `arc4random_buf`, `clock_gettime_nsec_np` |
-| `macos-x86_64` | Mach-O / SysV | `libSystem`, `kqueue`/`kevent`, `arc4random_buf`, `clock_gettime_nsec_np` |
-| `windows-x86_64` | PE-COFF / Win64 | Winsock2 `WSAPoll`, Win32/UCRT fs, `BCryptGenRandom`, `GetTickCount64` |
-| `embedded` | Freestanding | Weak board HAL (`av_emb_*`) + `-defsym AV_EMBEDDED=1` (<64 KiB SRAM) |
+| `linux-x86_64` | Intel / AMD x86-64 (AVX2/SSE2) | Linux `epoll` + raw syscalls |
+| `linux-aarch64` | ARM64 (AWS Graviton, Raspberry Pi 4/5) | Linux `epoll` + `svc #0` |
+| `linux-riscv64` | RISC-V 64 (RV64GC) | Linux `epoll` + `ecall` |
+| `linux-armhf` | ARMv7 32-bit (Raspberry Pi Zero/2/3) | Linux `svc #0` |
+| `linux-ppc64le` | IBM POWER9 / Power10 | Linux `sc` syscalls |
+| `linux-s390x` | IBM zSystems / LinuxONE | Linux `svc 0` (big-endian) |
+| `macos-arm64` | Apple Silicon (M1/M2/M3/M4) | macOS `kqueue` + Metal GPU probe |
+| `macos-x86_64` | Intel Mac | macOS `kqueue` |
+| `windows-x86_64` | Windows 10/11 / Server | Winsock2 `WSAPoll` + CUDA/DX12 probe |
+| `embedded` | ARM Cortex-M / bare-metal MCU | Freestanding weak HAL (`<64 KiB` SRAM) |
 
-## Exported Primitives
+## Quick Start: Measure Elapsed Time & Generate Secure Random Bytes
 
-- Filesystem: `av_pal_open`, `av_pal_read`, `av_pal_write`, `av_pal_close`, `av_pal_mkdir`, `av_pal_unlink`, `av_pal_rename`, `av_pal_sendfile`
-- Event loop & Sockets: `av_pal_socket_tcp`, `av_pal_poll_create`, `av_pal_poll_ctl`, `av_pal_poll_wait`
-- Time & Entropy: `av_pal_now`, `av_pal_clock_ns`, `av_pal_random`
+```asm
+.include "asmvel.inc"
+
+action_fn measure_work
+    call av_pal_clock_ns             # rax = current monotonic nanoseconds
+    mov r12, rax
+
+    # Generate 32 cryptographically secure random bytes (OS CSPRNG)
+    sub rsp, 32
+    mov rdi, rsp
+    mov esi, 32
+    call av_pal_random
+    add rsp, 32
+
+    call av_pal_clock_ns
+    sub rax, r12                     # rax = elapsed nanoseconds
+end_fn
+```
+
+## Building for Another Platform
+
+```bash
+ASMVEL_TARGET=linux-aarch64 anvil build
+ASMVEL_TARGET=macos-arm64   anvil build
+ASMVEL_TARGET=windows-x86_64 anvil build
+```

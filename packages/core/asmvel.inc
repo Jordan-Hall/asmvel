@@ -1100,6 +1100,28 @@
     call av_test_http_json
 .endm
 
+.macro test_put_json path, body
+    strlit rdi, rsi, "PUT"
+    strlit rdx, rcx, "\path"
+    strlit r8, r9, "\body"
+    call av_test_http_json
+.endm
+
+.macro test_patch_json path, body
+    strlit rdi, rsi, "PATCH"
+    strlit rdx, rcx, "\path"
+    strlit r8, r9, "\body"
+    call av_test_http_json
+.endm
+
+.macro test_delete_json path
+    strlit rdi, rsi, "DELETE"
+    strlit rdx, rcx, "\path"
+    xor r8d, r8d
+    xor r9d, r9d
+    call av_test_http_json
+.endm
+
 .macro test_req method, path, body=""
     strlit rdi, rsi, "\method"
     strlit rdx, rcx, "\path"
@@ -1114,6 +1136,11 @@
 
 .macro assert_body_contains needle
     strlit rdi, rsi, "\needle"
+    call av_assert_body_contains
+.endm
+
+.macro assert_json_has key
+    strlit rdi, rsi, "\"\key\":"
     call av_assert_body_contains
 .endm
 

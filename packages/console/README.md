@@ -1,23 +1,48 @@
 # `asmvel/console`
 
-Application binary `main` entry point and linker-section CLI dispatcher (`command "<name>", <handler>, "<description>"`), plus built-in maintenance (`down`/`up`), `about`, `route:list`, `env`, and `inspire` commands.
+Build your own custom CLI commands inside your app binary — automatically registered and discoverable via `anvil list`.
 
 ## Install
+
+Included automatically in every Asmvel project:
 
 ```bash
 anvil package:add console
 ```
 
-## Registering Custom Commands
+## Quick Start: Create a Custom CLI Command
+
+Generate a command file with `anvil make:command CleanupLogs` or write `app/Console/Commands/CleanupLogs.s`:
 
 ```asm
 .include "asmvel.inc"
 
-command "hello:world", cmd_hello, "Print a greeting"
+command "logs:clean", cmd_logs_clean, "Delete old log files [--dry-run]"
 
-action_fn cmd_hello
-    cstr rdi, "Hello from Asmvel!\n"
+action_fn cmd_logs_clean
+    cstr rdi, "--dry-run"
+    call av_has_flag
+    test eax, eax
+    jnz .Ldry
+
+    cstr rdi, "Cleaned old log files.\n"
     call av_print_cstr
     xor eax, eax
+    jmp .Ldone
+.Ldry:
+    cstr rdi, "[dry-run] Would clean old log files.\n"
+    call av_print_cstr
+    xor eax, eax
+.Ldone:
 end_fn
 ```
+
+Run it from your terminal:
+
+```bash
+anvil logs:clean --dry-run
+```
+
+## Built-In Commands Included
+
+`anvil about`, `anvil route:list`, `anvil down`, `anvil up`, `anvil list`.

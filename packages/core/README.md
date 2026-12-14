@@ -1,31 +1,50 @@
 # `asmvel/core`
 
-Core assembly runtime and ergonomic DSL (`asmvel.inc`): per-request arena allocator, SIMD SSE2 string and JSON primitives, `.env` loader, multi-disk filesystem abstraction, TCP networking, and structured logging.
+The foundation of every Asmvel app: readable DSL macros (`asmvel.inc`), automatic per-request memory management, `.env` loading, fast string helpers, and JSON building.
 
 ## Install
+
+Included automatically in every Asmvel project:
 
 ```bash
 anvil package:add core
 ```
 
-## Key Features
+## Quick Start: Write Clean, Readable Assembly
 
-- **Per-request bump arena:** `av_alloc`, `av_dup`, `av_arena_reset` (zero GC pauses, `O(1)` reset between requests).
-- **SIMD SSE2 strings:** `av_strlen`, `av_find`, `av_streq_ci`, `av_out_json_str` operating 16 bytes per iteration.
-- **Ergonomic DSL (`asmvel.inc`):** `controller`, `action_fn`, `end_fn`, `route`, `json_begin`, `json_str`, `json_int`, `json_end`, `reply_json`, `req_param`, `req_json`, `req_input`, `problem_json`, `sse_begin`, `sse_event`.
-- **Environment & Filesystem:** `.env` parser (`av_env`, `av_env_or`), multi-disk `av_storage_put/get/delete/exists`, and `av_log`.
-
-## Example
+You don't need to manage raw stack frames or `malloc`/`free`. Include `asmvel.inc` and use `action_fn` / `end_fn`:
 
 ```asm
 .include "asmvel.inc"
 
-route GET, "/ping", ping_ctrl
+action_fn greet_user
+    # Read an environment variable with a default fallback
+    cstr rdi, "APP_NAME"
+    cstr rsi, "MyApp"
+    call av_env_or                   # rax = C string pointer
 
-action_fn ping_ctrl
-    json_begin
-        json_str "status", "ok"
-        json_int "uptime", 1
-    json_end
+    # Build a dynamic string safely (auto-freed after request)
+    mov r12, rax
+    call av_sb_reset
+    cstr rdi, "Welcome to "
+    call av_sb_cstr
+    mov rdi, r12
+    call av_sb_cstr
+    call av_sb_finish                # rax = ptr, rdx = len
 end_fn
 ```
+
+## Everyday Helpers
+
+| Task | How to write it |
+|---|---|
+| Define a controller function | `controller_fn MyController_index` ... `end_fn` |
+| Define a helper function | `action_fn my_helper` ... `end_fn` |
+| Read `.env` variable | `cstr rdi, "APP_URL"` -> `call av_env` |
+| Allocate request-scoped memory | `mov rdi, 256` -> `call av_alloc` (auto-freed!) |
+| Compare strings safely | `if_streq r12, r13, "admin", .Lis_admin` |
+| Build JSON without escaping bugs | `json_obj` / `json_field_lit` / `json_field_str` / `json_end` |
+
+## Why Per-Request Memory Is Effortless
+
+Every HTTP request gets a fast bump arena. Any memory allocated with `av_alloc` or `av_sb_*` during a request is reclaimed automatically in one instruction when the response finishes — zero memory leaks and zero GC pauses.

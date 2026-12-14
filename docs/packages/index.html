@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Package Registry &amp; API Docs (docs.rs) — Asmvel v0.2.0</title>
+<title>Package Registry &amp; API Docs (docs.rs) — Asmvel v0.3.0</title>
 <meta name="description" content="Official Asmvel package registry with built-in package READMEs, self-generated docs.rs-style assembly API reference via anvil doc, and direct GitHub package imports.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -76,7 +76,7 @@
     <a class="brand" href="../">
       <span class="brand-mark"><svg width="14" height="14" viewBox="0 0 16 16" fill="none"><path d="M2 5h12l-2 4H6l-1.5 3H13v2H3v-2l1.5-3L2 5z" fill="currentColor"/></svg></span>
       <span>Asmvel</span>
-      <span class="brand-ver">v0.2.0</span>
+      <span class="brand-ver">v0.3.0</span>
     </a>
     <nav class="topnav">
       <a href="../">Overview</a>
@@ -98,7 +98,7 @@
     <div class="eyebrow">Package Registry + Self-Generated API Docs &middot; Direct GitHub Imports</div>
     <h1>Asmvel Registry</h1>
     <p>
-      Browse all <strong>20 official packages</strong> with package READMEs and native <code>anvil doc</code> self-generated assembly API docs, or pull any third-party package directly from GitHub: <code>anvil package:install github.com/owner/repo@v0.2.0</code>.
+      Browse all <strong>20 official packages</strong> with package READMEs and native <code>anvil doc</code> self-generated assembly API docs, or pull any third-party package directly from GitHub: <code>anvil package:install github.com/owner/repo@v0.3.0</code>.
     </p>
     <div class="search-bar">
       <input class="search-input" id="pkgSearch" type="search" placeholder="Search packages, symbols, protocols (e.g. s3, inertia, http3, redis, grpc)...">
@@ -136,17 +136,17 @@ anvil package:new asmvel-stripe
 anvil doc asmvel-stripe          # preview README &amp; docs in terminal
 anvil doc                        # generate JSON API docs from ### comments &amp; READMEs
 cd packages/asmvel-stripe
-git init &amp;&amp; git add -A &amp;&amp; git commit -m "Initial v0.2.0"
-git tag v0.2.0 &amp;&amp; git push -u origin master --tags</pre>
+git init &amp;&amp; git add -A &amp;&amp; git commit -m "Initial v0.3.0"
+git tag v0.3.0 &amp;&amp; git push -u origin master --tags</pre>
         <pre class="code-body code-pane" data-group="pub" data-pane="direct"># Anyone can install directly from GitHub (with optional @tag or @branch):
-anvil package:install github.com/yourname/asmvel-stripe@v0.2.0
+anvil package:install github.com/yourname/asmvel-stripe@v0.3.0
 
 # Or declare it straight in asmvel.packages:
 framework_git = https://github.com/Jordan-Hall/asmvel.git
-packages = pal core http database github.com/yourname/asmvel-stripe@v0.2.0</pre>
+packages = pal core http database github.com/yourname/asmvel-stripe@v0.3.0</pre>
         <pre class="code-body code-pane" data-group="pub" data-pane="conf"># package.conf (at repository root)
 name = asmvel-stripe
-version = 0.2.0
+version = 0.3.0
 description = Pure x86-64 Stripe Checkout &amp; Webhook signature verification
 deps = core,crypto,tls,http
 libs =</pre>
@@ -178,7 +178,7 @@ libs =</pre>
             </div>
             <input id="symFilter" type="search" placeholder="Filter symbols..." style="background:#09090b;border:1px solid #27272a;color:#fafafa;padding:5px 9px;border-radius:4px;font:12px var(--mono)">
           </div>
-          <div id="dSymbolsBox" style="background:var(--bg);max-height:660px;overflow-y:auto"></div>
+          <div id="dSymbolsBox" style="background:var(--bg)"></div>
         </div>
       </div>
 
@@ -193,6 +193,10 @@ libs =</pre>
         <div>
           <h4>Direct GitHub Import</h4>
           <code id="dGit" style="display:block;padding:7px 9px;font-size:11.5px;word-break:break-all"></code>
+        </div>
+        <div>
+          <h4>Full Developer Guide</h4>
+          <a id="dGuideLink" class="btn-primary" style="display:inline-flex;width:100%;justify-content:center;font-size:12.5px;padding:8px 12px" href="../docs/">Open Guide &rarr;</a>
         </div>
         <div>
           <h4>Terminal Docs</h4>
@@ -221,7 +225,7 @@ libs =</pre>
 
 <footer>
   <div class="footer-bottom" style="margin-top:0;padding-top:0;border-top:0">
-    <span><strong>Asmvel v0.2.0</strong> &middot; Official Package Registry &amp; docs.rs</span>
+    <span><strong>Asmvel v0.3.0</strong> &middot; Official Package Registry &amp; docs.rs</span>
     <span style="display:flex;gap:16px"><a href="../">Overview</a><a href="../docs/">Docs</a><a href="../benchmarks/">Benchmarks</a><a href="../skills/">AI &amp; Skills</a></span>
   </div>
 </footer>
@@ -270,6 +274,7 @@ function openDetail(name) {
       document.getElementById('dInstall').textContent = d.install;
       document.getElementById('dGit').textContent = `github.com/Jordan-Hall/asmvel/${d.path}@v${d.version}`;
       document.getElementById('dDocCmd').textContent = `anvil doc ${d.name}`;
+      document.getElementById('dGuideLink').href = `../docs/#pkg-${d.name}`;
       document.getElementById('dDeps').innerHTML = (d.depends && d.depends.length)
         ? d.depends.map(x => `<span class="dep-chip" onclick="openDetail('${x}')">${x}</span>`).join('')
         : '<span class="badge ok">zero package deps</span>';
@@ -310,19 +315,44 @@ function renderMd(md) {
   const esc = s => s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
   const blocks = [];
   let src = (md || '').replace(/```(\w*)\n([\s\S]*?)```/g, (_, lang, code) => {
-    const idx = blocks.push(`<pre style="background:#0c0c0e;color:#e4e4e7;padding:14px 16px;border-radius:5px;overflow-x:auto;font:12.5px/1.6 var(--mono);margin:12px 0">${esc(code.trimEnd())}</pre>`) - 1;
-    return `\x00BLK${idx}\x00`;
+    const raw = code.trimEnd();
+    const id = 'rcb_' + blocks.length;
+    const label = lang || 'code';
+    const htmlCode = (window.avHighlight ? window.avHighlight(raw) : esc(raw));
+    const idx = blocks.push(
+      `<div class="code-window" style="margin:14px 0">` +
+      `<div class="code-tabs"><div class="code-tab-list"><span class="code-tab active">${esc(label)}</span></div>` +
+      `<button class="copy-btn" type="button" onclick="copyText(this, document.getElementById('${id}').textContent)">Copy</button></div>` +
+      `<pre class="code-body" id="${id}">${htmlCode}</pre></div>`
+    ) - 1;
+    return `\n\x00BLK${idx}\x00\n`;
   });
+
+  // Render GitHub-flavored Markdown tables
+  src = src.replace(/(^\|.+\|\n\|[-:| ]+\|\n(?:\|.+\|\n?)*)/gm, (tbl) => {
+    const lines = tbl.trim().split('\n').filter(Boolean);
+    const parseRow = l => l.replace(/^\||\|$/g, '').split('|').map(c => c.trim());
+    const headers = parseRow(lines[0]);
+    const rows = lines.slice(2).map(parseRow);
+    const fmt = s => esc(s).replace(/\\\|/g, '|').replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>').replace(/`([^`]+)`/g, '<code>$1</code>');
+    const idx = blocks.push(
+      `<div class="table-wrap" style="margin:14px 0"><table><thead><tr>${headers.map(h => `<th>${fmt(h)}</th>`).join('')}</tr></thead>` +
+      `<tbody>${rows.map(r => `<tr>${r.map(c => `<td>${fmt(c)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`
+    ) - 1;
+    return `\n\x00BLK${idx}\x00\n`;
+  });
+
   let html = esc(src)
-    .replace(/^### (.+)$/gm, '<h4 style="margin:18px 0 6px;font-size:14.5px">$1</h4>')
-    .replace(/^## (.+)$/gm, '<h3 style="margin:22px 0 8px;font-size:16.5px;border-bottom:1px solid var(--border);padding-bottom:6px">$1</h3>')
-    .replace(/^# (.+)$/gm, '<h2 style="margin:0 0 12px;font-size:20px">$1</h2>')
+    .replace(/^### (.+)$/gm, '<h4 style="margin:20px 0 6px;font-size:15px">$1</h4>')
+    .replace(/^## (.+)$/gm, '<h3 style="margin:26px 0 10px;font-size:17px;border-bottom:1px solid var(--border);padding-bottom:6px">$1</h3>')
+    .replace(/^# (.+)$/gm, '<h2 style="margin:0 0 12px;font-size:21px">$1</h2>')
     .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
     .replace(/`([^`]+)`/g, '<code>$1</code>')
-    .replace(/^- (.+)$/gm, '<li style="margin:4px 0">$1</li>')
-    .replace(/(<li[\s\S]*?<\/li>)/g, '<ul style="margin:8px 0 12px;padding-left:20px">$1</ul>')
-    .replace(/\n\n+/g, '</p><p style="margin:10px 0;color:var(--fg-muted);line-height:1.65">');
-  html = `<div style="padding:22px 24px;font-size:14px;line-height:1.65"><p style="margin:0 0 10px;color:var(--fg-muted)">${html}</p></div>`;
+    .replace(/^- (.+)$/gm, '<li style="margin:5px 0">$1</li>')
+    .replace(/^\d+\. (.+)$/gm, '<li style="margin:5px 0">$1</li>')
+    .replace(/(<li[\s\S]*?<\/li>)/g, '<ul style="margin:8px 0 14px;padding-left:20px">$1</ul>')
+    .replace(/\n\n+/g, '</p><p style="margin:10px 0;color:var(--fg-muted);line-height:1.7">');
+  html = `<div style="padding:24px 26px;font-size:14.5px;line-height:1.7"><p style="margin:0 0 10px;color:var(--fg-muted)">${html}</p></div>`;
   return html.replace(/\x00BLK(\d+)\x00/g, (_, i) => blocks[+i]);
 }
 

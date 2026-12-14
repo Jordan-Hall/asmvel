@@ -6,9 +6,9 @@
 .intel_syntax noprefix
 
 .section .rodata
-s_ver:      .asciz "Asmvel anvil 0.2.0 (windows-x86_64 pure assembly)\n"
+s_ver:      .asciz "Asmvel anvil 0.3.0 (windows-x86_64 pure assembly)\n"
 s_usage:
-    .ascii "\nAsmvel anvil v0.2.0 (pure Windows x86-64 assembly CLI)\n\n"
+    .ascii "\nAsmvel anvil v0.3.0 (pure Windows x86-64 assembly CLI)\n\n"
     .ascii "  version                       Show anvil version\n"
     .ascii "  target:list                   List cross-platform PAL & embedded targets\n"
     .ascii "  skill:list                    List built-in AI coding agent skills\n"

@@ -76,32 +76,61 @@ test_fn test_ct_memeq
 end_fn
 
 .section .rodata
-.balign 16
-gpu_va: .float 1.0, 2.0, 3.0, 4.0, 5.0
-gpu_vb: .float 10.0, 20.0, 30.0, 40.0, 50.0
+.balign 32
+gpu_va: .float 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 11.0, 12.0, 13.0
+gpu_vb: .float 10.0, 20.0, 30.0, 40.0, 50.0, 60.0, 70.0, 80.0, 90.0, 100.0, 110.0, 120.0, 130.0
 .text
 
-test_case "Unit/GPU", "GPU subsystem initializes cleanly and SSE2 SIMD vec_add & dot_f32 compute exact results", test_gpu_simd
+test_case "Unit/GPU", "GPU subsystem initializes cleanly and AVX2/SSE2 SIMD vec_add & dot_f32 compute exact results", test_gpu_simd
 test_fn test_gpu_simd
     call av_gpu_init
     call av_cpu_simd_caps
     and eax, 1                        # SSE2 bit must be set on x86-64
     assert_eq rax, 1, "x86-64 CPUID must report SSE2 support"
 
-    sub rsp, 32
+    sub rsp, 64
     mov rdi, rsp
     lea rsi, [rip + gpu_va]
     lea rdx, [rip + gpu_vb]
-    mov ecx, 5
+    mov ecx, 13                       # exercises 8-wide AVX2 + 4-wide SSE2 + 1 scalar tail
     call av_gpu_vec_add_f32
-    cvttss2si rax, dword ptr [rsp + 16]   # 5.0 + 50.0 = 55
-    add rsp, 32
-    assert_eq rax, 55, "SSE2 vec_add_f32[4] must equal 55"
+    cvttss2si rax, dword ptr [rsp + 48]   # 13.0 + 130.0 = 143
+    add rsp, 64
+    assert_eq rax, 143, "AVX2/SSE2 vec_add_f32[12] must equal 143"
 
     lea rdi, [rip + gpu_va]
     lea rsi, [rip + gpu_vb]
-    mov edx, 5
-    call av_gpu_dot_f32               # 10 + 40 + 90 + 160 + 250 = 550
+    mov edx, 13
+    call av_gpu_dot_f32               # 10*(1+4+9+...+169) = 10*819 = 8190
     cvttss2si rax, xmm0
-    assert_eq rax, 550, "SSE2 dot_f32 must equal 550"
+    assert_eq rax, 8190, "AVX2/SSE2 dot_f32 must equal 8190"
+end_fn
+
+test_case "Unit/GPU", "NVIDIA CUDA PTX 6.5 kernel executes on GPU when present (clean fallback otherwise)", test_gpu_cuda_ptx
+test_fn test_gpu_cuda_ptx
+    call av_gpu_init
+    cmp rax, 1                        # GPU_BACKEND_CUDA
+    jne 9f
+    sub rsp, 64
+    mov rdi, rsp
+    lea rsi, [rip + gpu_va]
+    lea rdx, [rip + gpu_vb]
+    mov ecx, 13
+    call av_gpu_cuda_vec_add_f32
+    mov r12, rax
+    cvttss2si r13, dword ptr [rsp + 48]   # 13.0 + 130.0 = 143
+    add rsp, 64
+    assert_eq r12, 0, "CUDA PTX kernel av_vec_add_f32 must succeed on NVIDIA GPU"
+    assert_eq r13, 143, "CUDA PTX GPU result[12] must equal 143"
+    jmp 10f
+9:  # On GPU-less CI runner, verify CUDA launch returns -1 cleanly without crashing
+    sub rsp, 64
+    mov rdi, rsp
+    lea rsi, [rip + gpu_va]
+    lea rdx, [rip + gpu_vb]
+    mov ecx, 4
+    call av_gpu_cuda_vec_add_f32
+    add rsp, 64
+    assert_eq rax, -1, "CUDA PTX launch should return -1 when no NVIDIA GPU is attached"
+10:
 end_fn

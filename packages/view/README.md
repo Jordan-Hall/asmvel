@@ -1,6 +1,6 @@
 # `asmvel/view`
 
-**Asmvel Templates** — expressive HTML template engine with layouts (`@extends`, `@section`, `@yield`, `@include`), control flow (`@if`, `@elseif`, `@else`, `@unless`, `@isset`, `@empty`, `@foreach`, `@forelse`), auth/gate directives (`@auth`, `@guest`, `@can`, `@cannot`), CSRF/method helpers (`@csrf`, `@method`), expression evaluator (`??`, `?:`, ternary, `.`, arithmetic), and a **native x86-64 AOT compiler** (`anvil view:cache`).
+HTML templates with layouts, partials, loops, conditionals, automatic XSS escaping, and an ahead-of-time (`anvil view:cache`) compiler that turns templates directly into native machine code.
 
 ## Install
 
@@ -8,11 +8,49 @@
 anvil package:add view
 ```
 
-## Ahead-of-Time (AOT) Compilation
+## Quick Start: Create & Render a Template
 
-`anvil view:cache` compiles all `resources/views/**/*.html` files directly into x86-64 machine code (`storage/framework/views/compiled_views.s`) with zero runtime template parsing overhead:
+1. Create `resources/views/layouts/app.av.html`:
+
+```html
+<!doctype html>
+<html lang="{{ $app.locale }}">
+<head><title>@yield('title', 'Asmvel')</title></head>
+<body>
+    <main>@yield('content')</main>
+</body>
+</html>
+```
+
+2. Create `resources/views/welcome.av.html`:
+
+```html
+@extends('layouts.app')
+@section('title', 'Home')
+
+@section('content')
+    <h1>Hello, {{ $name ?? 'World' }}!</h1>
+
+    @if($logged_in)
+        <p>Welcome back.</p>
+    @else
+        <a href="/login">Sign in</a>
+    @endif
+@endsection
+```
+
+3. Render it from a controller:
+
+```asm
+controller_fn HomeController_index
+    view_var "name", "Jordan"
+    render "welcome"
+end_fn
+```
+
+## Compile Templates for Production
 
 ```bash
-anvil view:cache   # compile templates to native x86-64 code
-anvil view:clear   # remove compiled templates
+anvil view:cache     # compiles templates to native x86-64 machine code
+anvil view:clear     # removes compiled cache (switches back to hot reload)
 ```

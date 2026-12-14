@@ -163,3 +163,27 @@ av_pal_poll_wait:
     call WSAPoll
     add rsp, 40
     ret
+
+# av_pal_gpu_probe() -> eax: 1=NVIDIA CUDA (nvcuda.dll), 6=DirectX 12/DirectML (d3d12.dll), 0=CPU SIMD
+.globl av_pal_gpu_probe
+av_pal_gpu_probe:
+    sub rsp, 40
+    lea rcx, [rip + s_nvcuda_dll]
+    call LoadLibraryA
+    test rax, rax
+    jnz 1f
+    lea rcx, [rip + s_d3d12_dll]
+    call LoadLibraryA
+    test rax, rax
+    jnz 2f
+    xor eax, eax
+    jmp 9f
+1:  mov eax, 1
+    jmp 9f
+2:  mov eax, 6
+9:  add rsp, 40
+    ret
+
+.section .rdata,"dr"
+s_nvcuda_dll: .asciz "nvcuda.dll"
+s_d3d12_dll:  .asciz "d3d12.dll"

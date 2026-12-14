@@ -1,9 +1,9 @@
 {
   "name": "console",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "category": "Core & PAL",
   "description": "Application binary entry point and built-in Anvil console commands",
-  "readme": "# `asmvel/console`\n\nApplication binary `main` entry point and linker-section CLI dispatcher (`command \"<name>\", <handler>, \"<description>\"`), plus built-in maintenance (`down`/`up`), `about`, `route:list`, `env`, and `inspire` commands.\n\n## Install\n\n```bash\nanvil package:add console\n```\n\n## Registering Custom Commands\n\n```asm\n.include \"asmvel.inc\"\n\ncommand \"hello:world\", cmd_hello, \"Print a greeting\"\n\naction_fn cmd_hello\n    cstr rdi, \"Hello from Asmvel!\\n\"\n    call av_print_cstr\n    xor eax, eax\nend_fn\n```\n",
+  "readme": "# `asmvel/console`\n\nBuild your own custom CLI commands inside your app binary — automatically registered and discoverable via `anvil list`.\n\n## Install\n\nIncluded automatically in every Asmvel project:\n\n```bash\nanvil package:add console\n```\n\n## Quick Start: Create a Custom CLI Command\n\nGenerate a command file with `anvil make:command CleanupLogs` or write `app/Console/Commands/CleanupLogs.s`:\n\n```asm\n.include \"asmvel.inc\"\n\ncommand \"logs:clean\", cmd_logs_clean, \"Delete old log files [--dry-run]\"\n\naction_fn cmd_logs_clean\n    cstr rdi, \"--dry-run\"\n    call av_has_flag\n    test eax, eax\n    jnz .Ldry\n\n    cstr rdi, \"Cleaned old log files.\\n\"\n    call av_print_cstr\n    xor eax, eax\n    jmp .Ldone\n.Ldry:\n    cstr rdi, \"[dry-run] Would clean old log files.\\n\"\n    call av_print_cstr\n    xor eax, eax\n.Ldone:\nend_fn\n```\n\nRun it from your terminal:\n\n```bash\nanvil logs:clean --dry-run\n```\n\n## Built-In Commands Included\n\n`anvil about`, `anvil route:list`, `anvil down`, `anvil up`, `anvil list`.\n",
   "depends": ["core", "http", "database", "crypto"],
   "libs": [],
   "files": ["commands.s", "main.s"],

@@ -418,6 +418,34 @@ afn cmd_make, 2048
     call write_new_file
     aret
 .Lmk_seeder:
+    mov rdi, rbx
+    lit rsi, "test"
+    call strcmp@PLT
+    test eax, eax
+    jnz .Lmk_seed_do
+    lea rdi, [rsp]
+    mov esi, 512
+    lit rdx, "tests/Feature/%s.s"
+    mov rcx, r12
+    xor eax, eax
+    call snprintf@PLT
+    lea rdi, [rsp + 512]
+    mov esi, 1500
+    lit rdx, "# tests/Feature/%s.s\n.include \"asmvel.inc\"\n\ntest_case \"Feature/%s\", \"GET /up returns 200 OK\", test_%s\ntest_fn test_%s\n    test_get \"/up\"\n    assert_status 200\nend_fn\n"
+    mov rcx, r12
+    lea r8, [rip + sc_base]
+    lea r9, [rip + sc_uri]
+    sub rsp, 16
+    lea rax, [rip + sc_uri]
+    mov [rsp], rax
+    xor eax, eax
+    call snprintf@PLT
+    add rsp, 16
+    lea rdi, [rsp]
+    lea rsi, [rsp + 512]
+    call write_new_file
+    aret
+.Lmk_seed_do:
     lea rdi, [rsp]
     mov esi, 512
     lit rdx, "database/seeders/%s.sql"

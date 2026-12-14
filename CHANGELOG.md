@@ -2,6 +2,25 @@
 
 All notable changes to **Asmvel** are documented in this file using [Conventional Commits v1.0.0](https://www.conventionalcommits.org/en/v1.0.0/) and [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [0.3.0] - 2026-12-14
+
+### Added
+- **Live NVIDIA CUDA PTX 6.5 GPU Execution & 256-Bit AVX2 SIMD (`packages/gpu`):**
+  - Embedded PTX 6.5 kernel `av_vec_add_f32` (`av_gpu_cuda_vec_add_f32`) allocating VRAM via `cuMemAlloc_v2`, copying HtoD/DtoH, executing on physical NVIDIA GPUs (verified live on NVIDIA RTX 2000 Ada), and cleanly freeing VRAM.
+  - Added 256-bit **AVX2** (`vmovups`/`vaddps`/`vmulps`/`vzeroupper`) auto-dispatch guarded by CPUID + OSXSAVE + `xgetbv` in `av_gpu_vec_add_f32` and `av_gpu_dot_f32`, plus live `CUDA PTX Test: PASS` in `anvil gpu:info`.
+  - Added Apple Metal GPU probe (`_av_pal_gpu_probe`) on `macos-arm64` and NVIDIA CUDA / DirectX 12 probe (`av_pal_gpu_probe`) on `windows-x86_64`.
+- **All-CPU Pure-Assembly PAL & HTTP/1.1 Keep-Alive Runtimes (10 CPU/OS Targets):**
+  - Added pure-assembly PALs and HTTP/1.1 Keep-Alive runtimes for **ARMv7 32-bit (`linux-armhf`)**, **IBM POWER (`linux-ppc64le`)**, and **IBM zSystems mainframe (`linux-s390x`)**, all compiled and live-tested under QEMU in CI.
+  - Upgraded `linux-aarch64`, `linux-riscv64`, `macos-arm64`, `macos-x86_64`, and `windows-x86_64` runtimes with HTTP/1.1 persistent Keep-Alive loops, `GET /metrics`, `POST /api/echo`, and `OPTIONS` CORS preflight.
+- **Cargo-Style Lockfile (`anvil.lock`) & Testing Ergonomics (`packages/testing`):**
+  - Added `anvil package:lock` generating deterministic `anvil.lock` pinning git HEAD commit SHA and resolved package sources.
+  - Added `anvil make:test <Name>` scaffold generator and `test_put_json`, `test_patch_json`, `test_delete_json`, `assert_json_has` macros.
+- **Expanded Official Standards Conformance Suite (`tests/specs/`, 60/60 passing):**
+  - Expanded `tests/specs/vectors/rfc8259_json.txt` to 48 official NST JSONTestSuite accept/reject vectors plus live RFC 9110/9112 Keep-Alive & HEAD, RFC 9113 HTTP/2 `h2c` + HPACK, RFC 9457 Problem Details, and Inertia.js v2 wire checks.
+- **Developer-Friendly Docs & Hosted Package Registry:**
+  - Rewrote all 22 `packages/*/README.md` files and all 22 dedicated package guides in `docs/docs/pkg-guides.js` around plain-English explanations and real, copy-pasteable DSL examples.
+  - Upgraded `/packages/` Markdown renderer with GFM tables, syntax-highlighted code blocks, Copy buttons, and direct links to full package guides.
+
 ## [0.2.0] - 2026-12-13
 
 ### Added

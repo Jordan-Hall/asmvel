@@ -1,9 +1,9 @@
 {
   "name": "redis",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "category": "Data & Storage",
   "description": "Pure-assembly Redis RESP2 client",
-  "readme": "# `asmvel/redis`\n\nZero-dependency pure-assembly **Redis RESP2** client over TCP supporting `AUTH`, `SELECT`, `GET`, `SET` (with `EX`/`NX`), `DEL`, `INCR`, `EXPIRE`, `LPUSH`, `RPOP`, `PING`, and pipelined commands for sessions, caching, rate limiting, and queues.\n\n## Install\n\n```bash\nanvil package:add redis\n```\n\n## Configuration\n\n```env\nREDIS_HOST=127.0.0.1\nREDIS_PORT=6379\nREDIS_PASSWORD=\nREDIS_DB=0\n```\n\n## Key Symbols\n\n- `av_redis_get(key_p, key_l)` -> `(val_p, val_l)`\n- `av_redis_set(key_p, key_l, val_p, val_l, ttl_sec)`\n- `av_redis_del(key_p, key_l)` / `av_redis_incr(key_p, key_l, ttl_sec)`\n- `av_redis_lpush(list_p, list_l, val_p, val_l)` / `av_redis_rpop(list_p, list_l)`\n",
+  "readme": "# `asmvel/redis`\n\nFast native Redis client speaking RESP2 over TCP — powers distributed caching (`CACHE_STORE=redis`), sessions (`SESSION_DRIVER=redis`), and background queues (`QUEUE_CONNECTION=redis`).\n\n## Install\n\n```bash\nanvil package:add redis\n```\n\n## Quick Start: Get & Set Keys in Redis\n\n```asm\n.include \"asmvel.inc\"\n\naction_fn update_online_banner\n    # SET \"site:banner\" \"Live now!\" EX 300\n    strlit rdi, rsi, \"site:banner\"\n    strlit rdx, rcx, \"Live now!\"\n    mov r8d, 300                     # expire after 300 seconds\n    call av_redis_setex\n\n    # GET \"site:banner\" -> rax = ptr (or 0 if missing), rdx = len\n    strlit rdi, rsi, \"site:banner\"\n    call av_redis_get\nend_fn\n```\n\n## Configuration (`.env`)\n\n```env\nREDIS_HOST=127.0.0.1\nREDIS_PORT=6379\nREDIS_PASSWORD=\n\n# Optional: switch cache, sessions, or queues to Redis with zero code changes:\nCACHE_STORE=redis\nSESSION_DRIVER=redis\nQUEUE_CONNECTION=redis\n```\n",
   "depends": ["core"],
   "libs": [],
   "files": ["redis.s"],

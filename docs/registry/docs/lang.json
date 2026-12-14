@@ -1,9 +1,9 @@
 {
   "name": "lang",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "category": "Auth & Views",
   "description": "JSON & nested namespace localization (__(), locale middleware)",
-  "readme": "# `asmvel/lang`\n\nLightweight JSON localization (`lang/<locale>.json`) with placeholder interpolation (`:seconds`, `:attribute`), nested namespace keys, session locale persistence, and automatic `?lang=<code>` / `Accept-Language` middleware.\n\n## Install\n\n```bash\nanvil package:add lang\n```\n\n## Configuration & Usage\n\n```env\nAPP_LOCALE=en\nAPP_FALLBACK_LOCALE=en\nAPP_LOCALES=en,es\n```\n\nIn templates: `@lang('auth.failed')` or `{{ __('welcome') }}`. In assembly: `av_trans(key_p, key_l)`.\n",
+  "readme": "# `asmvel/lang`\n\nTranslate your app into multiple languages using simple JSON dictionary files (`lang/es.json`, `lang/fr.json`, etc.) with automatic browser locale detection and URL switching.\n\n## Install\n\n```bash\nanvil package:add lang\n```\n\n## Quick Start: Add a Translation File\n\n1. Create `lang/es.json`:\n\n```json\n{\n  \"Welcome back\": \"Bienvenido de nuevo\",\n  \"Signed out.\": \"Sesión cerrada.\"\n}\n```\n\n2. Use `__('...')` in your HTML templates:\n\n```html\n<html lang=\"{{ $app.locale }}\">\n<body>\n    <h1>{{ __('Welcome back') }}</h1>\n    <a href=\"?lang=en\">English</a> | <a href=\"?lang=es\">Español</a>\n</body>\n</html>\n```\n\n3. Or translate strings inside a controller:\n\n```asm\ncstr rdi, \"Signed out.\"\ncall av_trans                        # rax = translated ptr, rdx = len\n```\n\n## Configuration (`.env`)\n\n```env\nAPP_LOCALE=en\nAPP_FALLBACK_LOCALE=en\n```\n",
   "depends": ["core", "auth"],
   "libs": [],
   "files": ["lang.s"],

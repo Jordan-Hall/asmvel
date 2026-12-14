@@ -138,7 +138,7 @@
     <a class="brand" href="../">
       <span class="brand-mark"><svg width="14" height="14" viewBox="0 0 16 16" fill="none"><path d="M2 5h12l-2 4H6l-1.5 3H13v2H3v-2l1.5-3L2 5z" fill="currentColor"/></svg></span>
       <span>Asmvel</span>
-      <span class="brand-ver">v0.2.0</span>
+      <span class="brand-ver">v0.3.0</span>
     </a>
     <nav class="topnav">
       <a href="../">Overview</a>
@@ -187,7 +187,7 @@
 
 <footer>
   <div class="footer-bottom" style="margin-top:0;padding-top:0;border-top:0">
-    <span><strong>Asmvel v0.2.0</strong> &middot; Complete 14-Chapter Documentation</span>
+    <span><strong>Asmvel v0.3.0</strong> &middot; Complete 37-Page Developer Guides &amp; Package Docs</span>
     <span style="display:flex;gap:16px"><a href="../">Overview</a><a href="../benchmarks/">Benchmarks</a><a href="../packages/">Packages</a><a href="../skills/">AI &amp; Skills</a></span>
   </div>
 </footer>
@@ -276,8 +276,8 @@ function loadChapter(rawSlug) {
           <tr><th>Shared Libraries</th><td>${libs}</td></tr>
           <tr><th>Full docs.rs View</th><td><a href="../packages/#pkg=${d.name}" style="color:var(--red);font-weight:600">Open interactive symbol explorer &amp; README &rarr;</a></td></tr>
         </tbody></table></div>
-        ${symsHtml ? `<h2 id="pkg-symbols">Exported Assembly Symbols (${d.symbols.length})</h2><div class="table-wrap"><table><thead><tr><th>Symbol</th><th>Documentation</th><th>Source</th></tr></thead><tbody>${symsHtml}</tbody></table></div>` : ''}
-        ${macsHtml ? `<h2 id="pkg-macros">DSL Macros (${d.macros.length})</h2><div class="table-wrap"><table><thead><tr><th>Macro</th><th>Documentation</th><th>Line</th></tr></thead><tbody>${macsHtml}</tbody></table></div>` : ''}`;
+        ${macsHtml ? `<h2 id="pkg-macros">DSL Macros (${d.macros.length})</h2><div class="table-wrap"><table><thead><tr><th>Macro</th><th>What it does</th><th>Source</th></tr></thead><tbody>${macsHtml}</tbody></table></div>` : ''}
+        ${symsHtml ? `<details style="margin-top:20px;border:1px solid var(--border);border-radius:6px;padding:12px 16px"><summary style="cursor:pointer;font-weight:600;font-size:14px">Advanced: View all ${d.symbols.length} low-level assembly symbols</summary><div class="table-wrap" style="margin-top:12px"><table><thead><tr><th>Symbol</th><th>Description</th><th>Source</th></tr></thead><tbody>${symsHtml}</tbody></table></div></details>` : ''}`;
       rebuildToc();
     }).catch(() => {});
   }

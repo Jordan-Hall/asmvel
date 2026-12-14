@@ -1,6 +1,6 @@
 # `asmvel/redis`
 
-Zero-dependency pure-assembly **Redis RESP2** client over TCP supporting `AUTH`, `SELECT`, `GET`, `SET` (with `EX`/`NX`), `DEL`, `INCR`, `EXPIRE`, `LPUSH`, `RPOP`, `PING`, and pipelined commands for sessions, caching, rate limiting, and queues.
+Fast native Redis client speaking RESP2 over TCP — powers distributed caching (`CACHE_STORE=redis`), sessions (`SESSION_DRIVER=redis`), and background queues (`QUEUE_CONNECTION=redis`).
 
 ## Install
 
@@ -8,18 +8,33 @@ Zero-dependency pure-assembly **Redis RESP2** client over TCP supporting `AUTH`,
 anvil package:add redis
 ```
 
-## Configuration
+## Quick Start: Get & Set Keys in Redis
+
+```asm
+.include "asmvel.inc"
+
+action_fn update_online_banner
+    # SET "site:banner" "Live now!" EX 300
+    strlit rdi, rsi, "site:banner"
+    strlit rdx, rcx, "Live now!"
+    mov r8d, 300                     # expire after 300 seconds
+    call av_redis_setex
+
+    # GET "site:banner" -> rax = ptr (or 0 if missing), rdx = len
+    strlit rdi, rsi, "site:banner"
+    call av_redis_get
+end_fn
+```
+
+## Configuration (`.env`)
 
 ```env
 REDIS_HOST=127.0.0.1
 REDIS_PORT=6379
 REDIS_PASSWORD=
-REDIS_DB=0
+
+# Optional: switch cache, sessions, or queues to Redis with zero code changes:
+CACHE_STORE=redis
+SESSION_DRIVER=redis
+QUEUE_CONNECTION=redis
 ```
-
-## Key Symbols
-
-- `av_redis_get(key_p, key_l)` -> `(val_p, val_l)`
-- `av_redis_set(key_p, key_l, val_p, val_l, ttl_sec)`
-- `av_redis_del(key_p, key_l)` / `av_redis_incr(key_p, key_l, ttl_sec)`
-- `av_redis_lpush(list_p, list_l, val_p, val_l)` / `av_redis_rpop(list_p, list_l)`

@@ -1,13 +1,13 @@
-// Complete 14-chapter Asmvel v0.1.0 Documentation (Laravel.com / Bun.sh gold-standard structure)
+// Complete Asmvel v0.3.0 Developer Documentation
 window.ASMVEL_DOCS = [
   {
     group: 'Getting Started',
     slug: 'installation',
     title: 'Installation & Quickstart',
-    lead: 'Install the pure-assembly anvil CLI on Linux, macOS, Windows, or Embedded with zero C or Python dependencies, and ship your first 109 KiB HTTP/3 service in under a minute.',
+    lead: 'Install anvil in one command and build your first fast, tiny JSON API in 60 seconds — no C compiler tricks or manual memory management.',
     html: `
-      <h2 id="one-line-install">One-Line Installer</h2>
-      <p>Every platform ships its own prebuilt, <strong>100% pure-assembly <code>anvil</code> binary</strong> (no C shim, no Python interpreter, no Git clone required):</p>
+      <h2 id="one-line-install">1. Install anvil</h2>
+      <p>Pick your OS — each installer downloads a standalone native <code>anvil</code> binary:</p>
       <div class="code-window">
         <div class="code-tabs"><div class="code-tab-list"><button class="code-tab active" type="button">Shell / PowerShell</button></div></div>
         <pre class="code-body"># Linux (x86-64, ARM64, RISC-V 64) &amp; macOS (Apple Silicon, Intel):
@@ -16,39 +16,12 @@ $ curl -fsSL https://jordan-hall.github.io/asmvel/install.sh | sh
 # Windows x86-64 (PowerShell):
 $ irm https://jordan-hall.github.io/asmvel/install.ps1 | iex
 
-# Embedded / Freestanding (&lt;64 KiB static SRAM profile):
+# Embedded / Bare-metal (&lt;64 KiB SRAM):
 $ curl -fsSL https://jordan-hall.github.io/asmvel/install.sh | sh -s -- --target=embedded</pre>
       </div>
 
-      <h2 id="requirements">System Requirements</h2>
-      <div class="table-wrap">
-        <table>
-          <thead><tr><th>Host / Target</th><th>Build Tools</th><th>Optional Runtime Shared Libs</th></tr></thead>
-          <tbody>
-            <tr><td><strong>Linux x86-64</strong></td><td>GNU <code>as</code>, <code>gcc</code> (linker only), <code>make</code></td><td><code>libsqlite3</code>, <code>libssl</code>/<code>libcrypto</code> (OpenSSL 3.5+ for TLS 1.3 &amp; HTTP/3), <code>libz</code>, <code>libzstd</code>, <code>libbrotlienc</code></td></tr>
-            <tr><td><strong>Linux ARM64 / RISC-V 64</strong></td><td><code>aarch64-linux-gnu-*</code> / <code>riscv64-linux-gnu-*</code></td><td>None for pure-assembly HTTP runtime &amp; <code>anvil</code></td></tr>
-            <tr><td><strong>macOS ARM64 / Intel</strong></td><td>Xcode Command Line Tools (<code>clang</code>)</td><td><code>libSystem</code> (built into macOS)</td></tr>
-            <tr><td><strong>Windows x86-64</strong></td><td>MinGW-w64 (<code>gcc</code>/<code>as</code>)</td><td><code>ws2_32</code>, <code>bcrypt</code> (built into Windows)</td></tr>
-            <tr><td><strong>Embedded / RTOS</strong></td><td>GNU <code>as</code> with <code>--defsym AV_EMBEDDED=1</code></td><td>Zero libc, zero syscalls, zero heap (&lt;64 KiB static SRAM)</td></tr>
-          </tbody>
-        </table>
-      </div>
-
-      <h2 id="first-app">Your First Application</h2>
-      <div class="code-window">
-        <div class="code-tabs"><div class="code-tab-list"><button class="code-tab active" type="button">Quickstart</button></div></div>
-        <pre class="code-body">$ git clone https://github.com/Jordan-Hall/asmvel.git &amp;&amp; cd asmvel
-$ make                          # builds 47 KiB anvil CLI + full demo app
-$ cd examples/demo &amp;&amp; cp .env.example .env
-$ ../../anvil key:generate      # generates 32-byte AES-256 APP_KEY
-$ ../../anvil view:cache        # compiles templates AOT to x86-64 machine code
-$ ../../anvil migrate --seed    # initializes database and demo user
-$ ../../anvil serve             # HTTP/1.1 + HTTP/2 (h2c) on http://127.0.0.1:8000
-$ ../../anvil serve:tls         # TLS 1.3 PQ + HTTP/2 (h2) + HTTP/3 (QUIC) on :8443</pre>
-      </div>
-
-      <h2 id="minimal-app">Minimal Standalone App</h2>
-      <p>Because Asmvel is split into 20 opt-in packages, a minimal JSON API only links <code>pal</code>, <code>core</code>, <code>http</code>, and <code>console</code>—producing a binary under <strong>95 KiB</strong>:</p>
+      <h2 id="minimal-app">2. Write a Hello World JSON API</h2>
+      <p>Every Asmvel project only needs two files: <code>asmvel.packages</code> (which packages you want) and a route file under <code>routes/</code>:</p>
       <div class="code-window">
         <div class="code-tabs"><div class="code-tab-list"><button class="code-tab active" type="button">asmvel.packages &amp; routes/web.s</button></div></div>
         <pre class="code-body"># asmvel.packages
@@ -61,9 +34,10 @@ packages = pal core http console
 route "GET", "/hello/{name}", HelloController_show, "hello"
 
 controller_fn HelloController_show
-    param "name"
-    mov   r12, rax
-    mov   r13, rdx
+    param "name"                     # rax = pointer, rdx = length
+    mov r12, rax
+    mov r13, rdx
+
     respond_json
     json_obj
         json_field_lit "framework", "Asmvel"
@@ -71,9 +45,30 @@ controller_fn HelloController_show
     json_end
 end_fn</pre>
       </div>
+      <div class="code-window">
+        <div class="code-tabs"><div class="code-tab-list"><button class="code-tab active" type="button">Run &amp; Test It</button></div></div>
+        <pre class="code-body">$ anvil package:sync                 # downloads framework packages
+$ anvil serve                        # builds &amp; starts http://127.0.0.1:8000
+$ curl http://127.0.0.1:8000/hello/Jordan
+{"framework":"Asmvel","hello":"Jordan"}</pre>
+      </div>
+
+      <h2 id="first-app">3. Explore the Full Demo App</h2>
+      <p>Want to see authentication, database migrations, S3 file uploads, Inertia SPAs, GPU acceleration, and unit tests wired together?</p>
+      <div class="code-window">
+        <div class="code-tabs"><div class="code-tab-list"><button class="code-tab active" type="button">Clone &amp; Run Demo</button></div></div>
+        <pre class="code-body">$ git clone https://github.com/Jordan-Hall/asmvel.git &amp;&amp; cd asmvel
+$ make                               # builds 51 KiB anvil CLI + full demo app
+$ cd examples/demo &amp;&amp; cp .env.example .env
+$ ../../anvil key:generate           # creates APP_KEY in .env
+$ ../../anvil migrate --seed         # creates SQLite tables &amp; demo user
+$ ../../anvil test:unit              # runs native pure-assembly tests
+$ ../../anvil serve                  # starts http://127.0.0.1:8000</pre>
+      </div>
+
       <div class="callout tip">
-        <div class="callout-title">Tip &mdash; No Framework Clone Needed</div>
-        In a standalone app directory, run <code>anvil package:sync</code> to fetch only the framework packages into <code>.asmvel/framework/</code> via Git.
+        <div class="callout-title">New to Assembly?</div>
+        Start with our <a href="../learn/" style="color:var(--red);font-weight:600">interactive 10-lesson Assembly &amp; Asmvel Course</a> — it teaches registers, strings, routes, and databases step by step with a live CPU simulator.
       </div>
     `
   },
