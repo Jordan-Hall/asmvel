@@ -77,3 +77,80 @@ test_fn test_pkg_surreal_graph_vector
     call av_surreal_use_conn
     assert_eq rax, -1, "unknown SurrealDB connection must return -1"
 end_fn
+
+test_case "Package/Surreal", "SurrealDB v3/v4 CBOR v2 codec, strict v4 Tags (8/12/14 vs 0/9/13), GraphQL & DEFINE API", test_pkg_surreal_v3_v4
+test_fn test_pkg_surreal_v3_v4
+    # 1) Protocol version negotiation (v2 / v3 / v4)
+    surreal_protocol 4
+    assert_eq rax, 0, "surreal_protocol 4 must succeed"
+    call av_surreal_protocol_version
+    assert_eq rax, 4, "active SurrealDB protocol must be v4"
+
+    # 2) SurrealDB v4 CBOR v2 Datetime (Tag 12 = 0xCC) & strict tag validation
+    sub rsp, 128
+    mov rdi, rsp
+    mov rsi, 1797200000
+    mov edx, 500000000
+    call av_cbor2_write_datetime_v4
+    assert_true rax, "av_cbor2_write_datetime_v4 must emit non-empty CBOR v2 bytes"
+    movzx ecx, byte ptr [rsp]
+    assert_eq rcx, 0xCC, "SurrealDB v4 Datetime must start with CBOR Tag 12 (0xCC)"
+    mov rdi, rsp
+    mov rsi, rax
+    call av_cbor2_validate_v4_tags
+    assert_eq rax, 1, "SurrealDB v4 Tag 12 datetime must pass strict v4 tag validator"
+
+    # 3) SurrealDB v4 CBOR v2 Duration (Tag 14 = 0xCE)
+    mov rdi, rsp
+    mov rsi, 3600
+    xor edx, edx
+    call av_cbor2_write_duration_v4
+    movzx ecx, byte ptr [rsp]
+    assert_eq rcx, 0xCE, "SurrealDB v4 Duration must start with CBOR Tag 14 (0xCE)"
+    mov rdi, rsp
+    mov rsi, rax
+    call av_cbor2_validate_v4_tags
+    assert_eq rax, 1, "SurrealDB v4 Tag 14 duration must pass strict v4 tag validator"
+
+    # 4) Reject deprecated v2/v3 CBOR Tags 0 (0xC0), 9 (0xC9), 13 (0xCD) in v4!
+    mov byte ptr [rsp], 0xC0          # deprecated Tag 0
+    mov rdi, rsp
+    mov esi, 1
+    call av_cbor2_validate_v4_tags
+    assert_eq rax, 0, "SurrealDB v4 validator must REJECT deprecated Tag 0"
+    mov byte ptr [rsp], 0xCD          # deprecated Tag 13
+    mov rdi, rsp
+    mov esi, 1
+    call av_cbor2_validate_v4_tags
+    assert_eq rax, 0, "SurrealDB v4 validator must REJECT deprecated Tag 13"
+
+    # 5) RecordId Tag 8 (0xC8) & CBOR v2 binary RPC envelope
+    mov rdi, rsp
+    cstr rsi, "person"
+    cstr rdx, "alice"
+    call av_cbor2_write_thing_v4
+    movzx ecx, byte ptr [rsp]
+    assert_eq rcx, 0xC8, "SurrealDB RecordId must start with CBOR Tag 8 (0xC8)"
+
+    mov rdi, rsp
+    mov esi, 1
+    cstr rdx, "begin"
+    call av_cbor2_build_rpc
+    movzx ecx, byte ptr [rsp]
+    assert_eq rcx, 0xA2, "CBOR v2 RPC envelope must be a 2-key map (0xA2)"
+    add rsp, 128
+
+    # 6) SurrealDB v3/v4 GraphQL payload & DEFINE API route builder
+    cstr rdi, "{ posts { id title } }"
+    cstr rsi, "{\"limit\":10}"
+    call av_surreal_graphql_body
+    mov r12, rax
+    mov r13, rdx
+    assert_contains r12, r13, "\"query\":\"{ posts { id title } }\"", "GraphQL body must contain query"
+    assert_contains r12, r13, "\"variables\":{\"limit\":10}", "GraphQL body must contain variables"
+
+    surreal_use "acme", "prod"
+    cstr rdi, "/v1/orders"
+    call av_surreal_api_path
+    assert_str_eq rax, rdx, "/api/acme/prod/v1/orders", "DEFINE API path must resolve /api/<ns>/<db>/<endpoint>"
+end_fn

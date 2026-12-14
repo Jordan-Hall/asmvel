@@ -299,7 +299,68 @@
     window.enhanceCodeWindows(document);
     setupCmdK();
     setupMobileNav();
+    initGlobalBenchHydration();
   });
+
+  function computeBenchTokens(j) {
+    const rows = Array.isArray(j.chirper_local) ? j.chirper_local : [];
+    const edge = rows.find(x => x.id === 'asmvel-edge') || rows[0] || {};
+    const nat = rows.find(x => x.id === 'asmvel-native') || {};
+    const rust = rows.find(x => x.id === 'laravel-rust') || {};
+    const go = rows.find(x => x.id === 'laravel-go') || {};
+    const arena = j.http_arena || {};
+    const base11 = (arena.profiles || []).find(p => p.name === 'baseline11') || {};
+    const real = j.realistic || {};
+    const binKib = edge.binary_mib ? Math.round(edge.binary_mib * 1024) : 109;
+    const rustRatio = (rust.binary_mib && edge.binary_mib) ? Math.round(rust.binary_mib / edge.binary_mib) : 295;
+    const vsRust = (edge.peak_rps && rust.peak_rps) ? (edge.peak_rps / rust.peak_rps).toFixed(2) : '2.25';
+    const vsGo = (edge.peak_rps && go.peak_rps) ? (edge.peak_rps / go.peak_rps).toFixed(2) : '4.08';
+    return {
+      'version': j.version || 'v0.6.0',
+      'source': j.source || '',
+      'host-cpu': (j.environment && j.environment.host_cpu) || '',
+      'updated-at': j.updated_at || '',
+      'chirper-edge-rps': edge.peak_rps ? `${edge.peak_rps.toLocaleString('en-US')} RPS` : '8,328.8 RPS',
+      'chirper-edge-rps-num': edge.peak_rps ? edge.peak_rps.toLocaleString('en-US') : '8,328.8',
+      'chirper-native-rps': nat.peak_rps ? `${nat.peak_rps.toLocaleString('en-US')}+ RPS` : '5,016.6+ RPS',
+      'chirper-bin-kib': `${binKib} KiB`,
+      'chirper-bin-exec': `${binKib} KiB native executable`,
+      'chirper-bin-sub': `${rustRatio}× smaller than Rust release builds; ${edge.peak_ram_mib || 16.8} MiB peak RAM.`,
+      'chirper-bin-label': `Chirper binary (${rustRatio}× smaller than Rust)`,
+      'chirper-build-s': edge.build_s ? `${Number(edge.build_s).toFixed(2)} s` : '0.10 s',
+      'chirper-vs-rust': `${vsRust}×`,
+      'chirper-vs-go': `${vsGo}×`,
+      'arena-baseline-rps': base11.rps ? `${Math.round(base11.rps).toLocaleString('en-US')} RPS` : '78,415 RPS',
+      'arena-baseline-ram': base11.ram_mib ? `HttpArena baseline11 (${base11.ram_mib} MiB RAM)` : 'HttpArena baseline11 (4.86 MiB RAM)',
+      'grpc-rps': real.grpc_rps ? `${Math.round(real.grpc_rps).toLocaleString('en-US')} RPS` : '7,824 RPS',
+      'provenance': `${j.source || 'CI Benchmark'} · ${j.version || ''} · ${(j.environment && j.environment.host_cpu) || ''} · updated ${(j.updated_at || '').replace('T', ' ').replace('Z', ' UTC')}`
+    };
+  }
+
+  window.applyBenchElements = function (root, data) {
+    if (!data) return;
+    const tokens = computeBenchTokens(data);
+    (root || document).querySelectorAll('[data-bench]').forEach(el => {
+      const key = el.getAttribute('data-bench');
+      if (Object.prototype.hasOwnProperty.call(tokens, key) && tokens[key]) {
+        el.textContent = tokens[key];
+      }
+    });
+  };
+
+  function initGlobalBenchHydration() {
+    const base = rootPrefix();
+    window.ASMVEL_BENCH_PROMISE = fetch(`${base}benchmarks/results.json`)
+      .then(r => r.ok ? r.json() : null)
+      .then(data => {
+        if (data) {
+          window.ASMVEL_BENCH_DATA = data;
+          window.applyBenchElements(document, data);
+        }
+        return data;
+      })
+      .catch(() => null);
+  }
 
   window.copyText = function (el, txt) {
     navigator.clipboard?.writeText(txt);

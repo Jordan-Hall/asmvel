@@ -1338,6 +1338,43 @@
     call av_surreal_use_conn
 .endm
 
+# SurrealDB v3 & v4 Protocol, CBOR v2, GraphQL, DEFINE API & Client Transactions
+.macro surreal_protocol ver
+    mov edi, \ver
+    call av_surreal_set_protocol
+.endm
+
+.macro surreal_ready
+    call av_surreal_ready
+.endm
+
+.macro surreal_graphql query, vars=""
+    cstr rdi, "\query"
+    cstr rsi, "\vars"
+    call av_surreal_graphql
+.endm
+
+.macro surreal_api method, endpoint, body=""
+    cstr rdi, "\method"
+    cstr rsi, "\endpoint"
+    cstr rdx, "\body"
+    call av_surreal_api_call
+.endm
+
+.macro surreal_begin
+    call av_surreal_begin
+.endm
+
+.macro surreal_commit txn_reg
+    mov rdi, \txn_reg
+    call av_surreal_commit
+.endm
+
+.macro surreal_cancel txn_reg
+    mov rdi, \txn_reg
+    call av_surreal_cancel
+.endm
+
 # OpenTelemetry (OTel v1.3) & Auto GPU/CPU DSL Macros (packages/telemetry, packages/gpu)
 .macro otel_span_begin name
     cstr rdi, "\name"

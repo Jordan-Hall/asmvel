@@ -118,10 +118,13 @@
 <main class="wrap-narrow article-body">
 
   <div class="stat-strip">
-    <div class="stat-cell"><div class="k red">8,328.8 RPS</div><div class="l">Peak zero-fail Chirper (1 vCPU)</div></div>
-    <div class="stat-cell"><div class="k">109 KiB</div><div class="l">Chirper binary (300&times; smaller than Rust)</div></div>
-    <div class="stat-cell"><div class="k">0.10 s</div><div class="l">Clean build (23 ms incremental)</div></div>
-    <div class="stat-cell"><div class="k">78,415 RPS</div><div class="l">HttpArena baseline11 (4.86 MiB RAM)</div></div>
+    <div class="stat-cell"><div class="k red" data-bench="chirper-edge-rps">8,328.8 RPS</div><div class="l">Peak zero-fail Chirper (1 vCPU)</div></div>
+    <div class="stat-cell"><div class="k" data-bench="chirper-bin-kib">109 KiB</div><div class="l" data-bench="chirper-bin-label">Chirper binary (295&times; smaller than Rust)</div></div>
+    <div class="stat-cell"><div class="k" data-bench="chirper-build-s">0.10 s</div><div class="l">Clean build (23 ms incremental)</div></div>
+    <div class="stat-cell"><div class="k" data-bench="arena-baseline-rps">78,415 RPS</div><div class="l" data-bench="arena-baseline-ram">HttpArena baseline11 (4.86 MiB RAM)</div></div>
+  </div>
+  <div class="callout" style="margin:0 0 28px;font-family:var(--mono);font-size:12.5px">
+    <strong>Live CI Data Source:</strong> <span data-bench="provenance">Loading benchmarks/results.json...</span>
   </div>
 
   <!-- 1. Methodology -->
@@ -180,7 +183,7 @@
             <th class="num">Peak CPU</th>
           </tr>
         </thead>
-        <tbody>
+        <tbody id="tblPeakLocal">
           <tr class="hl">
             <td>Asmvel (edge gzip)</td>
             <td class="num"><strong>8,328.8</strong></td>
@@ -316,7 +319,7 @@
     <div class="table-wrap" style="margin-top:18px">
       <table>
         <thead><tr><th>Metric</th><th class="num">Asmvel</th><th class="num">Laravel Go 0.1.1</th><th class="num">Laravel Rust 0.1.0</th></tr></thead>
-        <tbody>
+        <tbody id="tblFootprint">
           <tr class="hl"><td>Clean release build</td><td class="num"><strong>0.10 s</strong> (96.9 ms)</td><td class="num">10.3 s</td><td class="num">92.2 s</td></tr>
           <tr class="hl"><td>Incremental build (<code>+GET /foo</code>)</td><td class="num"><strong>23.2 ms</strong></td><td class="num">&mdash;</td><td class="num">&mdash;</td></tr>
           <tr class="hl"><td>Stripped binary size</td><td class="num"><strong>109 KiB</strong></td><td class="num">31.7 MiB</td><td class="num">32.1 MiB</td></tr>
@@ -345,7 +348,7 @@
             <th class="num">Binary</th>
           </tr>
         </thead>
-        <tbody>
+        <tbody id="tblRealistic">
           <tr class="hl">
             <td>REST CRUD (GET/POST/PUT/DELETE) + 4 KiB Uploads + JSON-RPC 2.0</td>
             <td class="num"><strong>5,887.5 RPS</strong></td>
@@ -609,7 +612,7 @@ drawBars('chartArena', [
   { name: 'static (12 KiB disk + gz)', sub: '2.45 ms p50 · live disk read', val: 4230, label: '4,230 RPS', cls: 'is-asmvel' }
 ]);
 
-// Live-hydrate charts from CI-generated results.json when updated by Release Benchmarks workflow
+// Live-hydrate ALL charts and HTML tables from CI-generated results.json
 fetch('results.json').then(r => r.ok ? r.json() : null).then(j => {
   if (!j || !Array.isArray(j.chirper_local) || !j.chirper_local.length) return;
   const rows = j.chirper_local;
@@ -621,6 +624,71 @@ fetch('results.json').then(r => r.ok ? r.json() : null).then(j => {
     label: `${x.peak_rps.toLocaleString()} RPS (${(x.peak_rps / baseGo).toFixed(2)}x)`,
     cls: x.cls
   })));
+  const tblLocal = document.getElementById('tblPeakLocal');
+  if (tblLocal) {
+    tblLocal.innerHTML = rows.map(x => `<tr class="${x.cls === 'is-asmvel' ? 'hl' : ''}">
+      <td>${x.name}</td>
+      <td class="num"><strong>${x.peak_rps.toLocaleString()}</strong></td>
+      <td class="num"><strong>${(x.peak_rps / baseGo).toFixed(2)}&times;</strong></td>
+      <td class="num">${x.p50_ms} ms</td>
+      <td class="num">${x.p95_ms.toLocaleString()} ms</td>
+      <td class="num">${x.p99_ms.toLocaleString()} ms</td>
+      <td class="num">${x.peak_ram_mib} MiB</td>
+      <td class="num">${x.peak_cpu_pct}%</td>
+    </tr>`).join('');
+  }
+  const buildRows = rows.filter(x => x.build_s > 0 && x.id !== 'asmvel-native').sort((a, b) => a.build_s - b.build_s);
+  if (buildRows.length) {
+    drawBars('chartBuild', buildRows.map(x => ({
+      name: x.name.replace(' (edge gzip)', ''),
+      sub: x.id === 'asmvel-edge' ? '23 ms incremental' : '',
+      val: x.build_s,
+      label: `${x.build_s} s`,
+      cls: x.cls
+    })));
+  }
+  const binRows = rows.filter(x => x.binary_mib > 0 && x.id !== 'asmvel-native').sort((a, b) => a.binary_mib - b.binary_mib);
+  if (binRows.length) {
+    drawBars('chartBinary', binRows.map(x => ({
+      name: x.name.replace(' (edge gzip)', ''),
+      sub: x.id === 'asmvel-edge' ? '--gc-sections -s' : '',
+      val: x.binary_mib,
+      label: x.binary_label,
+      cls: x.cls
+    })));
+  }
+  if (j.realistic) {
+    const rl = j.realistic;
+    const tblR = document.getElementById('tblRealistic');
+    if (tblR) {
+      tblR.innerHTML = `
+        <tr class="hl">
+          <td>REST CRUD (GET/POST/PUT/DELETE) + 4 KiB Uploads + JSON-RPC 2.0</td>
+          <td class="num"><strong>${rl.rest_crud_rps.toLocaleString()} RPS</strong></td>
+          <td class="num">${rl.rest_p50_ms} / ${rl.rest_p95_ms} / ${rl.rest_p99_ms} ms</td>
+          <td class="num">100%</td>
+          <td class="num">${rl.rest_ram_mib} MiB</td>
+          <td class="num">${rl.binary_kib} KiB</td>
+        </tr>
+        <tr class="hl">
+          <td>Native HTTP/2 (h2c) gRPC + Protobuf (MySQL JOIN)</td>
+          <td class="num"><strong>${rl.grpc_rps.toLocaleString()} RPS</strong></td>
+          <td class="num">${rl.grpc_p50_ms} / ${rl.grpc_p95_ms} / ${rl.grpc_p99_ms} ms</td>
+          <td class="num">100%</td>
+          <td class="num">${rl.grpc_ram_mib} MiB</td>
+          <td class="num">${rl.binary_kib} KiB</td>
+        </tr>`;
+    }
+  }
+  if (j.http_arena && Array.isArray(j.http_arena.profiles)) {
+    drawBars('chartArena', j.http_arena.profiles.map(p => ({
+      name: p.name,
+      sub: `${p.p50_ms} ms p50 · ${p.ram_mib} MiB RAM`,
+      val: p.rps,
+      label: `${Math.round(p.rps).toLocaleString()} RPS`,
+      cls: 'is-asmvel'
+    })));
+  }
 }).catch(() => {});
 </script>
 </body>

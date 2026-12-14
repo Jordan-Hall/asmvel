@@ -1,48 +1,36 @@
-# `asmvel/surreal`
+# `asmvel/surreal` — Native Pure-Assembly SurrealDB v2, v3 & v4 SDK
 
-Full, 100% pure-assembly **SurrealDB v2 SDK** for Asmvel — zero C, zero external SDKs. Connects over HTTP/1.1 or HTTPS (TLS 1.3 via `asmvel/tls`) and supports every SurrealDB capability:
+Full-featured SurrealDB client in **100% pure x86-64 assembly** supporting **SurrealDB v2, v3, and v4** over HTTP/1.1 + OpenSSL 3.5 TLS 1.3, binary **CBOR v2** (`application/cbor`), **GraphQL**, **`DEFINE API`**, client-side transactions, and multi-tenant clusters (zero `.env` lock-in).
 
-- **Full CRUD & Document Ops:** `select`, `create`, `insert`, `update`, `merge`, `patch` (RFC 6902 JSON Patch), `upsert`, `delete`
-- **Full SurrealQL & Transactions:** `query`, `BEGIN/COMMIT/CANCEL TRANSACTION`, `DEFINE TABLE/FIELD/INDEX/EVENT/ACCESS`, session variables (`let` / `unset`)
-- **Graph Database:** `av_surreal_relate` (`RELATE in->edge->out CONTENT {...}`) and `av_surreal_traverse` (`SELECT ->follows->person.name FROM person:alice`)
-- **Vector Search (AI / Embeddings):** `av_surreal_vector_search` (`HNSW` / `MTREE` `<|K,COSINE|>` / `EUCLIDEAN` / `DOT`)
-- **Full-Text Search (BM25):** `av_surreal_fts` (`WHERE col @@ 'query'`)
-- **Live Queries:** `av_surreal_live` (`LIVE SELECT * FROM table`) & `av_surreal_kill` (`KILL <uuid>`)
-- **Auth & Namespaces:** `use(ns, db)`, `signin`, `signup`, `authenticate(jwt)`, `invalidate`, `info`, `version`, `health`
+## Full Feature Matrix (v2 + v3 + v4)
 
-## Install & Configure
+| Feature | Versions | API / Macro |
+| :--- | :--- | :--- |
+| **CBOR v2 Binary Wire Codec** | v3, v4 | `av_cbor2_write_datetime_v4` (Tag 12), `av_cbor2_write_duration_v4` (Tag 14), `av_cbor2_write_thing_v4` (Tag 8), `av_cbor2_validate_v4_tags` (rejects deprecated Tags 0/9/13), `av_surreal_rpc_cbor2` |
+| **GraphQL Queries &amp; Mutations** | v3, v4 | `surreal_graphql "{ posts { id title } }", "{\"limit\":10}"` (`POST /graphql`) |
+| **Custom `DEFINE API` Endpoints** | v3, v4 | `surreal_api "GET", "/v1/orders"` (`/api/<ns>/<db>/<endpoint>`) |
+| **Client-Side Interactive Transactions** | v3, v4 | `surreal_begin`, `surreal_commit r12`, `surreal_cancel r12` |
+| **Startup Readiness &amp; Export/Import** | v2, v3, v4 | `surreal_ready` (`GET /ready`), `av_surreal_export`, `av_surreal_import` |
+| **Document CRUD &amp; RFC 6902 Patch** | v2, v3, v4 | `surreal_select`, `surreal_create`, `surreal_insert`, `surreal_update`, `surreal_merge`, `surreal_patch`, `surreal_upsert`, `surreal_delete` |
+| **Graph, Vector HNSW &amp; BM25 FTS** | v2, v3, v4 | `surreal_relate`, `surreal_traverse`, `surreal_vector_search`, `surreal_fts`, `surreal_live`, `surreal_kill` |
+| **Multi-Tenant / Multi-Cluster** | v2, v3, v4 | `surreal_register`, `surreal_use_conn`, `surreal_protocol 4` (zero `.env` required) |
+| **v4 Native Postgres &amp; MySQL Wire** | v4 | Works directly with `db_register "surreal_pg", "pgsql", "postgres://..."` or `"mysql"` |
 
-```bash
-anvil package:add surreal
-```
-
-Add to `.env`:
-
-```ini
-SURREAL_URL=http://127.0.0.1:8000
-SURREAL_NS=app
-SURREAL_DB=main
-SURREAL_USER=root
-SURREAL_PASS=root
-```
-
-## Quick Start with Ergonomic Macros
+## Quick Example
 
 ```asm
 .include "asmvel.inc"
 
-controller_fn GraphController_index
-    surreal_use    "app", "main"
-    surreal_create "person:alice", "{\"name\":\"Alice\",\"role\":\"engineer\"}"
-    surreal_relate "person:alice", "follows", "person:bob", "{\"since\":2026}"
-    surreal_vector_search "docs", "embedding", "[0.12,0.88,0.41]", 5, "cosine"
+surreal_protocol 4
+surreal_register "eu_prod", "https://eu.surreal.cloud:443", "acme", "prod", "eyJ..."
+surreal_use_conn "eu_prod"
 
-    # rax = JSON response ptr, rdx = len
-    mov r12, rax
-    mov r13, rdx
-    respond_json
-    mov rdi, r12
-    mov rsi, r13
-    call av_out
-end_fn
+# v3/v4 GraphQL + DEFINE API + Client-Side Transactions + Graph + Vector KNN
+surreal_ready
+surreal_graphql "{ posts { id title } }", "{\"limit\":10}"
+surreal_api     "GET", "/v1/custom-report"
+surreal_begin
+surreal_relate        "person:alice", "follows", "person:bob", "{\"since\":2026}"
+surreal_vector_search "docs", "embedding", "[0.1,0.9,0.2]", 5, "cosine"
+surreal_fts           "articles", "body", "assembly"
 ```

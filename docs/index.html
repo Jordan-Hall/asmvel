@@ -365,7 +365,7 @@
       <h1 class="hero-h1">Build at bare metal.<br><span class="muted">Ship like a framework.</span></h1>
       <p class="hero-lead">
         Write expressive web APIs, SQL models, Inertia SPAs, and GPU kernels that compile straight into a
-        <strong>109 KiB native executable</strong>. Zero C, zero Python, zero garbage collector.
+        <strong data-bench="chirper-bin-exec">109 KiB native executable</strong>. Zero C, zero Python, zero garbage collector.
       </p>
       <div class="hero-actions">
         <a class="btn-primary" href="docs/">Start Building &rarr;</a>
@@ -394,14 +394,14 @@
   <div class="wrap">
     <div class="proof-bar">
       <div class="proof-card reveal">
-        <div class="proof-num red" data-count-to="78415" data-count-commas="1" data-count-suffix=" RPS">78,415 RPS</div>
+        <div class="proof-num red" data-bench="arena-baseline-rps">78,415 RPS</div>
         <div class="proof-k">Official HttpArena 95/95</div>
         <div class="proof-d">Strict RFC 9110–9114 wire compliance with zero shortcuts.</div>
       </div>
       <div class="proof-card reveal d1">
-        <div class="proof-num" data-count-to="109" data-count-suffix=" KiB">109 KiB</div>
+        <div class="proof-num" data-bench="chirper-bin-kib">109 KiB</div>
         <div class="proof-k">Dead-Stripped Binary</div>
-        <div class="proof-d">295&times; smaller than Rust release builds; 16.8 MiB peak RAM.</div>
+        <div class="proof-d" data-bench="chirper-bin-sub">295&times; smaller than Rust release builds; 16.8 MiB peak RAM.</div>
       </div>
       <div class="proof-card reveal d2">
         <div class="proof-num">14 &middot; 7</div>
@@ -531,7 +531,7 @@ end_fn</pre>
   <div class="wrap">
     <div class="sec-kicker">Benchmarks &middot; Public Source Code</div>
     <h2 class="sec-title">Real database-backed performance.</h2>
-    <p class="sec-lead">Same MySQL 8.4 schema, auth, templates, and JSON payloads across every framework on identical hardware.</p>
+    <p class="sec-lead">Same MySQL 8.4 schema, auth, templates, and JSON payloads across every framework on identical hardware. <span style="display:block;margin-top:6px;font:500 12px/1.4 var(--mono);color:var(--fg-faint)" data-bench="provenance">Live results auto-loaded from benchmarks/results.json</span></p>
 
     <div class="metric-tabs" role="tablist">
       <button class="metric-tab active" type="button" onclick="renderHomeBench('rps', this)">Throughput (RPS)</button>
@@ -554,7 +554,7 @@ end_fn</pre>
           <h3 style="margin:0 0 10px;font-size:18px;font-weight:600;letter-spacing:-0.025em">No hello-world tricks.</h3>
           <p style="margin:0 0 18px;font-size:14.25px;color:var(--fg-muted);line-height:1.6">Every benchmark tests live SQL JOINs, auth, multipart uploads, JSON-RPC 2.0, HTTP/2 gRPC, and strict RFC conformance.</p>
           <div style="display:grid;border:1px solid var(--border);border-radius:8px;overflow:hidden">
-            <div style="display:flex;justify-content:space-between;padding:11px 14px;border-bottom:1px solid var(--border);font-size:13px"><span style="color:var(--fg-muted)">CRUD + Uploads + gRPC</span><strong style="font-family:var(--mono)">7,823 RPS</strong></div>
+            <div style="display:flex;justify-content:space-between;padding:11px 14px;border-bottom:1px solid var(--border);font-size:13px"><span style="color:var(--fg-muted)">CRUD + Uploads + gRPC</span><strong style="font-family:var(--mono)" data-bench="grpc-rps">7,824 RPS</strong></div>
             <div style="display:flex;justify-content:space-between;padding:11px 14px;border-bottom:1px solid var(--border);font-size:13px"><span style="color:var(--fg-muted)">Official HttpArena</span><strong style="font-family:var(--mono)">95 / 95 PASS</strong></div>
             <div style="display:flex;justify-content:space-between;padding:11px 14px;font-size:13px"><span style="color:var(--fg-muted)">Embedded Static SRAM</span><strong style="font-family:var(--mono)">59.5 KiB</strong></div>
           </div>
@@ -1025,6 +1025,7 @@ renderHomeBench('rps');
 fetch('benchmarks/results.json').then(r => r.ok ? r.json() : null).then(j => {
   if (!j || !Array.isArray(j.chirper_local) || !j.chirper_local.length) return;
   const rows = j.chirper_local;
+  const edge = rows.find(x => x.id === 'asmvel-edge') || rows[0];
   const baseGo = (rows.find(x => x.id === 'laravel-go') || rows[rows.length - 1]).peak_rps || 1;
   BENCH_DATA.rps.max = Math.ceil(Math.max(...rows.map(x => x.peak_rps)) * 1.05);
   BENCH_DATA.rps.rows = rows.map(x => ({
@@ -1034,6 +1035,17 @@ fetch('benchmarks/results.json').then(r => r.ok ? r.json() : null).then(j => {
     fmt: `${x.peak_rps.toLocaleString()} RPS (${(x.peak_rps / baseGo).toFixed(2)}x)`,
     cls: x.cls
   }));
+  const binRows = rows.filter(x => x.binary_mib > 0 && x.id !== 'asmvel-native').sort((a, b) => a.binary_mib - b.binary_mib);
+  if (binRows.length) {
+    BENCH_DATA.bin.max = Math.ceil(Math.max(...binRows.map(x => x.binary_mib)) * 1.06);
+    BENCH_DATA.bin.rows = binRows.map(x => ({
+      name: x.name.replace(' (edge gzip)', ' (Chirper)'),
+      sub: x.id === 'asmvel-edge' ? '--gc-sections -s (Full 24-pkg demo: 248 KiB)' : `stripped release binary`,
+      val: x.binary_mib,
+      fmt: x.binary_mib < 1 ? `${x.binary_mib.toFixed(2)} MiB (${x.binary_label})` : x.binary_label,
+      cls: x.cls
+    }));
+  }
   const ramRows = [...rows].sort((a, b) => a.peak_ram_mib - b.peak_ram_mib);
   BENCH_DATA.ram.max = Math.ceil(Math.max(...ramRows.map(x => x.peak_ram_mib)) * 1.08);
   BENCH_DATA.ram.rows = ramRows.map(x => ({
@@ -1044,6 +1056,12 @@ fetch('benchmarks/results.json').then(r => r.ok ? r.json() : null).then(j => {
   BENCH_DATA.p95.rows = p95Rows.map(x => ({
     name: x.name, sub: `at ${x.peak_rps.toLocaleString()} RPS`, val: x.p95_ms, fmt: `${x.p95_ms.toLocaleString()} ms`, cls: x.cls
   }));
+  if (edge) {
+    WB_META.api.left = `Binary: ${edge.binary_label} ELF`;
+    WB_META.orm.right = `${edge.peak_rps.toLocaleString()} RPS`;
+    const sl = document.getElementById('ideStatLeft');
+    if (sl && activeWbKey === 'api') sl.textContent = WB_META.api.left;
+  }
   renderHomeBench('rps');
 }).catch(() => {});
 setHw('cpu');

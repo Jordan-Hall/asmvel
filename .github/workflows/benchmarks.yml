@@ -63,14 +63,14 @@ jobs:
           cp docs/benchmarks/results.json "benchmarks-results-${TAG}.json"
           gh release upload "$TAG" "benchmarks-results-${TAG}.json" --clobber || true
 
-      - name: Commit Updated docs/benchmarks/results.json to master
+      - name: Commit Updated Benchmark Results & README Tables to master
         env:
           TAG: ${{ inputs.tag || github.event.release.tag_name || github.ref_name }}
         run: |
-          if ! git diff --quiet docs/benchmarks/results.json; then
+          if ! git diff --quiet docs/benchmarks/results.json README.md benchmarks/README.md; then
             git config user.name "github-actions[bot]"
             git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-            git add docs/benchmarks/results.json
+            git add docs/benchmarks/results.json README.md benchmarks/README.md
             git commit -m "perf(benchmarks): update CI benchmark results for ${TAG}"
             git push origin master || true
           fi

@@ -386,7 +386,7 @@ _start:
     html: `
       <h2>How a Request Flows in 0.38 ms (Zero GC)</h2>
       <div class="diag-card">
-        <div class="diag-head"><span>Asmvel Native Request Pipeline</span><span>109 KiB ELF Binary</span></div>
+        <div class="diag-head"><span>Asmvel Native Request Pipeline</span><span><span data-bench="chirper-bin-kib">109 KiB</span> ELF Binary</span></div>
         <div class="diag-body">
           <svg viewBox="0 0 740 94" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Asmvel request pipeline from TCP socket through epoll, zero-copy parser, ELF retained route table, bump arena, to socket flush">
             <rect x="10" y="20" width="128" height="52" rx="7" fill="#14141c" stroke="#3f3f46"/>
@@ -536,7 +536,7 @@ belongs_to Post, "author", User, "user_id"</pre>
       </div>
 
       <h2>Batched Eager Loading &amp; Pagination (Zero N+1!)</h2>
-      <p><code>q_with rbx, "author"</code> collects all distinct <code>user_id</code> values from the page and fetches all authors in <strong>one single batched <code>WHERE id IN (...)</code> query</strong>—the exact query pattern powering our 8,329 RPS MySQL 8.4 benchmark:</p>
+      <p><code>q_with rbx, "author"</code> collects all distinct <code>user_id</code> values from the page and fetches all authors in <strong>one single batched <code>WHERE id IN (...)</code> query</strong>—the exact query pattern powering our <span data-bench="chirper-edge-rps">8,328.8 RPS</span> MySQL 8.4 benchmark:</p>
       <div class="code-window">
         <div class="code-tabs"><div class="code-tab-list"><button class="code-tab active" type="button">app/Controllers/PostController.s</button></div></div>
         <pre class="code-body">controller_fn PostController_index

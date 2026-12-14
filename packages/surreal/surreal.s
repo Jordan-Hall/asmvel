@@ -36,6 +36,8 @@ sr_status:     .skip 8
 .equ SR_C_SIZE,    1024
 sr_conns:      .skip SR_MAX_CONNS * SR_C_SIZE
 sr_conn_count: .skip 8
+sr_proto_ver:  .skip 8                # 0/4 = SurrealDB v4 (CBOR v2 + v3/v4), 3 = v3, 2 = v2
+sr_cbor_buf:   .skip 4096
 
 .text
 
@@ -1114,4 +1116,228 @@ av_surreal_fts:
 .globl av_surreal_status
 av_surreal_status:
     mov rax, [rip + sr_status]
+    ret
+
+# =============================================== SurrealDB v3 & v4 Full API ==
+
+### Set active SurrealDB target protocol version (edi = 2 | 3 | 4; default 4).
+.globl av_surreal_set_protocol
+av_surreal_set_protocol:
+    cmp edi, 2
+    jl 1f
+    cmp edi, 4
+    jg 1f
+    mov [rip + sr_proto_ver], rdi
+    xor eax, eax
+    ret
+1:  mov rax, -1
+    ret
+
+### Return active SurrealDB protocol version (2, 3, or 4; defaults to 4).
+.globl av_surreal_protocol_version
+av_surreal_protocol_version:
+    mov rax, [rip + sr_proto_ver]
+    test rax, rax
+    jnz 1f
+    mov eax, 4
+1:  ret
+
+### SurrealDB v3/v4 Readiness Probe: GET /ready (returns 200 ready vs 503 initializing).
+.globl av_surreal_ready
+av_surreal_ready:
+    sub rsp, 8
+    cstr rdi, "GET"
+    cstr rsi, "/ready"
+    cstr rdx, "application/json"
+    xor ecx, ecx
+    xor r8d, r8d
+    call av_surreal_http
+    add rsp, 8
+    ret
+
+### Build SurrealDB v3/v4 GraphQL JSON body: {"query":"...","variables":...}.
+### rdi = query C-string, rsi = variables JSON C-string (or 0) -> (rax = ptr, rdx = len).
+.globl av_surreal_graphql_body
+av_surreal_graphql_body:
+    push rbx
+    push r12
+    sub rsp, 8
+    mov rbx, rdi
+    mov r12, rsi
+    call av_sb_reset
+    strlit rdi, rsi, "{\"query\":\""
+    call av_sb_mem
+    mov rdi, rbx
+    call av_sb_cstr
+    mov dil, '"'
+    call av_sb_char
+    test r12, r12
+    jz 1f
+    cmp byte ptr [r12], 0
+    je 1f
+    strlit rdi, rsi, ",\"variables\":"
+    call av_sb_mem
+    mov rdi, r12
+    call av_sb_cstr
+1:  mov dil, '}'
+    call av_sb_char
+    call av_sb_finish
+    add rsp, 8
+    pop r12
+    pop rbx
+    ret
+
+### Execute a SurrealDB v3/v4 GraphQL query or mutation via POST /graphql.
+### rdi = GraphQL query C-string, rsi = variables JSON C-string (or 0) -> (rax, rdx) response.
+.globl av_surreal_graphql
+av_surreal_graphql:
+    sub rsp, 8
+    call av_surreal_graphql_body
+    mov rcx, rax
+    mov r8, rdx
+    cstr rdi, "POST"
+    cstr rsi, "/graphql"
+    cstr rdx, "application/json"
+    call av_surreal_http
+    add rsp, 8
+    ret
+
+### Format SurrealDB v3/v4 DEFINE API endpoint path: `/api/<ns>/<db>/<endpoint>`.
+### rdi = endpoint path C-string (e.g. "/v1/orders") -> (rax = ptr, rdx = len).
+.globl av_surreal_api_path
+av_surreal_api_path:
+    push rbx
+    mov rbx, rdi
+    call av_sb_reset
+    strlit rdi, rsi, "/api/"
+    call av_sb_mem
+    lea rdi, [rip + sr_ns]
+    cmp byte ptr [rdi], 0
+    jne 1f
+    cstr rdi, "test"
+1:  call av_sb_cstr
+    mov dil, '/'
+    call av_sb_char
+    lea rdi, [rip + sr_db]
+    cmp byte ptr [rdi], 0
+    jne 2f
+    cstr rdi, "test"
+2:  call av_sb_cstr
+    cmp byte ptr [rbx], '/'
+    je 3f
+    mov dil, '/'
+    call av_sb_char
+3:  mov rdi, rbx
+    call av_sb_cstr
+    call av_sb_finish
+    pop rbx
+    ret
+
+### Call a custom SurrealDB v3/v4 DEFINE API endpoint (`/api/<ns>/<db>/<endpoint>`).
+### rdi = HTTP method C-str, rsi = endpoint path C-str, rdx = JSON body C-str (or 0).
+.globl av_surreal_api_call
+av_surreal_api_call:
+    push rbx
+    push r12
+    push r13
+    mov rbx, rdi                      # method
+    mov r12, rdx                      # body or 0
+    mov rdi, rsi
+    call av_surreal_api_path
+    mov rdi, rax
+    mov rsi, rdx
+    call av_dup
+    mov r13, rax                      # /api/ns/db/endpoint C-str
+    xor ecx, ecx
+    xor r8d, r8d
+    test r12, r12
+    jz 1f
+    mov rcx, r12
+    mov rdi, r12
+    call av_strlen
+    mov r8, rax
+1:  mov rdi, rbx
+    mov rsi, r13
+    cstr rdx, "application/json"
+    call av_surreal_http
+    pop r13
+    pop r12
+    pop rbx
+    ret
+
+### SurrealDB v3/v4 Client-Side Interactive Transaction: BEGIN -> returns txn UUID response.
+.globl av_surreal_begin
+av_surreal_begin:
+    sub rsp, 8
+    cstr rdi, "begin"
+    cstr rsi, "[]"
+    call sr_call_rpc
+    add rsp, 8
+    ret
+
+### SurrealDB v3/v4 Client-Side Interactive Transaction: COMMIT (rdi = txn UUID C-string).
+.globl av_surreal_commit
+av_surreal_commit:
+    sub rsp, 8
+    call sr_params_1str
+    mov rsi, rax
+    cstr rdi, "commit"
+    call sr_call_rpc
+    add rsp, 8
+    ret
+
+### SurrealDB v3/v4 Client-Side Interactive Transaction: CANCEL / ROLLBACK (rdi = txn UUID C-string).
+.globl av_surreal_cancel
+av_surreal_cancel:
+    sub rsp, 8
+    call sr_params_1str
+    mov rsi, rax
+    cstr rdi, "cancel"
+    call sr_call_rpc
+    add rsp, 8
+    ret
+
+### SurrealDB v2/v3/v4 Database Export: GET /export -> (rax, rdx) SurrealQL dump.
+.globl av_surreal_export
+av_surreal_export:
+    sub rsp, 8
+    cstr rdi, "GET"
+    cstr rsi, "/export"
+    cstr rdx, "application/octet-stream"
+    xor ecx, ecx
+    xor r8d, r8d
+    call av_surreal_http
+    add rsp, 8
+    ret
+
+### SurrealDB v2/v3/v4 Database Import: POST /import (rdi = surql_p, rsi = surql_l).
+.globl av_surreal_import
+av_surreal_import:
+    sub rsp, 8
+    mov rcx, rdi
+    mov r8, rsi
+    cstr rdi, "POST"
+    cstr rsi, "/import"
+    cstr rdx, "application/octet-stream"
+    call av_surreal_http
+    add rsp, 8
+    ret
+
+### SurrealDB v3/v4 Binary CBOR v2 RPC call (`Content-Type: application/cbor` to `/rpc`).
+### rdi = method C-string (e.g. "version", "health", "begin") -> (rax, rdx) CBOR response.
+.globl av_surreal_rpc_cbor2
+av_surreal_rpc_cbor2:
+    sub rsp, 8
+    inc qword ptr [rip + sr_rpc_id]
+    mov rdx, rdi                      # method
+    mov rsi, [rip + sr_rpc_id]        # id
+    lea rdi, [rip + sr_cbor_buf]
+    call av_cbor2_build_rpc
+    mov r8, rax                       # cbor len
+    lea rcx, [rip + sr_cbor_buf]      # cbor ptr
+    cstr rdi, "POST"
+    cstr rsi, "/rpc"
+    cstr rdx, "application/cbor"
+    call av_surreal_http
+    add rsp, 8
     ret

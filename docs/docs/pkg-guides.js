@@ -709,23 +709,24 @@ AI_API_KEY=sk-...</pre>
   },
   surreal: {
     group: 'Database & Storage Packages',
-    title: 'asmvel/surreal — Full Native SurrealDB v2 SDK',
-    lead: 'Pure-assembly SurrealDB v2 client over HTTP/1.1 + OpenSSL 3.5 TLS 1.3: Document CRUD, RFC 6902 Patch, Graph RELATE, HNSW Vector KNN, BM25 FTS, Live Queries & Multi-Tenant Clusters.',
+    title: 'asmvel/surreal — Full Native SurrealDB v2, v3 & v4 SDK',
+    lead: 'Pure-assembly SurrealDB v2/v3/v4 client: JSON-RPC & CBOR v2 (strict v4 Tags 8/12/14), GraphQL, DEFINE API, Client Transactions, Graph RELATE, HNSW Vector KNN, BM25 FTS & Multi-Tenant Clusters.',
     html: `
-      <h2 id="multi-conn">Connect &amp; Switch Multiple SurrealDB Clusters (No .env Needed)</h2>
+      <h2 id="multi-conn">Connect &amp; Switch Multiple SurrealDB v2/v3/v4 Clusters (No .env Needed)</h2>
       <div class="code-window">
-        <div class="code-tabs"><div class="code-tab-list"><button class="code-tab active" type="button">Multi-Tenant SurrealDB v2</button></div></div>
+        <div class="code-tabs"><div class="code-tab-list"><button class="code-tab active" type="button">Multi-Tenant SurrealDB v2/v3/v4</button></div></div>
         <pre class="code-body">.include "asmvel.inc"
 
+surreal_protocol 4                   # v2 | v3 | v4 (CBOR v2 + strict v4 tags)
 surreal_register "eu_prod", "https://eu.surreal.cloud:443", "acme", "prod", "eyJ..."
-surreal_register "local",   "http://127.0.0.1:8000", "app", "dev"
 surreal_use_conn "eu_prod"
 
-# Document CRUD + Patch + Graph + Vector HNSW + BM25 + Live
-surreal_create        "person:alice", "{\\"name\\":\\"Alice\\"}"
-surreal_patch         "person:alice", "[{\\"op\\":\\"add\\",\\"path\\":\\"/verified\\",\\"value\\":true}]"
+# v3/v4 GraphQL + DEFINE API + Client Transactions + Graph + Vector HNSW + BM25
+surreal_ready
+surreal_graphql       "{ posts { id title } }", "{\\"limit\\":10}"
+surreal_api           "GET", "/v1/orders"
+surreal_begin
 surreal_relate        "person:alice", "likes", "post:42", "{\\"weight\\":1}"
-surreal_traverse      "person:alice", "-&gt;likes-&gt;post.title"
 surreal_vector_search "docs", "embedding", "[0.1,0.9,0.2]", 5, "cosine"
 surreal_fts           "docs", "body", "assembly"
 surreal_live          "orders"</pre>

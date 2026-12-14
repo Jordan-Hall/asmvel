@@ -5,7 +5,7 @@
 **Build at bare metal. Ship like a framework.**
 
 A full-stack web framework written in **100% pure assembly** — **zero C, zero Python** across the runtime and CLI toolchain.  
-Expressive DSL macros, **4 databases (SQLite, MySQL 8.4, PostgreSQL, SurrealDB v2)** with zero `.env` lock-in, **HTTP/1.1 + HTTP/2 + HTTP/3 QUIC**, **NVIDIA CUDA & AMD ROCm**, **14 installable CPU/MCU/Wasm target packages**, and a **109 KiB** dead-stripped native binary.
+Expressive DSL macros, **4 databases (SQLite, MySQL 8.4, PostgreSQL, SurrealDB v2/v3/v4)** with zero `.env` lock-in, **HTTP/1.1 + HTTP/2 + HTTP/3 QUIC**, **NVIDIA CUDA & AMD ROCm**, **14 installable CPU/MCU/Wasm target packages**, and a **109 KiB** dead-stripped native binary.
 
 [![Cross-Platform CI](https://github.com/Jordan-Hall/asmvel/actions/workflows/ci.yml/badge.svg)](https://github.com/Jordan-Hall/asmvel/actions/workflows/ci.yml)
 [![Release Please](https://github.com/Jordan-Hall/asmvel/actions/workflows/release-please.yml/badge.svg)](https://github.com/Jordan-Hall/asmvel/actions/workflows/release-please.yml)
@@ -108,7 +108,7 @@ end_fn
 
 ### 2. All 4 Databases + Multi-Tenant SaaS (Zero `.env` Lock-In)
 
-Switch between **SQLite** (WAL, nested savepoints, CTEs, JSON1, FTS5), **MySQL 8.4** (pure-asm wire v10, FULLTEXT), **PostgreSQL** (SCRAM-SHA-256, JSONB, `pgvector`), and **SurrealDB v2** (Document, Graph `RELATE`, HNSW Vector KNN, BM25 FTS, Live Queries) dynamically at runtime — no single `.env` limitation:
+Switch between **SQLite** (WAL, nested savepoints, CTEs, JSON1, FTS5), **MySQL 8.4** (pure-asm wire v10, FULLTEXT), **PostgreSQL** (SCRAM-SHA-256, JSONB, `pgvector`), and **SurrealDB v2 / v3 / v4** (CBOR v2 strict Tags 8/12/14, GraphQL, `DEFINE API`, Client Transactions, Graph `RELATE`, HNSW Vector KNN, BM25 FTS, Live Queries, and v4 native Postgres/MySQL wire) dynamically at runtime — no single `.env` limitation:
 
 ```asm
 # Register up to 32 simultaneous SQL databases at runtime (no .env required!)
@@ -190,12 +190,14 @@ See [benchmarks/README.md](benchmarks/README.md) and **https://jordan-hall.githu
 
 ### 1. Chirper MySQL 8.4 Ramp (`1 vCPU / 4 GiB`, Same-Host Docker, 0 HTTP Failures)
 
+<!-- BENCH_CHIRPER_START -->
 | Framework | Peak Zero-Fail RPS | vs Go | p50 | p95 | Peak RAM | Clean Build | Stripped Binary |
 | :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | **Asmvel (edge gzip)** | **8,328.8 RPS** | **4.08×** | **2.16 ms** | **8.92 ms** | **16.8 MiB** | **0.10 s** | **109 KiB** |
 | **Asmvel (native gzip, no proxy)** | **5,016.6+ RPS** | **2.46×** | **3.15 ms** | **29.28 ms** | **11.8 MiB** | **0.10 s** | **109 KiB** |
 | **Laravel Rust 0.1.0** | 3,706.2 RPS | 1.82× | 2.17 ms | 18.75 ms | 161.9 MiB | 92.2 s | 32.1 MiB |
 | **Laravel Go 0.1.1** | 2,040.2 RPS | 1.00× | 637.32 ms | 1,563.79 ms | 171.7 MiB | 10.3 s | 31.7 MiB |
+<!-- BENCH_CHIRPER_END -->
 
 ### 2. Realistic Full-Stack &amp; Official HttpArena (`1 vCPU / 4 GiB`, 100% Checks Passed)
 

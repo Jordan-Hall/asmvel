@@ -372,10 +372,48 @@ if new_rows:
     data["environment"]["host_cpu"] = f"{cpu_model} ({cpu_cores} cores)"
     data["chirper_local"] = new_rows
 
+# Measure fresh HttpArena & Realistic binary sizes if built
+for rel_path, sec_key in [
+    ("benchmarks/realistic/build/app", ("realistic", "binary_kib")),
+    ("benchmarks/http-arena/build/app", ("http_arena", "binary_kib")),
+]:
+    full = os.path.join(root, rel_path)
+    if os.path.exists(full):
+        data[sec_key[0]][sec_key[1]] = round(os.path.getsize(full) / 1024)
+
 with open(res_path, "w", encoding="utf-8") as f:
     json.dump(data, f, indent=2)
     f.write("\n")
 
-print(f"Updated {res_path} with {len(new_rows)} measured frameworks.")
+# Sync Chirper Markdown table in README.md and benchmarks/README.md automatically
+def replace_block(path, marker, content):
+    if not os.path.exists(path):
+        return
+    txt = open(path, "r", encoding="utf-8").read()
+    s_tag, e_tag = f"<!-- {marker}_START -->", f"<!-- {marker}_END -->"
+    if s_tag in txt and e_tag in txt:
+        pre = txt.split(s_tag)[0]
+        post = txt.split(e_tag)[1]
+        open(path, "w", encoding="utf-8").write(f"{pre}{s_tag}\n{content}\n{e_tag}{post}")
+
+rows = data.get("chirper_local") or []
+if rows:
+    base_go = next((r["peak_rps"] for r in rows if r["id"] == "laravel-go"), rows[-1]["peak_rps"]) or 1.0
+    md_lines = [
+        "| Framework | Peak Zero-Fail RPS | vs Go | p50 | p95 | Peak RAM | Clean Build | Stripped Binary |",
+        "| :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |",
+    ]
+    for r in rows:
+        vs = f"{r['peak_rps']/base_go:.2f}×"
+        bold = "**" if r["cls"] == "is-asmvel" else ""
+        md_lines.append(
+            f"| {bold}{r['name']}{bold} | {bold}{r['peak_rps']:,.1f} RPS{bold} | {bold}{vs}{bold} | "
+            f"{bold}{r['p50_ms']} ms{bold} | {bold}{r['p95_ms']:,.2f} ms{bold} | {bold}{r['peak_ram_mib']} MiB{bold} | "
+            f"{bold}{r['build_s']} s{bold} | {bold}{r['binary_label']}{bold} |"
+        )
+    replace_block(os.path.join(root, "README.md"), "BENCH_CHIRPER", "\n".join(md_lines))
+    replace_block(os.path.join(root, "benchmarks/README.md"), "BENCH_CHIRPER", "\n".join(md_lines))
+
+print(f"Updated {res_path} + Markdown tables with {len(new_rows)} measured frameworks.")
 PY
 echo "[4/4] Benchmark run complete."

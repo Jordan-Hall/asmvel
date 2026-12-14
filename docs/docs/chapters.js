@@ -334,8 +334,8 @@ end_fn</pre>
   {
     group: 'Database & Storage',
     slug: 'orm',
-    title: 'Databases, Multi-Tenancy & SurrealDB v2',
-    lead: 'Use SQLite, MySQL 8.4, PostgreSQL, and SurrealDB v2 simultaneously — with dynamic runtime multi-tenant connections (no .env lock-in), native DB features, and optional ORM macros.',
+    title: 'Databases, Multi-Tenancy & SurrealDB v2/v3/v4',
+    lead: 'Use SQLite, MySQL 8.4, PostgreSQL, and SurrealDB v2/v3/v4 simultaneously — with dynamic runtime multi-tenant connections (no .env lock-in), CBOR v2, GraphQL, native DB features, and optional ORM macros.',
     html: `
       <h2 id="multi-tenant">Dynamic Multi-Connection &amp; Multi-Tenant SaaS (No .env Lock-In)</h2>
       <p>Production SaaS apps rarely rely on a single <code>.env</code> database. Asmvel lets you register up to 32 named SQL connections (SQLite, MySQL 8.4, PostgreSQL) and switch at runtime in O(1) — or route per-request to a tenant DSN dynamically computed from a JWT or subdomain:</p>
@@ -421,27 +421,31 @@ respond_json
 db_raw_json "SELECT id, meta-&gt;&gt;'title' AS title, embedding &lt;=&gt; '[0.12,0.88,0.04]' AS dist FROM docs WHERE meta @&gt; '{\\"published\\":true}' ORDER BY dist LIMIT 10"</pre>
       </div>
 
-      <h2 id="surrealdb">4. SurrealDB v2 (Document, Graph, Vector HNSW, BM25 &amp; Multi-Tenant)</h2>
-      <p>Add <code>surreal</code> to <code>asmvel.packages</code> for the full native pure-assembly SurrealDB v2 SDK (HTTP/1.1 + TLS 1.3, <code>/rpc</code>, <code>/sql</code>, JWT auth, RFC 6902 Patch, Graph <code>RELATE</code>, HNSW Vector KNN, BM25 FTS, and Live Queries) — with dynamic multi-cluster switching:</p>
+      <h2 id="surrealdb">4. SurrealDB v2, v3 &amp; v4 (CBOR v2, GraphQL, DEFINE API, Graph, Vector HNSW &amp; Multi-Tenant)</h2>
+      <p>Add <code>surreal</code> to <code>asmvel.packages</code> for the full native pure-assembly <strong>SurrealDB v2 / v3 / v4</strong> SDK: JSON-RPC &amp; binary <strong>CBOR v2</strong> (strict v4 Tags 8/12/14, rejecting deprecated Tags 0/9/13), <strong>GraphQL</strong> (<code>/graphql</code>), custom <strong><code>DEFINE API</code></strong> routes, client-side transactions (<code>begin</code>/<code>commit</code>/<code>cancel</code>), <code>/ready</code>, Graph <code>RELATE</code>, HNSW Vector KNN, BM25 FTS, Live Queries, and v4 native PostgreSQL/MySQL wire compatibility:</p>
       <div class="code-window">
-        <div class="code-tabs"><div class="code-tab-list"><button class="code-tab active" type="button">SurrealDB v2 Full SDK</button></div></div>
-        <pre class="code-body"># Register multiple SurrealDB clusters / tenant namespaces (zero .env needed!)
+        <div class="code-tabs"><div class="code-tab-list"><button class="code-tab active" type="button">SurrealDB v2 / v3 / v4 Full SDK</button></div></div>
+        <pre class="code-body"># Select protocol version (2, 3, or 4) &amp; register multiple clusters (zero .env needed!)
+surreal_protocol 4
 surreal_register "eu_graph", "https://eu.surreal.cloud:443", "acme_eu", "prod", "eyJ..."
-surreal_register "local_dev", "http://127.0.0.1:8000", "app", "main"
 surreal_use_conn "eu_graph"
 
-# Document CRUD + RFC 6902 JSON Patch + Upsert
-surreal_create "person:alice", "{\\"name\\":\\"Alice\\",\\"role\\":\\"founder\\"}"
-surreal_patch  "person:alice", "[{\\"op\\":\\"replace\\",\\"path\\":\\"/role\\",\\"value\\":\\"ceo\\"}]"
+# v3/v4 Readiness, GraphQL, DEFINE API &amp; Client-Side Transactions
+surreal_ready
+surreal_graphql "{ posts { id title } }", "{\\"limit\\":10}"
+surreal_api     "GET", "/v1/orders"
+surreal_begin                        # commit with surreal_commit r12 / surreal_cancel r12
 
-# Native Graph Edges &amp; Traversal
-surreal_relate   "person:alice", "follows", "person:bob", "{\\"since\\":2026}"
-surreal_traverse "person:alice", "-&gt;follows-&gt;person.name"
-
-# Native Vector KNN (HNSW/MTREE) + BM25 Full-Text + Live Queries
+# Document CRUD + RFC 6902 Patch + Graph + Vector HNSW + BM25 + Live
+surreal_create        "person:alice", "{\\"name\\":\\"Alice\\",\\"role\\":\\"founder\\"}"
+surreal_patch         "person:alice", "[{\\"op\\":\\"replace\\",\\"path\\":\\"/role\\",\\"value\\":\\"ceo\\"}]"
+surreal_relate        "person:alice", "follows", "person:bob", "{\\"since\\":2026}"
 surreal_vector_search "docs", "embedding", "[0.1,0.9,0.2]", 5, "cosine"
 surreal_fts           "articles", "body", "assembly"
-surreal_live          "orders"       # returns live query UUID; stop with surreal_kill r12</pre>
+surreal_live          "orders"
+
+# SurrealDB v4 Native PostgreSQL / MySQL Wire Compatibility works directly too:
+# db_register "surreal_sql", "pgsql", "postgres://root:root@127.0.0.1:5432/prod"</pre>
       </div>`
   },
   {

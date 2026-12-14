@@ -1291,6 +1291,7 @@ function loadLesson(slug) {
   const body = document.getElementById('lBody');
   body.innerHTML = l.html;
   if (window.enhanceCodeWindows) window.enhanceCodeWindows(body);
+  if (window.applyBenchElements && window.ASMVEL_BENCH_DATA) window.applyBenchElements(body, window.ASMVEL_BENCH_DATA);
 
   // Sync live studio to the matching template for this lesson
   const matchTpl = STUDIO_TEMPLATES.findIndex(t => t.lessons.includes(l.slug));
