@@ -3,44 +3,38 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Learn x86-64 Assembly &amp; Asmvel — Interactive Studio Course</title>
-<meta name="description" content="Free 10-lesson interactive training studio: learn x86-64 assembly visually with an animated CPU, live 64/32/16/8-bit register inspector, stack visualizer, instruction REPL, and real Asmvel apps.">
+<title>Learn x86-64 Assembly &amp; Asmvel — Live Browser Assembly Studio</title>
+<meta name="description" content="Write, assemble, step, and run real x86-64 assembly and Asmvel HTTP APIs directly in your browser with a 64 KiB linear-memory virtual Linux kernel, objdump, RAM inspector, and 10 interactive lessons.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Geist+Mono:wght@400;500;600;700&family=Geist:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="../assets/site.css">
 <style>
 /* ===== Studio Course Header (Matched to cpu-learn.jpg) ===== */
-.learn-hero {
-  padding: 46px 0 40px;
-}
+.learn-hero { padding: 44px 0 38px; }
 .learn-hero-inner {
-  max-width: 1360px; margin: 0 auto; padding: 0 24px;
+  max-width: 1400px; margin: 0 auto; padding: 0 24px;
   display: flex; align-items: flex-end; justify-content: space-between; gap: 24px; flex-wrap: wrap;
 }
 .learn-hero h1 {
   margin: 10px 0 10px;
-  font-size: clamp(1.9rem, 3.6vw, 2.85rem);
+  font-size: clamp(1.9rem, 3.5vw, 2.8rem);
   font-weight: 700; letter-spacing: -0.04em; line-height: 1.06;
 }
-.learn-hero p {
-  margin: 0; max-width: 60ch; font-size: 15.5px; color: var(--fg-muted); line-height: 1.6;
-}
-.learn-hero-stats {
-  display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px;
-}
+.learn-hero p { margin: 0; max-width: 62ch; font-size: 15.25px; color: var(--fg-muted); line-height: 1.6; }
+.learn-hero-stats { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
 .learn-hero-actions { display: flex; gap: 10px; flex-wrap: wrap; }
 
 /* ===== Layout Shell ===== */
 .learn-shell {
-  max-width: 1360px; margin: 0 auto; padding: 0 24px;
-  display: grid; grid-template-columns: 296px minmax(0, 1fr);
-  gap: 44px; align-items: start;
+  max-width: 1400px; margin: 0 auto; padding: 0 24px;
+  display: grid; grid-template-columns: 280px minmax(0, 1fr);
+  gap: 38px; align-items: start;
 }
 .learn-side {
   position: sticky; top: 60px;
   max-height: calc(100vh - 60px); overflow-y: auto;
-  padding: 26px 20px 44px 0;
+  padding: 26px 18px 44px 0;
   border-right: 1px solid var(--border);
 }
 .prog-box {
@@ -56,14 +50,14 @@
 }
 .lesson-link {
   display: flex; align-items: center; gap: 10px;
-  padding: 8px 10px; border-radius: 7px; font-size: 13.5px; color: var(--fg-muted);
+  padding: 8px 10px; border-radius: 7px; font-size: 13.25px; color: var(--fg-muted);
   border-left: 2px solid transparent; transition: all 0.14s ease;
 }
 .lesson-link:hover { background: var(--bg-subtle); color: var(--fg); }
 .lesson-link.active { background: var(--red-soft); color: var(--fg); font-weight: 600; border-left-color: var(--red); }
 .l-num {
-  flex: none; width: 24px; height: 24px; border-radius: 50%;
-  display: grid; place-items: center; font: 700 11px/1 var(--mono);
+  flex: none; width: 23px; height: 23px; border-radius: 50%;
+  display: grid; place-items: center; font: 700 10.5px/1 var(--mono);
   border: 1px solid var(--border-strong); color: var(--fg-faint); background: var(--bg);
 }
 .lesson-link.done .l-num { background: var(--green); border-color: var(--green); color: #052e16; }
@@ -71,7 +65,7 @@
 .lesson-link.done.active .l-num { background: var(--green); border-color: var(--green); color: #052e16; }
 
 /* ===== Lesson Main ===== */
-.learn-main { padding: 34px 0 88px; max-width: 900px; min-width: 0; }
+.learn-main { padding: 30px 0 88px; max-width: 1020px; min-width: 0; }
 .l-meta { display: flex; gap: 10px; align-items: center; margin-bottom: 12px; flex-wrap: wrap; }
 .learn-main h1 { margin: 0 0 12px; font-size: clamp(1.85rem, 3vw, 2.45rem); font-weight: 700; letter-spacing: -0.04em; line-height: 1.08; }
 .l-lead { margin: 0 0 26px; padding-bottom: 20px; border-bottom: 1px solid var(--border); font-size: 16px; line-height: 1.65; color: var(--fg-muted); }
@@ -83,57 +77,47 @@
 
 /* ===== Visual Architecture Diagrams inside Lessons ===== */
 .diag-card {
-  margin: 22px 0;
-  border: 1px solid var(--border);
-  border-radius: 12px;
-  overflow: hidden;
-  background: #0b0b0f;
-  color: #fafafa;
-  box-shadow: var(--shadow-md);
+  margin: 22px 0; border: 1px solid var(--border); border-radius: 12px;
+  overflow: hidden; background: #0b0b0f; color: #fafafa; box-shadow: var(--shadow-md);
 }
 .diag-head {
-  padding: 10px 16px;
-  background: #121218;
-  border-bottom: 1px solid rgba(255,255,255,0.08);
+  padding: 10px 16px; background: #121218; border-bottom: 1px solid rgba(255,255,255,0.08);
   display: flex; justify-content: space-between; align-items: center; gap: 10px;
   font: 600 11.5px/1 var(--mono); color: #a1a1aa; text-transform: uppercase; letter-spacing: 0.06em;
 }
-.diag-body {
-  padding: 18px 18px;
-  overflow-x: auto;
-}
+.diag-body { padding: 18px 18px; overflow-x: auto; }
 .diag-body svg { display: block; width: 100%; max-width: 100%; height: auto; }
 
-/* ===== Interactive x86-64 CPU, Stack & SIMD Workbench ===== */
+/* ===== REAL IN-BROWSER x86-64 + UNKERNEL-STYLE ASSEMBLY IDE ===== */
 .wb-studio {
-  border-radius: 14px;
-  overflow: hidden;
-  background: #0a0a0e;
-  color: #fafafa;
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  box-shadow: 0 28px 72px -22px rgba(0, 0, 0, 0.72);
-  margin: 20px 0 32px;
+  border-radius: 14px; overflow: hidden;
+  background: #0a0a0e; color: #fafafa;
+  border: 1px solid rgba(255, 255, 255, 0.13);
+  box-shadow: 0 30px 80px -24px rgba(0, 0, 0, 0.78);
+  margin: 0 0 34px;
 }
 .wb-head {
-  padding: 12px 16px;
-  background: #121218;
+  padding: 11px 16px; background: #121218;
   border-bottom: 1px solid rgba(255, 255, 255, 0.08);
   display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
 }
-.wb-title {
-  display: inline-flex; align-items: center; gap: 8px;
-  font: 600 12.5px/1 var(--mono); color: #fafafa;
+.wb-title { display: inline-flex; align-items: center; gap: 8px; font: 600 12.5px/1 var(--mono); color: #fafafa; }
+.wb-meta-pill {
+  font: 500 10.5px/1 var(--mono); color: #a1a1aa;
+  padding: 4px 8px; border-radius: 999px; background: #1b1b24; border: 1px solid rgba(255,255,255,0.09);
 }
 .wb-controls { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .wb-btn {
-  background: #1c1c24; color: #e4e4e7;
+  background: #1c1c25; color: #e4e4e7;
   border: 1px solid rgba(255,255,255,0.14); border-radius: 6px;
   padding: 6px 11px; font: 500 11.5px/1 var(--mono); cursor: pointer;
   transition: all 0.14s ease;
 }
-.wb-btn:hover { background: #272732; color: #fff; border-color: rgba(255,255,255,0.3); }
+.wb-btn:hover { background: #272734; color: #fff; border-color: rgba(255,255,255,0.3); }
 .wb-btn.primary { background: var(--red); border-color: var(--red); color: #fff; font-weight: 600; }
 .wb-btn.primary:hover { background: var(--red-hover); }
+.wb-btn.ok { background: rgba(74, 222, 128, 0.16); border-color: rgba(74, 222, 128, 0.45); color: #6ee7b7; font-weight: 600; }
+.wb-btn.ok:hover { background: #16a34a; color: #fff; border-color: #16a34a; }
 .wb-btn:disabled { opacity: 0.4; cursor: not-allowed; }
 
 .wb-progs {
@@ -149,147 +133,175 @@
 .wb-prog-tab:hover { color: #fafafa; background: rgba(255,255,255,0.05); }
 .wb-prog-tab.active { color: #ffffff; background: rgba(255,59,47,0.16); border-color: rgba(255,59,47,0.4); }
 
+.wb-challenge-bar {
+  padding: 10px 16px;
+  background: rgba(56, 189, 248, 0.07);
+  border-bottom: 1px solid rgba(56, 189, 248, 0.2);
+  display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+  font: 12.5px/1.45 var(--sans); color: #d4d4d8;
+}
+.wb-challenge-bar.passed {
+  background: rgba(74, 222, 128, 0.1);
+  border-bottom-color: rgba(74, 222, 128, 0.34);
+}
+.wb-challenge-bar strong { color: #7dd3fc; font-family: var(--mono); font-size: 11.5px; text-transform: uppercase; letter-spacing: 0.04em; margin-right: 6px; }
+.wb-challenge-bar.passed strong { color: #4ade80; }
+
 .wb-grid {
   display: grid;
   grid-template-columns: minmax(0, 1.05fr) minmax(0, 1.15fr);
+  min-height: 440px;
 }
-.wb-code-col {
+
+/* Left Column: Real Editable Multi-Line Code Editor */
+.wb-editor-col {
   border-right: 1px solid rgba(255, 255, 255, 0.08);
-  padding: 14px 0;
-  background: #09090d;
-  display: flex; flex-direction: column; justify-content: space-between;
+  background: #08080c;
+  display: flex; flex-direction: column;
 }
-.wb-code-list { font: 12.5px/1.6 var(--mono); }
-.wb-line {
-  display: grid; grid-template-columns: 34px 20px minmax(0, 1fr);
-  align-items: baseline; padding: 4px 14px; gap: 6px;
-  color: #a1a1aa; border-left: 2px solid transparent;
-  transition: background 0.16s ease, color 0.16s ease;
-}
-.wb-line .ln { color: #52525b; font-size: 11px; user-select: none; }
-.wb-line .rip-arrow { color: var(--red); font-weight: 700; opacity: 0; }
-.wb-line.active {
-  background: rgba(255, 59, 47, 0.14);
-  color: #ffffff;
-  border-left-color: var(--red);
-}
-.wb-line.active .rip-arrow { opacity: 1; }
-.wb-line.done { color: #71717a; }
-.wb-line .cmt { color: #6b7280; margin-left: 8px; }
-.wb-line.active .cmt { color: #a1a1aa; }
-
-.wb-explain {
-  margin: 12px 14px 0; padding: 11px 13px; border-radius: 8px;
-  background: #13131b; border: 1px solid rgba(255,255,255,0.09);
-  font: 12.5px/1.55 var(--sans); color: #d4d4d8;
-}
-.wb-explain strong { color: #6ee7b7; font-family: var(--mono); font-weight: 600; }
-
-.wb-state-col {
-  padding: 14px 16px;
-  display: flex; flex-direction: column; gap: 14px;
-  background: #0c0c11;
-}
-.wb-subhead {
+.wb-editor-bar {
+  padding: 8px 14px; background: #0f0f15;
+  border-bottom: 1px solid rgba(255,255,255,0.07);
   display: flex; align-items: center; justify-content: space-between; gap: 8px;
-  font: 600 10.5px/1 var(--mono); text-transform: uppercase; letter-spacing: 0.08em;
-  color: #71717a; margin-bottom: 8px;
+  font: 500 11px/1 var(--mono); color: #a1a1aa;
 }
-.wb-flags { display: flex; gap: 6px; }
-.flag-pill {
-  padding: 3px 7px; border-radius: 4px; font: 600 10.5px/1 var(--mono);
-  background: #18181f; color: #71717a; border: 1px solid rgba(255,255,255,0.08);
-  transition: all 0.2s;
+.wb-editor-wrap {
+  position: relative; flex: 1; display: grid; grid-template-columns: 40px minmax(0, 1fr);
+  min-height: 310px; max-height: 390px; overflow: auto;
 }
-.flag-pill.on { background: rgba(255, 59, 47, 0.2); color: #ff8078; border-color: rgba(255, 59, 47, 0.48); }
+.wb-gutter {
+  padding: 12px 6px 12px 0; text-align: right; user-select: none;
+  background: #0c0c11; border-right: 1px solid rgba(255,255,255,0.06);
+  font: 12.5px/1.62 var(--mono); color: #52525b;
+}
+.wb-gutter .gline { padding-right: 8px; }
+.wb-gutter .gline.active { color: #ff5d52; font-weight: 700; background: rgba(255, 59, 47, 0.16); }
+.wb-textarea {
+  width: 100%; height: 100%; min-height: 310px; resize: none; border: 0; outline: none;
+  background: transparent; color: #f4f4f5;
+  padding: 12px 14px; font: 12.5px/1.62 var(--mono); tab-size: 4; white-space: pre;
+  overflow-x: auto; caret-color: var(--red);
+}
+.wb-status-bar {
+  padding: 10px 14px; border-top: 1px solid rgba(255,255,255,0.08);
+  background: #101017; font: 12px/1.5 var(--mono); color: #d4d4d8;
+}
+.wb-status-bar.err { color: #ff8078; background: rgba(255, 59, 47, 0.1); }
 
-.reg-grid {
-  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 7px;
+/* Right Column: 4 Live Inspector Tabs */
+.wb-inspect-col {
+  background: #0c0c11;
+  display: flex; flex-direction: column;
 }
+.wb-tabs {
+  display: flex; gap: 2px; padding: 6px 12px 0;
+  background: #101016; border-bottom: 1px solid rgba(255,255,255,0.08);
+  overflow-x: auto;
+}
+.wb-tab {
+  background: transparent; border: 0; border-bottom: 2px solid transparent;
+  padding: 8px 12px; font: 500 11.5px/1 var(--mono); color: #888;
+  cursor: pointer; white-space: nowrap; transition: color 0.14s;
+}
+.wb-tab:hover { color: #e4e4e7; }
+.wb-tab.active { color: #ffffff; border-bottom-color: var(--red); }
+
+.wb-pane { display: none; padding: 14px 16px; flex: 1; flex-direction: column; gap: 12px; }
+.wb-pane.active { display: flex; }
+
+.wb-subhead {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
+  font: 600 10.5px/1 var(--mono); text-transform: uppercase; letter-spacing: 0.08em;
+  color: #71717a; margin-bottom: 7px;
+}
+.wb-flags { display: flex; gap: 5px; }
+.flag-pill {
+  padding: 3px 6px; border-radius: 4px; font: 600 10px/1 var(--mono);
+  background: #18181f; color: #71717a; border: 1px solid rgba(255,255,255,0.08);
+}
+.flag-pill.on { background: rgba(255, 59, 47, 0.22); color: #ff8078; border-color: rgba(255, 59, 47, 0.5); }
+
+.reg-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
 .reg-tile {
-  padding: 8px 10px; border-radius: 7px; cursor: pointer;
-  background: #121219; border: 1px solid rgba(255,255,255,0.08);
-  transition: border-color 0.16s, background 0.16s;
+  padding: 7px 9px; border-radius: 7px; cursor: pointer;
+  background: #12121a; border: 1px solid rgba(255,255,255,0.08);
+  transition: border-color 0.14s, background 0.14s;
 }
 .reg-tile:hover { border-color: rgba(255,255,255,0.24); }
 .reg-tile.selected { border-color: #38bdf8; background: rgba(56, 189, 248, 0.09); }
-.reg-tile.changed { animation: regFlash 0.75s ease-out; border-color: var(--red); background: rgba(255, 59, 47, 0.15); }
+.reg-tile.changed { animation: regFlash 0.7s ease-out; border-color: var(--red); background: rgba(255, 59, 47, 0.15); }
 .reg-tile-top { display: flex; justify-content: space-between; align-items: center; }
-.reg-tile .rn { font: 700 11px/1 var(--mono); color: #7dd3fc; }
-.reg-tile .rrole { font: 500 9.5px/1 var(--mono); color: #71717a; }
-.reg-tile .rv { margin-top: 5px; font: 600 13.5px/1.1 var(--mono); color: #ffffff; font-variant-numeric: tabular-nums; }
-.reg-tile .rh { margin-top: 2px; font: 10.5px/1 var(--mono); color: #a1a1aa; overflow: hidden; text-overflow: ellipsis; }
+.reg-tile .rn { font: 700 10.5px/1 var(--mono); color: #7dd3fc; }
+.reg-tile .rrole { font: 500 9px/1 var(--mono); color: #71717a; }
+.reg-tile .rv { margin-top: 4px; font: 600 12.5px/1.1 var(--mono); color: #fff; font-variant-numeric: tabular-nums; overflow: hidden; text-overflow: ellipsis; }
+.reg-tile .rh { margin-top: 2px; font: 10px/1 var(--mono); color: #a1a1aa; overflow: hidden; text-overflow: ellipsis; }
 
-/* 64/32/16/8-bit Register Slicer */
 .bit-slicer {
-  border-radius: 8px; padding: 10px 12px;
+  border-radius: 8px; padding: 9px 11px;
   background: #111118; border: 1px solid rgba(255,255,255,0.08);
 }
-.slice-bar {
-  display: grid; grid-template-columns: 4fr 2fr 1fr 1fr; gap: 4px; margin-top: 8px;
-}
+.slice-bar { display: grid; grid-template-columns: 4fr 2fr 1fr 1fr; gap: 4px; margin-top: 6px; }
 .slice-seg {
-  border-radius: 5px; padding: 6px 7px; font-family: var(--mono);
-  background: #191922; border: 1px solid rgba(255,255,255,0.08);
-  min-width: 0;
+  border-radius: 5px; padding: 5px 6px; font-family: var(--mono);
+  background: #191922; border: 1px solid rgba(255,255,255,0.08); min-width: 0;
 }
 .slice-seg.hi { border-color: rgba(56, 189, 248, 0.35); }
 .slice-seg.lo { border-color: rgba(255, 59, 47, 0.45); background: rgba(255, 59, 47, 0.12); }
-.slice-seg .sk { font-size: 9.5px; color: #a1a1aa; display: block; }
-.slice-seg .sv { font-size: 11px; font-weight: 600; color: #fde68a; display: block; margin-top: 3px; overflow: hidden; text-overflow: ellipsis; }
+.slice-seg .sk { font-size: 9px; color: #a1a1aa; display: block; }
+.slice-seg .sv { font-size: 10.5px; font-weight: 600; color: #fde68a; display: block; margin-top: 2px; overflow: hidden; text-overflow: ellipsis; }
 
-/* Stack + Output Split */
-.wb-mem-row {
-  display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px;
-}
+.wb-mem-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; }
 .wb-panel-sm {
-  border-radius: 8px; padding: 10px 12px;
-  background: #111118; border: 1px solid rgba(255,255,255,0.08);
-  font-family: var(--mono);
+  border-radius: 8px; padding: 9px 11px;
+  background: #111118; border: 1px solid rgba(255,255,255,0.08); font-family: var(--mono);
 }
 .stack-slot {
   display: flex; justify-content: space-between; align-items: center; gap: 6px;
-  padding: 4px 6px; border-radius: 4px; font-size: 11px; color: #a1a1aa;
+  padding: 3px 5px; border-radius: 4px; font-size: 10.5px; color: #a1a1aa;
   border-bottom: 1px solid rgba(255,255,255,0.05);
 }
-.stack-slot.top { background: rgba(255, 59, 47, 0.14); color: #ffffff; border-color: transparent; }
-.stack-slot .sp-tag { font-size: 9.5px; color: #ff8078; font-weight: 700; }
-.ymm-lanes {
-  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; margin-top: 6px;
-}
-.ymm-lane {
-  background: #181822; border: 1px solid rgba(255,255,255,0.08); border-radius: 4px;
-  padding: 4px 5px; text-align: center; font-size: 11px; color: #6ee7b7;
-}
-.wb-console {
-  margin: 6px 0 0; min-height: 54px; max-height: 82px; overflow-y: auto;
-  font: 11.5px/1.5 var(--mono); color: #6ee7b7; white-space: pre-wrap;
-}
+.stack-slot.top { background: rgba(255, 59, 47, 0.14); color: #fff; border-color: transparent; }
+.ymm-lanes { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; margin-top: 4px; }
+.ymm-lane { background: #181822; border: 1px solid rgba(255,255,255,0.08); border-radius: 4px; padding: 3px 4px; text-align: center; font-size: 10.5px; color: #6ee7b7; }
+.wb-console { margin: 6px 0 0; min-height: 44px; max-height: 76px; overflow-y: auto; font: 11.5px/1.45 var(--mono); color: #6ee7b7; white-space: pre-wrap; }
 
-/* Interactive REPL Bar */
-.wb-repl {
-  border-top: 1px solid rgba(255,255,255,0.08);
-  background: #101016; padding: 12px 16px;
-  display: flex; flex-direction: column; gap: 9px;
+/* Kernel Shell (Unkernel-style) */
+.ksh-out {
+  flex: 1; min-height: 270px; max-height: 310px; overflow-y: auto;
+  background: #07070b; border: 1px solid rgba(255,255,255,0.09); border-radius: 8px;
+  padding: 12px 13px; margin: 0; font: 12px/1.55 var(--mono); color: #d4d4d8; white-space: pre-wrap;
 }
-.wb-repl-form {
-  display: flex; gap: 8px; align-items: center;
-}
-.wb-repl-input {
-  flex: 1; min-width: 0;
-  background: #09090d; color: #ffffff;
+.ksh-form { display: flex; gap: 8px; align-items: center; }
+.ksh-input {
+  flex: 1; min-width: 0; background: #07070b; color: #fff;
   border: 1px solid rgba(255,255,255,0.16); border-radius: 7px;
-  padding: 9px 12px; font: 13px/1.2 var(--mono); outline: none;
+  padding: 8px 11px; font: 12.5px/1.2 var(--mono); outline: none;
 }
-.wb-repl-input:focus { border-color: var(--red); }
-.wb-chips { display: flex; flex-wrap: wrap; gap: 5px; }
-.wb-chip {
-  background: #181821; color: #d4d4d8; border: 1px solid rgba(255,255,255,0.1);
-  border-radius: 5px; padding: 4px 8px; font: 500 11px/1 var(--mono); cursor: pointer;
-}
-.wb-chip:hover { border-color: var(--red); color: #fff; }
+.ksh-input:focus { border-color: var(--red); }
 
-/* Interactive Quiz Card */
+/* HTTP Route Tester */
+.http-row { display: flex; gap: 6px; flex-wrap: wrap; }
+.http-sel, .http-path, .http-body {
+  background: #07070b; color: #fff; border: 1px solid rgba(255,255,255,0.15);
+  border-radius: 6px; padding: 7px 10px; font: 12.5px/1.3 var(--mono); outline: none;
+}
+.http-path { flex: 1; min-width: 160px; }
+.http-body { width: 100%; min-height: 66px; resize: vertical; }
+.http-resp {
+  flex: 1; min-height: 150px; max-height: 210px; overflow: auto;
+  background: #07070b; border: 1px solid rgba(255,255,255,0.09); border-radius: 8px;
+  padding: 11px 13px; margin: 0; font: 12px/1.55 var(--mono); color: #6ee7b7; white-space: pre-wrap;
+}
+
+/* RAM Hex & Objdump */
+.mem-pre {
+  background: #07070b; border: 1px solid rgba(255,255,255,0.09); border-radius: 8px;
+  padding: 10px 12px; margin: 0; max-height: 165px; overflow: auto;
+  font: 11.5px/1.5 var(--mono); color: #fde68a; white-space: pre;
+}
+.mem-pre.obj { color: #93c5fd; max-height: 175px; }
+
+/* Quiz & Footer */
 .quiz-card {
   margin-top: 40px; border: 1px solid var(--border-strong); border-radius: 12px;
   padding: 24px 26px; background: var(--bg-card); box-shadow: var(--shadow-sm);
@@ -301,14 +313,12 @@
   text-align: left; padding: 12px 14px; border-radius: 7px;
   border: 1px solid var(--border-strong); background: var(--bg);
   color: var(--fg); font: 14px/1.45 var(--sans); cursor: pointer;
-  transition: border-color 0.14s, background 0.14s;
 }
 .quiz-opt:hover { border-color: var(--fg); }
 .quiz-opt.ok { border-color: var(--green); background: var(--green-soft); color: var(--fg); font-weight: 600; }
 .quiz-opt.bad { border-color: var(--red); background: var(--red-soft); }
 .quiz-exp { margin-top: 14px; font-size: 13.75px; color: var(--fg-muted); display: none; line-height: 1.6; }
 .quiz-exp.show { display: block; }
-
 .lesson-foot {
   margin-top: 36px; padding-top: 22px; border-top: 1px solid var(--border);
   display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap;
@@ -316,9 +326,9 @@
 .mobile-lessons { display: none; padding: 12px 24px; border-bottom: 1px solid var(--border); background: var(--bg-subtle); }
 .mobile-lessons select { width: 100%; padding: 9px 10px; border-radius: 6px; border: 1px solid var(--border-strong); background: var(--bg); color: var(--fg); font: 500 14px/1.2 var(--sans); }
 
-@media (max-width: 1080px) {
+@media (max-width: 1120px) {
   .wb-grid { grid-template-columns: 1fr; }
-  .wb-code-col { border-right: 0; border-bottom: 1px solid rgba(255,255,255,0.08); }
+  .wb-editor-col { border-right: 0; border-bottom: 1px solid rgba(255,255,255,0.08); }
 }
 @media (max-width: 960px) {
   .learn-shell { grid-template-columns: 1fr; }
@@ -327,7 +337,7 @@
   .wb-mem-row { grid-template-columns: 1fr; }
 }
 @media (max-width: 600px) {
-  .learn-hero { padding: 32px 0 28px; }
+  .learn-hero { padding: 30px 0 26px; }
   .learn-hero-inner, .learn-shell { padding: 0 16px; }
   .reg-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .slice-bar { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -344,8 +354,8 @@
 <link rel="manifest" href="../site.webmanifest">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Asmvel">
-<meta property="og:title" content="Learn x86-64 Assembly & Asmvel — 10-Lesson Interactive Studio">
-<meta property="og:description" content="Hands-on 10-lesson interactive studio teaching x86-64 registers, bit slices, stack frames, syscalls, HTTP routes, SQL models, and AVX2 SIMD with a live CPU workbench.">
+<meta property="og:title" content="Learn x86-64 Assembly & Asmvel — Live Browser Assembly Studio">
+<meta property="og:description" content="Write, assemble, step, and test real x86-64 assembly and Asmvel HTTP routes live in your browser with a 64 KiB linear-memory virtual Linux kernel.">
 <meta property="og:url" content="https://jordan-hall.github.io/asmvel/learn/">
 <meta property="og:image" content="https://jordan-hall.github.io/asmvel/assets/og-card.png">
 <meta property="og:image:type" content="image/png">
@@ -353,11 +363,11 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="Asmvel pure-assembly web framework — 78,415 RPS, 109 KiB binary, 10 CPUs and NVIDIA/AMD GPUs">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="Learn x86-64 Assembly & Asmvel — 10-Lesson Interactive Studio">
-<meta name="twitter:description" content="Hands-on 10-lesson interactive studio teaching x86-64 registers, bit slices, stack frames, syscalls, HTTP routes, SQL models, and AVX2 SIMD.">
+<meta name="twitter:title" content="Learn x86-64 Assembly & Asmvel — Live Browser Assembly Studio">
+<meta name="twitter:description" content="Write, assemble, step, and test real x86-64 assembly and Asmvel HTTP routes directly in your browser.">
 <meta name="twitter:image" content="https://jordan-hall.github.io/asmvel/assets/og-card.png">
 <meta name="twitter:image:alt" content="Asmvel — Build at bare metal. Ship like a framework.">
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"Course","name":"Learn x86-64 Assembly & Asmvel","description":"Interactive 10-lesson studio with live x86-64 CPU, bit-slicer, stack inspector, instruction REPL, and quizzes.","provider":{"@type":"Organization","name":"Asmvel","sameAs":"https://jordan-hall.github.io/asmvel/"}}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"Course","name":"Learn x86-64 Assembly & Asmvel","description":"Interactive 10-lesson studio with real in-browser x86-64 assembler, virtual Linux kernel, HTTP route tester, RAM hex dump, objdump, and auto-graded coding challenges.","provider":{"@type":"Organization","name":"Asmvel","sameAs":"https://jordan-hall.github.io/asmvel/"}}</script>
 <!-- ASMVEL_SEO_END -->
 </head>
 <body>
@@ -387,18 +397,18 @@
 <section class="learn-hero brand-banner cpu">
   <div class="learn-hero-inner">
     <div>
-      <div class="eyebrow">Interactive Assembly Studio &middot; Zero Prior Assembly Needed</div>
-      <h1>Learn x86-64 Assembly &amp; Asmvel</h1>
-      <p>Master CPU registers, 64/32/16/8-bit slicing, stack frames, kernel syscalls, and full-stack web APIs with a live animated CPU workbench right inside every lesson.</p>
+      <div class="eyebrow">In-Browser x86-64 Assembler &amp; Virtual Linux Kernel &middot; Zero Install</div>
+      <h1>Write &amp; Run Assembly Live in Your Browser</h1>
+      <p>Edit real x86-64 Intel-syntax assembly and Asmvel HTTP controllers directly below, assemble into machine code, step through registers &amp; RAM, invoke Linux syscalls, and test live HTTP endpoints right in this tab.</p>
       <div class="learn-hero-stats">
-        <span class="badge red">10 Hands-On Lessons</span>
-        <span class="badge ok">Live CPU + Stack + SIMD Lab</span>
-        <span class="badge">Real x86-64 Instruction REPL</span>
-        <span class="badge">Visual Architecture Diagrams</span>
+        <span class="badge red">Real Multi-Line x86-64 Assembler</span>
+        <span class="badge ok">64 KiB Linear RAM &amp; Linux Syscalls</span>
+        <span class="badge">Live Asmvel HTTP Route Tester</span>
+        <span class="badge">Auto-Graded Challenges</span>
       </div>
     </div>
     <div class="learn-hero-actions">
-      <button class="btn-primary" type="button" id="toggleStudioBtn">Hide CPU Lab</button>
+      <button class="btn-primary" type="button" id="toggleStudioBtn">Hide Live IDE</button>
       <a class="btn-outline" href="../docs/">Developer Docs</a>
     </div>
   </div>
@@ -418,79 +428,136 @@
   </aside>
 
   <main class="learn-main">
-    <!-- ===== LIVE INTERACTIVE x86-64 CPU, STACK & SIMD WORKBENCH ===== -->
-    <section class="wb-studio optical-sheen" id="cpuStudio" aria-label="Interactive x86-64 CPU Workbench">
+    <!-- ===== LIVE INTERACTIVE IN-BROWSER x86-64 + ASMVEL STUDIO ===== -->
+    <section class="wb-studio optical-sheen" id="cpuStudio" aria-label="Live In-Browser x86-64 Assembly & Virtual Kernel Studio">
       <div class="wb-head">
         <div class="wb-title">
           <span class="live-dot"></span>
-          <span>Live x86-64 CPU, Stack &amp; SIMD Workbench</span>
+          <span>asmvel-vm &middot; Live x86-64 Assembler &amp; Kernel</span>
+          <span class="wb-meta-pill" id="wbSizePill">0 B .text</span>
         </div>
         <div class="wb-controls">
-          <button class="wb-btn primary" type="button" id="wbPlayBtn">&#9654; Play</button>
+          <button class="wb-btn primary" type="button" id="wbRunBtn">&#9654; Run</button>
+          <button class="wb-btn" type="button" id="wbAutoBtn">Auto-Step</button>
           <button class="wb-btn" type="button" id="wbBackBtn">&larr; Back</button>
           <button class="wb-btn" type="button" id="wbStepBtn">Step &rarr;</button>
+          <button class="wb-btn ok" type="button" id="wbGradeBtn">&#10003; Test Challenge</button>
           <button class="wb-btn" type="button" id="wbResetBtn">Reset</button>
         </div>
       </div>
 
       <div class="wb-progs" id="wbProgTabs" role="tablist"></div>
+      <div class="wb-challenge-bar" id="wbChallengeBar"></div>
 
       <div class="wb-grid">
-        <div class="wb-code-col">
-          <div class="wb-code-list" id="wbCodeList"></div>
-          <div class="wb-explain" id="wbExplain">Click <strong>Play</strong> or <strong>Step &rarr;</strong> to execute the next instruction at <strong>RIP</strong>, or type your own x86-64 instruction below.</div>
+        <!-- Editable Multi-Line Assembly Editor -->
+        <div class="wb-editor-col">
+          <div class="wb-editor-bar">
+            <span id="wbFileLabel">main.s (editable — Ctrl+Enter to run)</span>
+            <span id="wbCycleLabel">cycles: 0</span>
+          </div>
+          <div class="wb-editor-wrap">
+            <div class="wb-gutter" id="wbGutter" aria-hidden="true"></div>
+            <textarea class="wb-textarea" id="wbEditor" spellcheck="false" autocomplete="off" autocapitalize="off" aria-label="Editable x86-64 assembly code"></textarea>
+          </div>
+          <div class="wb-status-bar" id="wbStatus">Ready. Edit any line above and click Run or Step.</div>
         </div>
 
-        <div class="wb-state-col">
-          <div>
-            <div class="wb-subhead">
-              <span>64-Bit Registers (click to inspect bits)</span>
-              <div class="wb-flags">
-                <span class="flag-pill" id="flagZF" title="Zero Flag">ZF=0</span>
-                <span class="flag-pill" id="flagSF" title="Sign Flag">SF=0</span>
-                <span class="flag-pill" id="flagCF" title="Carry Flag">CF=0</span>
-              </div>
-            </div>
-            <div class="reg-grid" id="wbRegGrid"></div>
+        <!-- 4 Live Inspector Tabs -->
+        <div class="wb-inspect-col">
+          <div class="wb-tabs" role="tablist">
+            <button class="wb-tab active" type="button" data-pane="cpu">CPU &amp; Stack</button>
+            <button class="wb-tab" type="button" data-pane="shell">Kernel Shell</button>
+            <button class="wb-tab" type="button" data-pane="http">HTTP Tester</button>
+            <button class="wb-tab" type="button" data-pane="mem">RAM &amp; Objdump</button>
           </div>
 
-          <div class="bit-slicer" id="wbBitSlicer"></div>
-
-          <div class="wb-mem-row">
-            <div class="wb-panel-sm">
-              <div class="wb-subhead" style="margin-bottom:6px">
-                <span>Live Stack (grows down)</span>
-                <span id="wbAlignBadge" style="color:#4ade80">16B ALIGNED</span>
+          <!-- PANE 1: CPU, Bit Slicer, Stack & SIMD -->
+          <div class="wb-pane active" data-pane="cpu">
+            <div>
+              <div class="wb-subhead">
+                <span>64-Bit Registers (click to slice bits)</span>
+                <div class="wb-flags">
+                  <span class="flag-pill" id="flagZF">ZF=0</span>
+                  <span class="flag-pill" id="flagSF">SF=0</span>
+                  <span class="flag-pill" id="flagCF">CF=0</span>
+                  <span class="flag-pill" id="flagOF">OF=0</span>
+                </div>
               </div>
-              <div id="wbStackView"></div>
+              <div class="reg-grid" id="wbRegGrid"></div>
             </div>
-            <div class="wb-panel-sm">
-              <div class="wb-subhead" style="margin-bottom:6px">
-                <span>YMM0 SIMD &amp; Stdout</span>
-                <span style="color:#a1a1aa">256-bit / fd=1</span>
+            <div class="bit-slicer" id="wbBitSlicer"></div>
+            <div class="wb-mem-row">
+              <div class="wb-panel-sm">
+                <div class="wb-subhead" style="margin-bottom:5px">
+                  <span>Live Stack</span>
+                  <span id="wbAlignBadge" style="color:#4ade80">RSP % 16 == 0</span>
+                </div>
+                <div id="wbStackView"></div>
               </div>
-              <div class="ymm-lanes" id="wbYmmView"></div>
-              <pre class="wb-console" id="wbConsole"></pre>
+              <div class="wb-panel-sm">
+                <div class="wb-subhead" style="margin-bottom:5px">
+                  <span>YMM0 SIMD &amp; Stdout</span>
+                  <span style="color:#a1a1aa">fd=1</span>
+                </div>
+                <div class="ymm-lanes" id="wbYmmView"></div>
+                <pre class="wb-console" id="wbConsole"></pre>
+              </div>
             </div>
           </div>
-        </div>
-      </div>
 
-      <div class="wb-repl">
-        <form class="wb-repl-form" id="wbReplForm">
-          <input class="wb-repl-input" id="wbReplInput" type="text" autocomplete="off" spellcheck="false"
-                 placeholder="Type any x86-64 instruction: mov rax, 42  |  add rax, rbx  |  push rax  |  xor eax, eax">
-          <button class="wb-btn primary" type="submit">Execute</button>
-        </form>
-        <div class="wb-chips" id="wbChips">
-          <button class="wb-chip" type="button" data-cmd="mov rax, 42">mov rax, 42</button>
-          <button class="wb-chip" type="button" data-cmd="add rax, 8">add rax, 8</button>
-          <button class="wb-chip" type="button" data-cmd="imul rax, 2">imul rax, 2</button>
-          <button class="wb-chip" type="button" data-cmd="push rax">push rax</button>
-          <button class="wb-chip" type="button" data-cmd="pop rbx">pop rbx</button>
-          <button class="wb-chip" type="button" data-cmd="cmp rax, 100">cmp rax, 100</button>
-          <button class="wb-chip" type="button" data-cmd="shl rax, 1">shl rax, 1</button>
-          <button class="wb-chip" type="button" data-cmd="xor eax, eax">xor eax, eax</button>
+          <!-- PANE 2: Unkernel-Style Virtual Linux Kernel Shell -->
+          <div class="wb-pane" data-pane="shell">
+            <div class="wb-subhead" style="margin-bottom:0">
+              <span>asmvel-vm Virtual Linux Shell (runs your live editor code)</span>
+              <span style="color:#6ee7b7">type: help, run, objdump, curl</span>
+            </div>
+            <pre class="ksh-out" id="kshOut"></pre>
+            <form class="ksh-form" id="kshForm">
+              <input class="ksh-input" id="kshInput" type="text" autocomplete="off" spellcheck="false"
+                     placeholder="e.g. run  |  anvil build  |  objdump  |  mem 0x402000  |  curl GET /api/hello/Jordan">
+              <button class="wb-btn primary" type="submit">Exec</button>
+            </form>
+          </div>
+
+          <!-- PANE 3: Live Asmvel HTTP Route Tester -->
+          <div class="wb-pane" data-pane="http">
+            <div class="wb-subhead" style="margin-bottom:0">
+              <span>Dispatch Real HTTP Requests Into Your Assembled Controller</span>
+              <span id="httpStatBadge" style="color:#a1a1aa">idle</span>
+            </div>
+            <div class="http-row">
+              <select class="http-sel" id="httpMethod" aria-label="HTTP Method">
+                <option value="GET">GET</option>
+                <option value="POST">POST</option>
+                <option value="PUT">PUT</option>
+                <option value="DELETE">DELETE</option>
+              </select>
+              <input class="http-path" id="httpPath" type="text" value="/api/hello/Jordan" aria-label="Request path">
+              <button class="wb-btn primary" type="button" id="httpSendBtn">Send Request</button>
+            </div>
+            <textarea class="http-body" id="httpBody" spellcheck="false" aria-label="Request JSON body">{"name":"Alice"}</textarea>
+            <pre class="http-resp" id="httpResp"># Switch to "06 · Asmvel HTTP API" (or write your own route/controller_fn) and click Send Request!</pre>
+          </div>
+
+          <!-- PANE 4: Live RAM Hex Dump & x86-64 Machine Code Objdump -->
+          <div class="wb-pane" data-pane="mem">
+            <div class="wb-subhead" style="margin-bottom:0">
+              <span>64 KiB Linear RAM Hex Inspector</span>
+              <div style="display:flex;gap:4px">
+                <button class="wb-btn" type="button" data-mem="0x402000" style="padding:3px 7px;font-size:10px">.rodata</button>
+                <button class="wb-btn" type="button" data-mem="0x404000" style="padding:3px 7px;font-size:10px">.data/.bss</button>
+                <button class="wb-btn" type="button" data-mem="0x405800" style="padding:3px 7px;font-size:10px">Arena</button>
+                <button class="wb-btn" type="button" data-mem="rsp" style="padding:3px 7px;font-size:10px">Stack</button>
+              </div>
+            </div>
+            <pre class="mem-pre" id="memDumpPre"></pre>
+            <div class="wb-subhead" style="margin-bottom:0">
+              <span>x86-64 Machine Code Disassembly (objdump -d)</span>
+              <span id="objBytesInfo" style="color:#93c5fd">0 bytes</span>
+            </div>
+            <pre class="mem-pre obj" id="objDumpPre"></pre>
+          </div>
         </div>
       </div>
     </section>
@@ -516,459 +583,572 @@
 
 <footer>
   <div class="footer-bottom" style="margin-top:0;padding-top:0;border-top:0">
-    <span><strong>Asmvel v0.4.0</strong> &middot; Interactive x86-64 Assembly &amp; Asmvel Studio</span>
+    <span><strong>Asmvel v0.4.0</strong> &middot; Live In-Browser x86-64 Assembly Studio</span>
     <span style="display:flex;gap:16px"><a href="../">Overview</a><a href="../docs/">Docs</a><a href="../benchmarks/">Benchmarks</a><a href="../packages/">Packages</a></span>
   </div>
 </footer>
 
+<script src="x86-engine.js"></script>
 <script src="lessons.js"></script>
 <script src="../assets/site.js"></script>
 <script>
 // ============================================================================
-// REAL INTERACTIVE x86-64 CPU, STACK, FLAGS & SIMD WORKBENCH
+// LIVE IN-BROWSER x86-64 + ASMVEL STUDIO & AUTO-GRADED CHALLENGES
 // ============================================================================
-const WB_PROGRAMS = [
+const { assemble, AsmvelVM, RODATA_BASE } = window.AsmvelX86;
+
+const STUDIO_TEMPLATES = [
   {
     id: 'regs',
+    file: '01_registers.s',
     label: '01 · Registers & Math',
-    lessons: ['01-registers', '02-memory-slices'],
-    lines: [
-      { code: 'mov rax, 42',   cmt: '# load return value 42 into rax',     note: 'Loads immediate integer 42 (0x2A) straight into 64-bit register rax — takes 1 CPU clock cycle.' },
-      { code: 'add rax, 8',    cmt: '# rax = 42 + 8 = 50',                 note: 'Adds 8 to rax in place (now 50 / 0x32) and updates CPU flags ZF, SF, CF.' },
-      { code: 'mov rbx, rax',  cmt: '# save 50 in callee-saved rbx',       note: 'Copies rax into rbx. Under SysV ABI, rbx is callee-saved so called functions preserve it.' },
-      { code: 'imul rax, 4',   cmt: '# rax = 50 * 4 = 200 (HTTP OK)',      note: 'Signed integer multiply: rax becomes 200 (0xC8), the HTTP 200 OK status code.' },
-      { code: 'mov rdi, rax',  cmt: '# 1st function argument in rdi',      note: 'Moves 200 into rdi — the first integer parameter register for SysV ABI calls.' },
-      { code: 'xor eax, eax',  cmt: '# 2-byte zeroing of full 64-bit rax', note: 'Writing 32-bit eax automatically zeroes upper 32 bits of rax, sets ZF=1, and encodes in just 2 bytes!' }
-    ]
+    lessons: ['01-registers'],
+    challenge: 'Edit the code so rax ends at 200 (HTTP OK) and rbx holds 50, then click Test Challenge.',
+    code: `.intel_syntax noprefix
+.text
+.globl _start
+_start:
+    mov rax, 42           # rax = 42 (0x2A)
+    add rax, 8            # rax = 50
+    mov rbx, rax          # save 50 in callee-saved rbx
+    imul rax, 4           # rax = 200 (HTTP 200 OK!)
+    mov rdi, rax          # 1st SysV argument = 200`,
+    grade: vm => {
+      vm.run();
+      if (vm.regs.rax === 200n && vm.regs.rbx === 50n) return { pass: true, msg: 'PASS! rax = 200 and rbx = 50 in ' + vm.cycles + ' cycles.' };
+      return { pass: false, msg: `Expected rax=200 and rbx=50, got rax=${vm.regs.rax}, rbx=${vm.regs.rbx}.` };
+    }
+  },
+  {
+    id: 'memory',
+    file: '02_memory_slices.s',
+    label: '02 · Memory & Slices',
+    lessons: ['02-memory-slices'],
+    challenge: 'Store 99 into [rip + counter] and load the first byte of greeting ("H" = 72) into rcx.',
+    code: `.intel_syntax noprefix
+.section .rodata
+greeting: .asciz "Hello Asmvel"
+
+.bss
+counter:  .skip 8
+
+.text
+_start:
+    lea rax, [rip + greeting]          # rax = pointer address in .rodata
+    movzx rcx, byte ptr [rax]          # rcx = 'H' (0x48 = 72)
+    mov qword ptr [rip + counter], 99  # write 64-bit 99 into .bss RAM
+    mov rdx, [rip + counter]           # read 99 back into rdx`,
+    grade: vm => {
+      vm.run();
+      if (vm.regs.rcx === 72n && vm.regs.rdx === 99n) return { pass: true, msg: "PASS! Loaded 'H' (0x48) from .rodata and round-tripped 99 through .bss RAM." };
+      return { pass: false, msg: `Expected rcx=72 ('H') and rdx=99, got rcx=${vm.regs.rcx}, rdx=${vm.regs.rdx}.` };
+    }
   },
   {
     id: 'loop',
-    label: '02 · Loop & Flags (Sum 1..5)',
+    file: '03_loops_flags.s',
+    label: '03 · Loop & Sum 1..10',
     lessons: ['03-control-flow'],
-    lines: [
-      { code: 'xor eax, eax',  cmt: '# sum = 0',                           note: 'Clears rax (sum = 0) and sets Zero Flag ZF=1.' },
-      { code: 'mov rcx, 1',    cmt: '# i = 1',                             note: 'Initializes loop counter rcx to 1.' },
-      { code: 'add rax, rcx',  cmt: '# sum += i  (loop top)',              note: 'Accumulates current counter rcx into rax.' },
-      { code: 'inc rcx',       cmt: '# i++',                               note: 'Increments loop counter rcx by 1.' },
-      { code: 'cmp rcx, 5',    cmt: '# sets flags for (i - 5)',            note: 'Computes rcx - 5 without storing the result, setting ZF/SF/CF for the conditional jump.' },
-      { code: 'jle 2',         cmt: '# if i <= 5 jump back to line 3',     note: 'Jump if Less-or-Equal (ZF=1 or SF=1): loops back until i exceeds 5, leaving sum = 15 in rax!' }
-    ]
+    challenge: 'Run the GAS numeric-label loop so rax accumulates the sum 1..10 = 55. Try changing 10 to 100!',
+    code: `.intel_syntax noprefix
+.text
+_start:
+    xor eax, eax          # sum = 0 (2-byte instruction!)
+    mov rcx, 1            # i = 1
+10: cmp rcx, 10           # compare i with 10 -> sets ZF/SF/OF
+    jg 20f                # if i > 10 jump FORWARD to 20:
+    add rax, rcx          # sum += i
+    inc rcx               # i++
+    jmp 10b               # jump BACKWARD to 10:
+20: mov r12, rax          # final sum (55) saved in r12`,
+    grade: vm => {
+      vm.run();
+      if (vm.regs.rax === 55n) return { pass: true, msg: `PASS! Loop summed 1..10 = 55 in ${vm.cycles} CPU instructions.` };
+      return { pass: false, msg: `Expected rax=55 (sum 1..10), got rax=${vm.regs.rax}.` };
+    }
   },
   {
     id: 'stack',
-    label: '03 · Stack Frame & 16B Align',
+    file: '04_functions_stack.s',
+    label: '04 · Stack & call/ret',
     lessons: ['04-functions-abi'],
-    lines: [
-      { code: 'push rbp',      cmt: '# save caller frame pointer',         note: 'Decrements rsp by 8 and stores caller rbp on the stack. Watch the 16B alignment badge!' },
-      { code: 'mov rbp, rsp',  cmt: '# establish new stack frame',         note: 'Anchors rbp at current rsp so local variables have fixed negative offsets.' },
-      { code: 'push r12',      cmt: '# save callee-saved r12',             note: 'Pushes r12 (8 bytes). rsp is now 8 bytes off 16-byte alignment — C calls would crash here!' },
-      { code: 'sub rsp, 8',    cmt: '# restore rsp % 16 == 0!',            note: 'Subtracts 8 padding bytes so rsp % 16 == 0 again — required before calling OpenSSL or SQLite.' },
-      { code: 'mov r12, 201',  cmt: '# safely use r12 as local variable',  note: 'r12 now safely holds local state (201) across any nested function call.' },
-      { code: 'add rsp, 8',    cmt: '# release alignment padding',         note: 'Reverses the 8-byte stack padding before restoring saved registers.' },
-      { code: 'pop r12',       cmt: '# restore caller r12',                note: 'Pops original r12 back off the stack and advances rsp by 8.' },
-      { code: 'pop rbp',       cmt: '# restore caller rbp (ready to ret)', note: 'Restores caller frame pointer — stack is back to its exact entry address!' }
-    ]
+    challenge: 'Call add_two(19, 23) using SysV ABI args (rdi, rsi) and return 42 in rax with rsp 16B aligned.',
+    code: `.intel_syntax noprefix
+.text
+_start:
+    mov rdi, 19           # 1st arg
+    mov rsi, 23           # 2nd arg
+    call add_two          # pushes return addr -> jumps to add_two
+    mov r12, rax          # save result (42)
+    mov eax, 60           # SYS_exit
+    xor edi, edi
+    syscall
+
+add_two:
+    push rbp              # align stack to 16 bytes
+    mov rbp, rsp
+    lea rax, [rdi + rsi]  # fast 1-cycle addition into rax!
+    pop rbp
+    ret`,
+    grade: vm => {
+      vm.run();
+      const aligned = (vm.regs.rsp % 16n) === 0n;
+      if (vm.regs.r12 === 42n && aligned) return { pass: true, msg: 'PASS! add_two(19, 23) returned 42 with RSP 16-byte aligned.' };
+      return { pass: false, msg: `Expected r12=42 and aligned rsp, got r12=${vm.regs.r12}.` };
+    }
   },
   {
     id: 'syscall',
-    label: '04 · Linux write() Syscall',
+    file: '05_linux_syscall.s',
+    label: '05 · Linux Syscall',
     lessons: ['05-syscalls-pal'],
-    lines: [
-      { code: 'mov eax, 1',    cmt: '# SYS_write = 1',                     note: 'Linux x86-64 syscall #1 is write(fd, buf, count).' },
-      { code: 'mov edi, 1',    cmt: '# fd = 1 (stdout)',                   note: 'File descriptor 1 writes directly to standard output.' },
-      { code: 'mov rsi, 0x402000', cmt: '# ptr -> "Hello Asmvel!\\n"',     note: 'Loads pointer to the read-only .rodata string slice.' },
-      { code: 'mov edx, 14',   cmt: '# len = 14 bytes',                    note: 'Exact byte count — zero runtime strlen scan required.' },
-      { code: 'syscall',       cmt: '# trap directly into Linux kernel',   note: 'CPU switches to Ring 0, kernel writes 14 bytes to stdout, and returns bytes written (14) in rax!' },
-      { code: 'mov eax, 60',   cmt: '# SYS_exit = 60',                     note: 'Prepares Linux SYS_exit (60) to terminate cleanly.' },
-      { code: 'xor edi, edi',  cmt: '# exit code = 0',                     note: 'Sets exit code 0 in rdi.' },
-      { code: 'syscall',       cmt: '# process exits cleanly (0)',         note: 'Kernel reclaims the 109 KiB process with exit status 0.' }
-    ]
+    challenge: 'Invoke Linux SYS_write (1) to print a greeting to stdout, then exit cleanly with SYS_exit (60).',
+    code: `.intel_syntax noprefix
+.section .rodata
+msg: .ascii "Hello from bare metal!\\n"
+
+.text
+.globl _start
+_start:
+    mov eax, 1            # SYS_write (1)
+    mov edi, 1            # fd = 1 (stdout)
+    lea rsi, [rip + msg]  # buffer address
+    mov edx, 23           # exact byte length
+    syscall               # trap to virtual Linux kernel!
+
+    mov eax, 60           # SYS_exit (60)
+    xor edi, edi          # exit code 0
+    syscall`,
+    grade: vm => {
+      vm.run();
+      if (vm.stdout.trim().length > 0 && vm.exitCode === 0) return { pass: true, msg: `PASS! Kernel wrote ${vm.stdout.length} bytes to stdout and exited with 0.` };
+      return { pass: false, msg: 'Expected non-empty stdout from SYS_write and exitCode 0.' };
+    }
   },
   {
-    id: 'http_simd',
-    label: '05 · HTTP 201 + AVX2 SIMD',
+    id: 'http',
+    file: 'routes/api.s',
+    label: '06 · Asmvel HTTP API',
     lessons: ['06-first-asmvel-app', '07-requests-validation', '08-orm-databases', '09-views-auth-s3', '10-testing-ship'],
-    lines: [
-      { code: 'mov rax, 201',      cmt: '# respond_status 201',            note: 'Sets HTTP 201 Created response status without any heap allocation.' },
-      { code: 'mov rdi, 0x4021A0', cmt: '# slice ptr -> "Alice"',          note: 'Zero-copy pointer directly into the incoming request buffer.' },
-      { code: 'mov rsi, 5',        cmt: '# slice len = 5 bytes',           note: 'Asmvel passes strings as (ptr, len) slices just like Rust &str.' },
-      { code: 'vaddps ymm0',       cmt: '# 8-wide 256-bit AVX2 float add', note: 'Single CPU instruction adds 8 x 32-bit floats in parallel inside 256-bit YMM0!' },
-      { code: 'vfmadd ymm0',       cmt: '# FMA3 fused multiply-add x8',    note: 'AMD Zen & Intel FMA3 executes 8 fused multiply-adds in 1 cycle (16 FLOPs/cycle)!' },
-      { code: 'emit_http',         cmt: '# flush HTTP/1.1 201 JSON',       note: 'Flushes the pre-built arena buffer straight to the socket with zero garbage collection.' }
-    ]
+    challenge: 'Edit this real Asmvel API, then hit Send Request in the HTTP Tester tab (or click Test Challenge)!',
+    code: `.include "asmvel.inc"
+
+route_group "/api"
+    route "GET",  "/hello/{name}", HelloController_show, "api.hello"
+    route "POST", "/users",        UserController_store, "api.users.store"
+end_group
+
+controller_fn HelloController_show
+    param "name"                       # rax = ptr, rdx = len
+    mov r12, rax
+    mov r13, rdx
+    respond_status 200
+    respond_json
+    json_obj
+        json_field_lit "framework", "Asmvel"
+        json_field_str "name", r12, r13
+        json_field_int "binary_kib", 109
+    json_end
+end_fn
+
+controller_fn UserController_store
+    validate "name:required|min:2", .Lfail
+    json_input "name"
+    mov r12, rax
+    mov r13, rdx
+    respond_status 201
+    respond_json
+    json_obj
+        json_field_str "created", r12, r13
+        json_field_bool "bare_metal", 1
+    json_end
+.Lfail:
+end_fn`,
+    grade: vm => {
+      const r1 = vm.dispatchHttp('GET', '/api/hello/Jordan', '');
+      const r2 = vm.dispatchHttp('POST', '/api/users', '{"name":"Alice"}');
+      const r3 = vm.dispatchHttp('POST', '/api/users', '{"name":""}');
+      if (r1.status === 200 && r1.body.includes('Jordan') && r2.status === 201 && r2.body.includes('Alice') && r3.status === 422) {
+        return { pass: true, msg: `PASS! GET /api/hello/Jordan (200), POST /api/users (201), & validation error (422) all passed in ${r1.cycles + r2.cycles} cycles!` };
+      }
+      return { pass: false, msg: `HTTP check failed: GET=${r1.status}, POST=${r2.status}, Invalid=${r3.status}.` };
+    }
   }
 ];
 
-const REG_META = [
-  { k: 'rax', role: 'return / sys' },
-  { k: 'rbx', role: 'callee-save' },
-  { k: 'rcx', role: 'arg4 / loop' },
-  { k: 'rdx', role: 'arg3 / len' },
-  { k: 'rdi', role: 'arg1 / ptr' },
-  { k: 'rsi', role: 'arg2 / src' },
-  { k: 'r12', role: 'local (safe)' },
-  { k: 'rsp', role: 'stack ptr' },
-  { k: 'rbp', role: 'frame base' }
+const REG_DISPLAY = [
+  { k: 'rax', role: 'return/sys' }, { k: 'rbx', role: 'callee-save' }, { k: 'rcx', role: 'arg4/loop' },
+  { k: 'rdx', role: 'arg3/len' },   { k: 'rdi', role: 'arg1/ptr' },    { k: 'rsi', role: 'arg2/src' },
+  { k: 'r12', role: 'local' },      { k: 'rsp', role: 'stack ptr' },   { k: 'rbp', role: 'frame base' }
 ];
 
-const MASK64 = 0xFFFFFFFFFFFFFFFFn;
-function makeInitialCpu() {
-  return {
-    regs: {
-      rax: 0n, rbx: 0n, rcx: 0n, rdx: 0n, rdi: 0n, rsi: 0n,
-      r12: 7n, rsp: 0x7FFEFFF0n, rbp: 0x7FFF0010n
-    },
-    flags: { ZF: 0, SF: 0, CF: 0 },
-    stack: new Map([[0x7FFEFFF0n, 0x401080n]]),
-    ymm0: [1, 2, 3, 4],
-    ip: 0,
-    changed: '',
-    console: '',
-    explain: 'Click Play or Step to execute instructions at RIP, or type any x86-64 instruction below.'
-  };
-}
-function cloneCpu(s) {
-  return {
-    regs: { ...s.regs },
-    flags: { ...s.flags },
-    stack: new Map(s.stack),
-    ymm0: [...s.ymm0],
-    ip: s.ip,
-    changed: s.changed,
-    console: s.console,
-    explain: s.explain
-  };
-}
-
-let wbProgIdx = 0;
-let cpu = makeInitialCpu();
-let cpuHist = [];
+let curTplIdx = 0;
+let curProg = null;
+let curVm = null;
+let vmHist = [];
 let selectedReg = 'rax';
-let wbTimer = null;
+let memViewTarget = '0x402000';
+let autoTimer = null;
+let kshLines = [
+  '[0.008s] asmvel-vm 0.4.0 x86_64 virtual kernel booted (64 KiB linear RAM)',
+  '[0.011s] mounted VFS: /workspace/{01_registers.s..routes/api.s}',
+  'Type "help", "run", "objdump", "regs", "mem 0x402000", or "curl GET /api/hello/Jordan".'
+];
 
-function parseVal(tok) {
-  const t = tok.trim().toLowerCase();
-  const r32 = { eax:'rax', ebx:'rbx', ecx:'rcx', edx:'rdx', edi:'rdi', esi:'rsi', r12d:'r12', esp:'rsp', ebp:'rbp' };
-  if (t in cpu.regs) return { isReg: true, reg: t, is32: false, val: cpu.regs[t] };
-  if (t in r32) return { isReg: true, reg: r32[t], is32: true, val: cpu.regs[r32[t]] & 0xFFFFFFFFn };
-  if (/^-?0x[0-9a-f]+$/i.test(t) || /^-?\d+$/.test(t)) return { isReg: false, val: BigInt(t) & MASK64 };
-  return null;
-}
-function setFlagsFrom(val64, cf) {
-  const v = val64 & MASK64;
-  cpu.flags.ZF = v === 0n ? 1 : 0;
-  cpu.flags.SF = (v >> 63n) === 1n ? 1 : 0;
-  if (cf !== undefined) cpu.flags.CF = cf ? 1 : 0;
-}
-function execInstruction(raw, customNote) {
-  const clean = raw.split('#')[0].trim();
-  if (!clean) return { ok: false, msg: 'Empty instruction.' };
-  const sp = clean.indexOf(' ');
-  const op = (sp === -1 ? clean : clean.slice(0, sp)).toLowerCase();
-  const args = sp === -1 ? [] : clean.slice(sp + 1).split(',').map(s => s.trim()).filter(Boolean);
-
-  if (op === 'syscall') {
-    const nr = Number(cpu.regs.rax);
-    if (nr === 1) {
-      cpu.console += 'Hello Asmvel!\n';
-      cpu.regs.rax = cpu.regs.rdx || 14n;
-      cpu.changed = 'rax';
-      cpu.explain = customNote || 'Linux SYS_write(1, ptr, len) wrote to stdout and returned bytes written in rax.';
-    } else if (nr === 60) {
-      cpu.console += `[process exited with status ${cpu.regs.rdi}]\n`;
-      cpu.changed = 'rax';
-      cpu.explain = customNote || 'Linux SYS_exit terminated the process cleanly.';
-    } else {
-      cpu.console += `[syscall #${nr}]\n`;
-      cpu.explain = customNote || `Executed Linux syscall #${nr}.`;
-    }
-    return { ok: true };
-  }
-  if (op === 'vaddps') {
-    cpu.ymm0 = cpu.ymm0.map((v, i) => v + (i + 1) * 10);
-    cpu.changed = 'ymm0';
-    cpu.explain = customNote || 'Executed 256-bit AVX2 vaddps across all float lanes in parallel.';
-    return { ok: true };
-  }
-  if (op === 'vfmadd') {
-    cpu.ymm0 = cpu.ymm0.map(v => v * 2 + 1);
-    cpu.changed = 'ymm0';
-    cpu.explain = customNote || 'Executed FMA3 fused multiply-add (dst = dst * 2 + 1) in 1 cycle.';
-    return { ok: true };
-  }
-  if (op === 'emit_http') {
-    cpu.console += 'HTTP/1.1 201 Created\n{"created":"Alice","simd":[' + cpu.ymm0.join(',') + ']}\n';
-    cpu.changed = 'rax';
-    cpu.explain = customNote || 'Flushed zero-copy arena buffer straight to the TCP socket.';
-    return { ok: true };
-  }
-  if (op === 'jle' && args.length === 1) {
-    const target = parseInt(args[0], 10);
-    if (cpu.flags.ZF === 1 || cpu.flags.SF === 1) {
-      cpu.ip = target;
-      cpu.explain = (customNote || 'jle taken.') + ` (Taken: jumped back to line ${target + 1})`;
-      return { ok: true, jumped: true };
-    }
-    cpu.explain = 'jle NOT taken (rcx > 5) — loop finished! Final sum = ' + cpu.regs.rax.toString() + ' in rax.';
-    return { ok: true };
-  }
-
-  if (op === 'push' && args.length === 1) {
-    const src = parseVal(args[0]);
-    if (!src) return { ok: false, msg: `Unknown operand: ${args[0]}` };
-    cpu.regs.rsp = (cpu.regs.rsp - 8n) & MASK64;
-    cpu.stack.set(cpu.regs.rsp, src.val);
-    cpu.changed = 'rsp';
-    cpu.explain = customNote || `Pushed 0x${src.val.toString(16)} onto stack; rsp is now 0x${cpu.regs.rsp.toString(16)}.`;
-    return { ok: true };
-  }
-  if (op === 'pop' && args.length === 1) {
-    const dst = parseVal(args[0]);
-    if (!dst || !dst.isReg) return { ok: false, msg: `pop requires a register destination.` };
-    const top = cpu.stack.has(cpu.regs.rsp) ? cpu.stack.get(cpu.regs.rsp) : 0n;
-    cpu.stack.delete(cpu.regs.rsp);
-    cpu.regs.rsp = (cpu.regs.rsp + 8n) & MASK64;
-    cpu.regs[dst.reg] = top;
-    cpu.changed = dst.reg;
-    cpu.explain = customNote || `Popped 0x${top.toString(16)} into ${dst.reg}; rsp advanced to 0x${cpu.regs.rsp.toString(16)}.`;
-    return { ok: true };
-  }
-  if ((op === 'inc' || op === 'dec' || op === 'not' || op === 'neg') && args.length === 1) {
-    const dst = parseVal(args[0]);
-    if (!dst || !dst.isReg) return { ok: false, msg: `${op} requires a register.` };
-    let res = dst.val;
-    if (op === 'inc') res = (res + 1n) & MASK64;
-    else if (op === 'dec') res = (res - 1n) & MASK64;
-    else if (op === 'not') res = (~res) & MASK64;
-    else if (op === 'neg') res = (0n - res) & MASK64;
-    if (dst.is32) res &= 0xFFFFFFFFn;
-    cpu.regs[dst.reg] = res;
-    if (op !== 'not') setFlagsFrom(res);
-    cpu.changed = dst.reg;
-    cpu.explain = customNote || `Executed ${clean} -> ${dst.reg} = ${res.toString()} (0x${res.toString(16)}).`;
-    return { ok: true };
-  }
-
-  if (args.length === 2) {
-    const dst = parseVal(args[0]);
-    const src = parseVal(args[1]);
-    if (!dst || !dst.isReg) return { ok: false, msg: `Destination must be a register (got "${args[0]}").` };
-    if (!src) return { ok: false, msg: `Invalid source operand "${args[1]}".` };
-    let res = dst.val;
-    let cf;
-    if (op === 'mov') {
-      res = src.val;
-      if (dst.is32) res &= 0xFFFFFFFFn;
-      cpu.regs[dst.reg] = res;
-    } else if (op === 'add') {
-      const full = dst.val + src.val;
-      cf = full > MASK64;
-      res = full & (dst.is32 ? 0xFFFFFFFFn : MASK64);
-      cpu.regs[dst.reg] = res;
-      setFlagsFrom(res, cf);
-    } else if (op === 'sub') {
-      cf = dst.val < src.val;
-      res = (dst.val - src.val) & (dst.is32 ? 0xFFFFFFFFn : MASK64);
-      cpu.regs[dst.reg] = res;
-      setFlagsFrom(res, cf);
-    } else if (op === 'cmp') {
-      cf = dst.val < src.val;
-      const diff = (dst.val - src.val) & MASK64;
-      setFlagsFrom(diff, cf);
-      cpu.changed = '';
-      cpu.explain = customNote || `Compared ${args[0]} (${dst.val}) vs ${args[1]} (${src.val}) -> ZF=${cpu.flags.ZF}, SF=${cpu.flags.SF}, CF=${cpu.flags.CF}.`;
-      return { ok: true };
-    } else if (op === 'xor') {
-      res = (dst.val ^ src.val) & (dst.is32 ? 0xFFFFFFFFn : MASK64);
-      cpu.regs[dst.reg] = res;
-      setFlagsFrom(res, false);
-    } else if (op === 'and') {
-      res = (dst.val & src.val) & (dst.is32 ? 0xFFFFFFFFn : MASK64);
-      cpu.regs[dst.reg] = res;
-      setFlagsFrom(res, false);
-    } else if (op === 'or') {
-      res = (dst.val | src.val) & (dst.is32 ? 0xFFFFFFFFn : MASK64);
-      cpu.regs[dst.reg] = res;
-      setFlagsFrom(res, false);
-    } else if (op === 'imul') {
-      res = (dst.val * src.val) & (dst.is32 ? 0xFFFFFFFFn : MASK64);
-      cpu.regs[dst.reg] = res;
-      setFlagsFrom(res);
-    } else if (op === 'shl') {
-      const n = src.val & 63n;
-      res = (dst.val << n) & (dst.is32 ? 0xFFFFFFFFn : MASK64);
-      cpu.regs[dst.reg] = res;
-      setFlagsFrom(res);
-    } else if (op === 'shr') {
-      const n = src.val & 63n;
-      res = (dst.val >> n) & (dst.is32 ? 0xFFFFFFFFn : MASK64);
-      cpu.regs[dst.reg] = res;
-      setFlagsFrom(res);
-    } else {
-      return { ok: false, msg: `Unsupported opcode "${op}". Try mov, add, sub, imul, xor, and, or, shl, shr, cmp, inc, dec, push, pop.` };
-    }
-    cpu.changed = dst.reg;
-    cpu.explain = customNote || `Executed ${clean} -> ${dst.reg} = ${res.toString()} (0x${res.toString(16)}).`;
-    return { ok: true };
-  }
-  return { ok: false, msg: `Could not parse "${clean}". Example: mov rax, 42` };
-}
+const editorEl = document.getElementById('wbEditor');
+const gutterEl = document.getElementById('wbGutter');
+const statusEl = document.getElementById('wbStatus');
 
 function fmtHex64(v) {
-  return '0x' + (v & MASK64).toString(16).toUpperCase().padStart(8, '0');
+  return '0x' + (BigInt(v) & 0xFFFFFFFFFFFFFFFFn).toString(16).toUpperCase().padStart(8, '0');
 }
+
+function updateGutter() {
+  const lines = editorEl.value.split('\n');
+  const activeSrcLine = (curVm && !curVm.halted && curProg && curProg.instrs[curVm.ip])
+    ? curProg.instrs[curVm.ip].srcLine : -1;
+  gutterEl.innerHTML = lines.map((_, i) => `<div class="gline ${i + 1 === activeSrcLine ? 'active' : ''}">${i + 1}</div>`).join('');
+}
+
+function rebuildFromEditor(keepMsg) {
+  stopAuto();
+  const src = editorEl.value;
+  curProg = assemble(src);
+  vmHist = [];
+  if (!curProg.ok) {
+    statusEl.className = 'wb-status-bar err';
+    statusEl.textContent = 'Assembler error: ' + curProg.errors[0];
+    document.getElementById('wbSizePill').textContent = 'ERR';
+    return false;
+  }
+  curVm = new AsmvelVM(curProg);
+  document.getElementById('wbSizePill').textContent = `${curProg.textSize} B .text · ${curProg.rodataSize} B .rodata`;
+  if (!keepMsg) {
+    statusEl.className = 'wb-status-bar';
+    statusEl.textContent = `Assembled ${curProg.instrs.length} instructions (${curProg.textSize} bytes). Ready to Run or Step.`;
+  }
+  renderAll();
+  return true;
+}
+
 function renderBitSlicer() {
-  const v = cpu.regs[selectedReg] & MASK64;
+  const v = curVm ? curVm.regs[selectedReg] : 0n;
   const hi32 = (v >> 32n) & 0xFFFFFFFFn;
   const eax  = v & 0xFFFFFFFFn;
   const ax   = v & 0xFFFFn;
-  const ah   = (v >> 8n) & 0xFFn;
   const al   = v & 0xFFn;
   const base = selectedReg.toUpperCase();
-  const n32 = base.startsWith('R') && /^R\d/.test(base) ? base + 'D' : 'E' + base.slice(1);
-  const n16 = base.startsWith('R') && /^R\d/.test(base) ? base + 'W' : base.slice(1);
-  const n8  = base.startsWith('R') && /^R\d/.test(base) ? base + 'B' : base[1] + 'L';
+  const n32 = /^R\d/.test(base) ? base + 'D' : 'E' + base.slice(1);
+  const n16 = /^R\d/.test(base) ? base + 'W' : base.slice(1);
+  const n8  = /^R\d/.test(base) ? base + 'B' : base[1] + 'L';
   document.getElementById('wbBitSlicer').innerHTML = `
-    <div class="wb-subhead" style="margin-bottom:4px">
-      <span>Sub-Register Slicer &middot; <strong style="color:#7dd3fc">${base}</strong> (64-bit)</span>
+    <div class="wb-subhead" style="margin-bottom:3px">
+      <span>Sub-Register Slicer &middot; <strong style="color:#7dd3fc">${base}</strong></span>
       <span style="color:#fde68a">dec: ${BigInt.asIntN(64, v).toString()}</span>
     </div>
     <div class="slice-bar">
-      <div class="slice-seg"><span class="sk">Bits 63..32 (upper)</span><span class="sv">0x${hi32.toString(16).toUpperCase().padStart(8, '0')}</span></div>
+      <div class="slice-seg"><span class="sk">Bits 63..32</span><span class="sv">0x${hi32.toString(16).toUpperCase().padStart(8, '0')}</span></div>
       <div class="slice-seg hi"><span class="sk">${n32} [31:0]</span><span class="sv">0x${eax.toString(16).toUpperCase().padStart(8, '0')}</span></div>
       <div class="slice-seg"><span class="sk">${n16} [15:0]</span><span class="sv">0x${ax.toString(16).toUpperCase().padStart(4, '0')}</span></div>
       <div class="slice-seg lo"><span class="sk">${n8} [7:0]</span><span class="sv">0x${al.toString(16).toUpperCase().padStart(2, '0')} (${al})</span></div>
     </div>`;
 }
 
-function renderWorkbench() {
-  const prog = WB_PROGRAMS[wbProgIdx];
-  // Program selector tabs
-  document.getElementById('wbProgTabs').innerHTML = WB_PROGRAMS.map((p, i) => `
-    <button class="wb-prog-tab ${i === wbProgIdx ? 'active' : ''}" type="button" data-pi="${i}">${p.label}</button>`).join('');
-  document.querySelectorAll('.wb-prog-tab').forEach(b => b.onclick = () => selectProgram(+b.dataset.pi));
-
-  // Instruction lines
-  document.getElementById('wbCodeList').innerHTML = prog.lines.map((ln, i) => `
-    <div class="wb-line ${i === cpu.ip ? 'active' : (i < cpu.ip ? 'done' : '')}">
-      <span class="ln">${String(i + 1).padStart(2, '0')}</span>
-      <span class="rip-arrow">&#9654;</span>
-      <span>${ln.code}<span class="cmt">${ln.cmt}</span></span>
-    </div>`).join('');
-
-  document.getElementById('wbExplain').innerHTML = cpu.explain;
+function renderAll() {
+  if (!curVm || !curProg) return;
+  updateGutter();
+  document.getElementById('wbCycleLabel').textContent = `cycles: ${curVm.cycles} · ip: ${curVm.ip}/${curProg.instrs.length}`;
 
   // Flags
-  ['ZF', 'SF', 'CF'].forEach(f => {
+  ['ZF', 'SF', 'CF', 'OF'].forEach(f => {
     const el = document.getElementById('flag' + f);
-    el.textContent = `${f}=${cpu.flags[f]}`;
-    el.classList.toggle('on', cpu.flags[f] === 1);
+    el.textContent = `${f}=${curVm.flags[f]}`;
+    el.classList.toggle('on', curVm.flags[f] === 1);
   });
 
   // Registers
-  document.getElementById('wbRegGrid').innerHTML = REG_META.map(r => {
-    const val = cpu.regs[r.k];
+  document.getElementById('wbRegGrid').innerHTML = REG_DISPLAY.map(r => {
+    const val = curVm.regs[r.k];
     const dec = BigInt.asIntN(64, val).toString();
-    return `<div class="reg-tile ${cpu.changed === r.k ? 'changed' : ''} ${selectedReg === r.k ? 'selected' : ''}" data-reg="${r.k}">
+    const showHex = r.k === 'rsp' || r.k === 'rbp' || val > 0xFFFFFn;
+    return `<div class="reg-tile ${curVm.changedReg === r.k ? 'changed' : ''} ${selectedReg === r.k ? 'selected' : ''}" data-reg="${r.k}">
       <div class="reg-tile-top"><span class="rn">${r.k.toUpperCase()}</span><span class="rrole">${r.role}</span></div>
-      <div class="rv">${r.k === 'rsp' || r.k === 'rbp' || val > 0xFFFFFn ? fmtHex64(val) : dec}</div>
+      <div class="rv">${showHex ? fmtHex64(val) : dec}</div>
       <div class="rh">${fmtHex64(val)}</div>
     </div>`;
   }).join('');
-  document.querySelectorAll('.reg-tile').forEach(el => el.onclick = () => {
-    selectedReg = el.dataset.reg;
-    renderWorkbench();
-  });
-
+  document.querySelectorAll('.reg-tile').forEach(t => t.onclick = () => { selectedReg = t.dataset.reg; renderAll(); });
   renderBitSlicer();
 
-  // Stack view + 16-byte SysV alignment checker
-  const aligned = (cpu.regs.rsp % 16n) === 0n;
+  // Stack view + SysV 16-byte alignment badge
+  const rsp = curVm.regs.rsp;
+  const aligned = (rsp % 16n) === 0n;
   const ab = document.getElementById('wbAlignBadge');
   ab.textContent = aligned ? 'RSP % 16 == 0 ✓' : 'MISALIGNED (+8)';
   ab.style.color = aligned ? '#4ade80' : '#fbbf24';
-  const addrs = [...cpu.stack.keys()].sort((a, b) => (a < b ? -1 : 1));
-  if (!addrs.includes(cpu.regs.rsp)) addrs.unshift(cpu.regs.rsp);
-  document.getElementById('wbStackView').innerHTML = addrs.slice(0, 5).map(addr => {
-    const isTop = addr === cpu.regs.rsp;
-    const v = cpu.stack.has(addr) ? fmtHex64(cpu.stack.get(addr)) : '0x00000000';
-    return `<div class="stack-slot ${isTop ? 'top' : ''}">
+  const slots = [];
+  for (let i = 0; i < 4; i++) {
+    const addr = rsp + BigInt(i * 8);
+    let val = 0n;
+    try { val = curVm.readMem(addr, 8); } catch (_) {}
+    slots.push(`<div class="stack-slot ${i === 0 ? 'top' : ''}">
       <span>0x${addr.toString(16).toUpperCase().slice(-6)}</span>
-      <span>${v}</span>
-      ${isTop ? '<span class="sp-tag">&larr; RSP</span>' : '<span></span>'}
-    </div>`;
-  }).join('');
+      <span>${fmtHex64(val)}</span>
+      ${i === 0 ? '<span style="color:#ff8078;font-weight:700">&larr; RSP</span>' : '<span></span>'}
+    </div>`);
+  }
+  document.getElementById('wbStackView').innerHTML = slots.join('');
 
-  // YMM0 SIMD + Console
-  document.getElementById('wbYmmView').innerHTML = cpu.ymm0.map((v, i) => `
-    <div class="ymm-lane" style="${cpu.changed === 'ymm0' ? 'border-color:var(--red);color:#fde68a' : ''}">f${i}: ${v}</div>`).join('');
-  document.getElementById('wbConsole').textContent = cpu.console || '# stdout / HTTP output appears here...';
+  // YMM0 SIMD & Stdout
+  document.getElementById('wbYmmView').innerHTML = Array.from(curVm.ymm[0].slice(0, 4)).map((v, i) => `
+    <div class="ymm-lane">f${i}:${Number.isInteger(v) ? v : v.toFixed(1)}</div>`).join('');
+  document.getElementById('wbConsole').textContent = curVm.stdout || '# stdout / syscall output appears here...';
 
-  // Button states
-  document.getElementById('wbBackBtn').disabled = cpuHist.length === 0;
-  document.getElementById('wbStepBtn').disabled = cpu.ip >= prog.lines.length;
+  // RAM Hex Dump & Objdump
+  const dumpAddr = memViewTarget === 'rsp' ? Number(rsp) : parseInt(memViewTarget, 16);
+  document.getElementById('memDumpPre').textContent = curVm.hexDump(dumpAddr, 64);
+  document.getElementById('objDumpPre').textContent = curVm.objdump() || '# No executable instructions assembled.';
+  document.getElementById('objBytesInfo').textContent = `${curProg.textSize} bytes`;
+
+  // Kernel Shell log
+  const kshOut = document.getElementById('kshOut');
+  kshOut.textContent = kshLines.join('\n');
+  kshOut.scrollTop = kshOut.scrollHeight;
+
+  document.getElementById('wbBackBtn').disabled = vmHist.length === 0;
 }
 
-function stopWbPlay() {
-  if (wbTimer) {
-    clearInterval(wbTimer);
-    wbTimer = null;
-    document.getElementById('wbPlayBtn').innerHTML = '&#9654; Play';
+function stopAuto() {
+  if (autoTimer) {
+    clearInterval(autoTimer);
+    autoTimer = null;
+    document.getElementById('wbAutoBtn').textContent = 'Auto-Step';
   }
 }
-function stepProgram() {
-  const prog = WB_PROGRAMS[wbProgIdx];
-  if (cpu.ip >= prog.lines.length) { stopWbPlay(); return; }
-  cpuHist.push(cloneCpu(cpu));
-  const ln = prog.lines[cpu.ip];
-  const res = execInstruction(ln.code, ln.note);
-  if (!res.jumped) cpu.ip += 1;
-  renderWorkbench();
-  if (cpu.ip >= prog.lines.length) stopWbPlay();
-}
-function selectProgram(idx, silent) {
-  stopWbPlay();
-  wbProgIdx = idx;
-  cpu = makeInitialCpu();
-  cpuHist = [];
-  if (!silent) cpu.explain = `Loaded <strong>${WB_PROGRAMS[idx].label}</strong>. Press <strong>Play</strong> or <strong>Step &rarr;</strong> to trace every instruction.`;
-  renderWorkbench();
+
+function setChallengeStatus(text, passed) {
+  const bar = document.getElementById('wbChallengeBar');
+  bar.classList.toggle('passed', !!passed);
+  bar.innerHTML = `<div><strong>${passed ? 'Challenge Passed' : 'Live Lab Challenge'}:</strong> ${text}</div>`;
 }
 
-document.getElementById('wbStepBtn').onclick = () => { stopWbPlay(); stepProgram(); };
-document.getElementById('wbBackBtn').onclick = () => {
-  stopWbPlay();
-  if (cpuHist.length) { cpu = cpuHist.pop(); renderWorkbench(); }
-};
-document.getElementById('wbResetBtn').onclick = () => selectProgram(wbProgIdx);
-document.getElementById('wbPlayBtn').onclick = () => {
-  if (wbTimer) { stopWbPlay(); return; }
-  if (cpu.ip >= WB_PROGRAMS[wbProgIdx].lines.length) selectProgram(wbProgIdx);
-  document.getElementById('wbPlayBtn').innerHTML = '&#9646;&#9646; Pause';
-  stepProgram();
-  wbTimer = setInterval(stepProgram, 920);
-};
-document.getElementById('wbReplForm').addEventListener('submit', e => {
-  e.preventDefault();
-  stopWbPlay();
-  const inp = document.getElementById('wbReplInput');
-  const cmd = inp.value.trim();
+function loadTemplate(idx) {
+  stopAuto();
+  curTplIdx = idx;
+  const tpl = STUDIO_TEMPLATES[idx];
+  editorEl.value = tpl.code;
+  document.getElementById('wbFileLabel').textContent = `${tpl.file} (editable — Ctrl+Enter to run)`;
+  setChallengeStatus(tpl.challenge, false);
+  document.getElementById('wbProgTabs').innerHTML = STUDIO_TEMPLATES.map((t, i) => `
+    <button class="wb-prog-tab ${i === curTplIdx ? 'active' : ''}" type="button" data-ti="${i}">${t.label}</button>`).join('');
+  document.querySelectorAll('.wb-prog-tab').forEach(b => b.onclick = () => loadTemplate(+b.dataset.ti));
+  rebuildFromEditor(false);
+}
+
+function stepOne() {
+  if (!curVm) rebuildFromEditor(false);
+  if (curVm.halted) { stopAuto(); return; }
+  vmHist.push(curVm.snapshot());
+  try {
+    curVm.step();
+    statusEl.className = 'wb-status-bar';
+    statusEl.textContent = curVm.lastNote;
+  } catch (e) {
+    curVm.halted = true;
+    statusEl.className = 'wb-status-bar err';
+    statusEl.textContent = 'Runtime error: ' + e.message;
+    stopAuto();
+  }
+  renderAll();
+  if (curVm.halted) stopAuto();
+}
+
+function runFull() {
+  if (!rebuildFromEditor(true)) return;
+  try {
+    if (curProg.routes.length > 0 && !curProg.symbols._start) {
+      // Asmvel HTTP app: switch to HTTP tester and run the active request!
+      switchPane('http');
+      sendHttpTest();
+      return;
+    }
+    const steps = curVm.run(25000);
+    statusEl.className = 'wb-status-bar';
+    statusEl.textContent = `Executed ${steps} instructions cleanly (exit=${curVm.exitCode}). ${curVm.lastNote}`;
+  } catch (e) {
+    statusEl.className = 'wb-status-bar err';
+    statusEl.textContent = 'Runtime error: ' + e.message;
+  }
+  renderAll();
+}
+
+function sendHttpTest() {
+  if (!rebuildFromEditor(true)) return;
+  const m = document.getElementById('httpMethod').value;
+  const p = document.getElementById('httpPath').value.trim() || '/';
+  const b = document.getElementById('httpBody').value;
+  try {
+    const res = curVm.dispatchHttp(m, p, b);
+    const badge = document.getElementById('httpStatBadge');
+    badge.textContent = `HTTP ${res.status} · ${res.cycles} cycles`;
+    badge.style.color = res.status < 400 ? '#4ade80' : '#ff8078';
+    let pretty = res.body;
+    try { pretty = JSON.stringify(JSON.parse(res.body), null, 2); } catch (_) {}
+    document.getElementById('httpResp').textContent =
+      `HTTP/1.1 ${res.status}\nContent-Type: ${res.contentType}\nX-Asmvel-VM-Cycles: ${res.cycles}\n\n${pretty}`;
+    statusEl.className = 'wb-status-bar';
+    statusEl.textContent = `${m} ${p} -> HTTP ${res.status} (${res.cycles} virtual x86-64 cycles).`;
+  } catch (e) {
+    document.getElementById('httpResp').textContent = 'ERROR: ' + e.message;
+    statusEl.className = 'wb-status-bar err';
+    statusEl.textContent = e.message;
+  }
+  renderAll();
+}
+
+function switchPane(name) {
+  document.querySelectorAll('.wb-tab').forEach(b => b.classList.toggle('active', b.dataset.pane === name));
+  document.querySelectorAll('.wb-pane').forEach(p => p.classList.toggle('active', p.dataset.pane === name));
+}
+
+// Kernel Shell Command Executor (Unkernel-style)
+function execShellCmd(raw) {
+  const cmd = raw.trim();
   if (!cmd) return;
-  cpuHist.push(cloneCpu(cpu));
-  const res = execInstruction(cmd);
-  if (!res.ok) {
-    cpuHist.pop();
-    cpu.explain = `<span style="color:#ff8078">${res.msg}</span>`;
+  kshLines.push(`root@asmvel-vm:/workspace# ${cmd}`);
+  const parts = cmd.split(/\s+/);
+  const head = parts[0].toLowerCase();
+
+  if (head === 'clear') {
+    kshLines = [];
+  } else if (head === 'help') {
+    kshLines.push(
+      'Commands available in asmvel-vm:',
+      '  run                           Assemble & run active editor code',
+      '  anvil build | as              Assemble editor into x86-64 machine code',
+      '  anvil test:unit | test        Grade active editor against lesson challenge',
+      '  objdump                       Show virtual addresses & hex machine code',
+      '  regs                          Print all 16 x86-64 registers & RFLAGS',
+      '  mem <hex_addr>                Hex+ASCII RAM dump (e.g. mem 0x402000)',
+      '  curl <METHOD> <PATH> [JSON]   Send HTTP request to your live Asmvel route',
+      '  ls | cat | uname -a | clear'
+    );
+  } else if (head === 'uname') {
+    kshLines.push('Linux asmvel-vm 6.12.0-wasm #1 SMP x86_64 Asmvel/0.4.0 GNU/Linux');
+  } else if (head === 'ls') {
+    kshLines.push(STUDIO_TEMPLATES.map(t => t.file).join('   '));
+  } else if (head === 'cat') {
+    kshLines.push(editorEl.value);
+  } else if (head === 'as' || (head === 'anvil' && parts[1] === 'build')) {
+    if (rebuildFromEditor(true)) {
+      kshLines.push(`  AS   ${STUDIO_TEMPLATES[curTplIdx].file} -> ${curProg.textSize} B .text, ${curProg.rodataSize} B .rodata, ${curProg.routes.length} route(s).`);
+    } else {
+      kshLines.push('  ERR  ' + curProg.errors.join(' | '));
+    }
+  } else if (head === 'run') {
+    if (rebuildFromEditor(true)) {
+      try {
+        const steps = curVm.run(25000);
+        if (curVm.stdout) kshLines.push(curVm.stdout.replace(/\n$/, ''));
+        kshLines.push(`[exited ${curVm.exitCode} after ${steps} instructions, rax=${curVm.regs.rax}]`);
+      } catch (e) { kshLines.push('ERROR: ' + e.message); }
+    }
+  } else if (head === 'objdump') {
+    if (rebuildFromEditor(true)) kshLines.push(curVm.objdump());
+  } else if (head === 'regs') {
+    if (!curVm) rebuildFromEditor(true);
+    kshLines.push(
+      `RAX=${fmtHex64(curVm.regs.rax)}  RBX=${fmtHex64(curVm.regs.rbx)}  RCX=${fmtHex64(curVm.regs.rcx)}  RDX=${fmtHex64(curVm.regs.rdx)}`,
+      `RDI=${fmtHex64(curVm.regs.rdi)}  RSI=${fmtHex64(curVm.regs.rsi)}  RSP=${fmtHex64(curVm.regs.rsp)}  RBP=${fmtHex64(curVm.regs.rbp)}`,
+      `R12=${fmtHex64(curVm.regs.r12)}  R13=${fmtHex64(curVm.regs.r13)}  FLAGS: ZF=${curVm.flags.ZF} SF=${curVm.flags.SF} CF=${curVm.flags.CF} OF=${curVm.flags.OF}`
+    );
+  } else if (head === 'mem') {
+    if (!curVm) rebuildFromEditor(true);
+    const addr = parts[1] ? parseInt(parts[1], 16) : RODATA_BASE;
+    kshLines.push(curVm.hexDump(addr, 64));
+  } else if (head === 'curl') {
+    if (rebuildFromEditor(true)) {
+      const m = (parts[1] || 'GET').toUpperCase();
+      const p = parts[2] || '/api/hello/Jordan';
+      const body = parts.slice(3).join(' ');
+      try {
+        const res = curVm.dispatchHttp(m, p, body);
+        kshLines.push(`< HTTP/1.1 ${res.status} (${res.contentType}, ${res.cycles} cycles)`, res.body);
+      } catch (e) { kshLines.push('ERR: ' + e.message); }
+    }
+  } else if (head === 'test' || (head === 'anvil' && parts[1] === 'test:unit')) {
+    const res = runGrade();
+    kshLines.push(res.pass ? '  PASS  ' + res.msg : '  FAIL  ' + res.msg);
+  } else if (head === 'anvil' && parts[1] === 'gpu:info') {
+    kshLines.push('  CPU   x86_64 Virtual Core (AVX2 + FMA3 256-bit YMM0..YMM3)', '  MEM   64 KiB Linear RAM + Bump Arena (O(1) reset)');
   } else {
-    inp.value = '';
+    kshLines.push(`sh: command not found: ${head} (type "help")`);
   }
-  renderWorkbench();
+  renderAll();
+}
+
+function runGrade() {
+  if (!rebuildFromEditor(true)) {
+    const msg = 'Fix syntax error first: ' + curProg.errors[0];
+    setChallengeStatus(msg, false);
+    return { pass: false, msg };
+  }
+  const tpl = STUDIO_TEMPLATES[curTplIdx];
+  try {
+    const res = tpl.grade(curVm);
+    setChallengeStatus(res.msg, res.pass);
+    statusEl.className = res.pass ? 'wb-status-bar' : 'wb-status-bar err';
+    statusEl.textContent = res.msg;
+    if (res.pass && lessons[curIdx]) {
+      doneSet.add(lessons[curIdx].slug);
+      renderSidebar();
+    }
+    renderAll();
+    return res;
+  } catch (e) {
+    const msg = 'Runtime error: ' + e.message;
+    setChallengeStatus(msg, false);
+    statusEl.className = 'wb-status-bar err';
+    statusEl.textContent = msg;
+    return { pass: false, msg };
+  }
+}
+
+// Event Bindings
+document.querySelectorAll('.wb-tab').forEach(b => b.onclick = () => switchPane(b.dataset.pane));
+document.querySelectorAll('[data-mem]').forEach(b => b.onclick = () => { memViewTarget = b.dataset.mem; renderAll(); });
+document.getElementById('wbRunBtn').onclick = runFull;
+document.getElementById('wbStepBtn').onclick = () => { stopAuto(); stepOne(); };
+document.getElementById('wbBackBtn').onclick = () => {
+  stopAuto();
+  if (vmHist.length) { curVm.restore(vmHist.pop()); statusEl.textContent = curVm.lastNote; renderAll(); }
+};
+document.getElementById('wbResetBtn').onclick = () => loadTemplate(curTplIdx);
+document.getElementById('wbGradeBtn').onclick = runGrade;
+document.getElementById('wbAutoBtn').onclick = () => {
+  if (autoTimer) { stopAuto(); return; }
+  if (!curVm || curVm.halted) rebuildFromEditor(true);
+  document.getElementById('wbAutoBtn').textContent = 'Pause';
+  stepOne();
+  autoTimer = setInterval(stepOne, 520);
+};
+document.getElementById('httpSendBtn').onclick = sendHttpTest;
+document.getElementById('kshForm').addEventListener('submit', e => {
+  e.preventDefault();
+  const inp = document.getElementById('kshInput');
+  execShellCmd(inp.value);
+  inp.value = '';
 });
-document.querySelectorAll('.wb-chip').forEach(ch => ch.onclick = () => {
-  stopWbPlay();
-  cpuHist.push(cloneCpu(cpu));
-  execInstruction(ch.dataset.cmd);
-  renderWorkbench();
+editorEl.addEventListener('input', () => { updateGutter(); });
+editorEl.addEventListener('keydown', e => {
+  if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') { e.preventDefault(); runFull(); }
+  else if (e.key === 'Tab') {
+    e.preventDefault();
+    const s = editorEl.selectionStart, en = editorEl.selectionEnd;
+    editorEl.value = editorEl.value.slice(0, s) + '    ' + editorEl.value.slice(en);
+    editorEl.selectionStart = editorEl.selectionEnd = s + 4;
+    updateGutter();
+  }
 });
 
 const toggleStudioBtn = document.getElementById('toggleStudioBtn');
@@ -976,7 +1156,7 @@ const cpuStudio = document.getElementById('cpuStudio');
 toggleStudioBtn.onclick = () => {
   const hidden = cpuStudio.style.display === 'none';
   cpuStudio.style.display = hidden ? '' : 'none';
-  toggleStudioBtn.textContent = hidden ? 'Hide CPU Lab' : 'Open CPU Lab';
+  toggleStudioBtn.textContent = hidden ? 'Hide Live IDE' : 'Open Live IDE';
 };
 
 // ============================================================================
@@ -1027,9 +1207,9 @@ function loadLesson(slug) {
   body.innerHTML = l.html;
   if (window.enhanceCodeWindows) window.enhanceCodeWindows(body);
 
-  // Sync the live CPU workbench to the matching program for this lesson
-  const matchProg = WB_PROGRAMS.findIndex(p => p.lessons.includes(l.slug));
-  if (matchProg >= 0) selectProgram(matchProg, true);
+  // Sync live studio to the matching template for this lesson
+  const matchTpl = STUDIO_TEMPLATES.findIndex(t => t.lessons.includes(l.slug));
+  if (matchTpl >= 0) loadTemplate(matchTpl);
 
   // Quiz
   const q = l.quiz;
@@ -1072,7 +1252,7 @@ function loadLesson(slug) {
 
 document.getElementById('mobileLessonSel').addEventListener('change', e => { location.hash = e.target.value; });
 window.addEventListener('hashchange', () => loadLesson(location.hash.replace(/^#/, '')));
-selectProgram(0, true);
+loadTemplate(0);
 loadLesson(location.hash.replace(/^#/, '') || lessons[0].slug);
 </script>
 </body>

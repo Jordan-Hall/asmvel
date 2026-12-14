@@ -273,10 +273,30 @@ av_db:
     jz 1f
     ret
 1:  push rbx
+    push r12
+    push r13
     cstr rdi, "DB_DATABASE"
     cstr rsi, "database/database.sqlite"
     call av_env_or
+    mov rbx, rax                      # db path C-string
+    # Ensure parent directory exists if path contains '/' (e.g. database/database.sqlite)
+    mov rdi, rbx
+    call av_strlen
+    mov r12, rax                      # len
+    mov r13, r12
+10: test r13, r13
+    jz 12f
+    dec r13
+    cmp byte ptr [rbx + r13], '/'
+    jne 10b
+    test r13, r13
+    jz 12f
+    mov rdi, rbx
+    mov rsi, r13
+    call av_dup                       # NUL-terminated parent dir in arena
     mov rdi, rax
+    call av_mkdir_p
+12: mov rdi, rbx
     lea rsi, [rip + db_handle]
     mov edx, 6                        # READWRITE | CREATE
     xor ecx, ecx
@@ -289,6 +309,8 @@ av_db:
     cstr rdi, "PRAGMA journal_mode=WAL; PRAGMA foreign_keys=ON; PRAGMA synchronous=NORMAL;"
     call av_db_exec
     mov rax, [rip + db_handle]
+    pop r13
+    pop r12
     pop rbx
     ret
 2:  cstr rdi, "cannot open the SQLite database"

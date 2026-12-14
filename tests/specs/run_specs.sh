@@ -185,7 +185,7 @@ fi
 echo ""
 echo "======================================================================"
 echo "  Official Upstream Spec Suites Summary: $PASS passed, $FAIL failed"
-echo "  (Includes 318 upstream JSONTestSuite files + 16 native asm tests)"
+echo "  (Includes 318 upstream JSONTestSuite files + 47 native asm unit/feature tests across all 22 packages)"
 echo "======================================================================"
 echo ""
 [[ "$FAIL" -eq 0 ]]

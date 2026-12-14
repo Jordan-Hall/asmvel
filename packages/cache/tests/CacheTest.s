@@ -6,6 +6,10 @@
 
 test_case "Package/Cache", "av_cache_put, av_cache_get, and av_cache_forget round-trip values", test_pkg_cache_crud
 test_fn test_pkg_cache_crud
+    # Ensure cache table exists on fresh SQLite databases
+    cstr rdi, "CREATE TABLE IF NOT EXISTS cache (key TEXT PRIMARY KEY, value TEXT NOT NULL, expiration INTEGER NOT NULL)"
+    call av_db_exec
+
     # Store a value with 60s TTL
     strlit rdi, rsi, "unit:cache:greeting"
     strlit rdx, rcx, "hello-from-cache"

@@ -515,11 +515,15 @@ afn resolve_manifest, 528
 2:  mov rdi, r12
     call fclose@PLT
     cmp qword ptr [rip + pkg_count], 0
-    jne 9f
+    jne 8f
 .Lrm_default:
     lea rdi, [rip + def_pkgs]
     lea rsi, [rip + add_pkg_recursive]
     call split_and_call
+8:  cmp qword ptr [rip + g_include_tests], 0
+    je 9f
+    lit rdi, "testing"
+    call add_pkg_recursive
 9:  aret
 
 # ------------------------------------------------------- recursive .s scan --

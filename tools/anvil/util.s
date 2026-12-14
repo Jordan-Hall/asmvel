@@ -66,7 +66,7 @@ sc_snake:     .skip 128
 .globl def_fw_git
 def_fw_git:   .asciz "https://github.com/Jordan-Hall/asmvel.git"
 .globl def_pkgs
-def_pkgs:     .asciz "core crypto tls http database redis view auth validation cache queue events mail lang rpc console"
+def_pkgs:     .asciz "pal core crypto tls http database redis view auth validation cache queue events mail lang rpc storage inertia ai gpu console"
 .globl lib_search_1
 lib_search_1: .asciz "/usr/lib/x86_64-linux-gnu/lib%s.so"
 .globl lib_search_2
